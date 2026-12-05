@@ -63,6 +63,15 @@ orange = "#ff9966"
 brown = "#7a6245"
 dark_bg = "#0a0515"
 darker_bg = "#06030c"
+
+# Omarchy 4.6 canonical names. The short names above are kept for older
+# readers; the resolver prefers these when both are present.
+dark_background = "#0a0515"
+darker_background = "#06030c"
+dark_foreground = "#3b255c"
+light_foreground = "#eafbfa"
+bright_foreground = "#ffffff"
+
 bright_red = "#ff79a8"
 bright_green = "#39ff14"
 bright_yellow = "#fff099"

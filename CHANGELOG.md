@@ -8,6 +8,16 @@ Conventional Commits.
 
 ## [Unreleased]
 
+### Fixed
+- **Island bar loads on Quickshell 0.3.2.** Removed the `ScreenMoveRemap`
+  guard that Quickshell 0.3.2 dropped; Hyprland 0.57.2 moves a mapped layer
+  surface with its monitor, so the guard was both unnecessary and fatal.
+- **Omarchy 4.6 theme compatibility.** Added the canonical `colors.toml`
+  roles (`dark_background`, `darker_background`, `dark_foreground`,
+  `light_foreground`, `bright_foreground`) and trailing newlines, so
+  `omarchy-theme-color` reads the final border key and generated configs use
+  the rice palette.
+
 ## [1.11.4] - 2026-11-13
 
 ### Changed

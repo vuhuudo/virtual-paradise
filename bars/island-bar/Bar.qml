@@ -1458,13 +1458,11 @@ Item {
     // reveal has to rebuild them — new surface, re-shaped glyphs, re-uploaded
     // textures — which measures ~150ms against ~20ms to tear down. Parking
     // keeps the surface alive, so showing is only a margin change.
-    visible: !remapGuard.remapping
+    //
+    // Quickshell 0.3.2 dropped ScreenMoveRemap: Hyprland 0.57 moves a mapped
+    // layer surface with its monitor, so the old remap guard is unnecessary
+    // here and keeping it would stop the bar from loading at all.
     exclusionMode: root.barHidden ? ExclusionMode.Ignore : ExclusionMode.Auto
-
-    ScreenMoveRemap {
-      id: remapGuard
-      window: barWindow
-    }
 
     margins {
       top: root.barHidden && root.position === "top" ? -root.barSize : 0
