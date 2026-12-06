@@ -1019,10 +1019,10 @@ if [[ "$REPO_DIR" != "$CONFIG_DIR/omarchy/themes/$THEME_NAME" ]]; then
   # fastfetch - is delivered by its own step and would only be dead weight
   # here.
   #
-  # `backgrounds/` is excluded on purpose. The wallpapers are ~95 MB of video,
+  # `backgrounds/` is excluded on purpose. The wallpapers are ~160 MB of video,
   # and Omarchy stages the whole theme directory into
-  # ~/.local/state/omarchy/current/theme on every theme switch - copying 95 MB
-  # of video took ~15 seconds, on every login. They live in
+  # ~/.local/state/omarchy/current/theme on every theme switch - copying 160 MB
+  # of video took over 15 seconds, on every login. They live in
   # ~/.config/omarchy/backgrounds/virtual-paradise instead, which Omarchy
   # scans for wallpapers as well.
   #
@@ -1062,8 +1062,8 @@ fi
 # The wallpapers live outside the theme directory.
 #
 # Omarchy stages the whole theme into ~/.local/state/omarchy/current/theme on
-# every theme switch, and the wallpapers are ~95 MB of video: copying them
-# took about 15 seconds of every login and every theme switch. Omarchy scans
+# every theme switch, and the wallpapers are ~160 MB of video: copying them
+# took over 15 seconds of every login and every theme switch. Omarchy scans
 # ~/.config/omarchy/backgrounds/<theme>/ for wallpapers as well, so they go
 # there - the theme directory stays small and the switch is instant.
 WALLPAPER_DEST="$CONFIG_DIR/omarchy/backgrounds/$THEME_NAME"

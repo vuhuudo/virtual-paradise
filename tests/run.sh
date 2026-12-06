@@ -1051,15 +1051,15 @@ if want tc9; then
   echo virtual-paradise >"$root/home/.local/state/omarchy/current/theme.name"
   for f in Miku_live.mp4 Miku_missing.mp4 Miku_animated_full.mp4 \
            Miku_animated1.mp4 Miku_animated2.mp4 Miku_animated3.mp4 \
-           Miku_animated4.mp4; do
+           Miku_animated4.mp4 Miku_hatsune.mp4; do
     : >"$bg/$f"
   done
 
   out=$( HOME="$root/home" XDG_CONFIG_HOME="$root/home/.config" XDG_STATE_HOME="$root/home/.local/state" XDG_DATA_HOME="$root/home/.local/share" \
     bash "$REPO_DIR/bin/toggle_live_wallpaper.sh" list 2>&1 )
   count=$(printf '%s\n' "$out" | grep -c '•')
-  check "the playlist reports all 7 files, not just the last (got $count)" \
-    "$([[ $count -eq 7 ]] && echo 0 || echo 1)"
+  check "the playlist reports all 8 files, not just the last (got $count)" \
+    "$([[ $count -eq 8 ]] && echo 0 || echo 1)"
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────

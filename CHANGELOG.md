@@ -8,6 +8,12 @@ Conventional Commits.
 
 ## [Unreleased]
 
+### Added
+- **Hatsune Miku live wallpaper.** Added `Miku_hatsune.mp4` as an eighth
+  background in the live wallpaper playlist, without replacing the existing
+  seven. Cycle to it with `SUPER + ALT + N`, or pass its path to
+  `toggle_live_wallpaper.sh start` to switch directly.
+
 ### Fixed
 - **Island bar loads on Quickshell 0.3.2.** Removed the `ScreenMoveRemap`
   guard that Quickshell 0.3.2 dropped; Hyprland 0.57.2 moves a mapped layer

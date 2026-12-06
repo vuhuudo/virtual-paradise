@@ -20,7 +20,7 @@
 
 # The wallpapers live outside the theme directory: Omarchy stages the whole
 # theme into ~/.local/state/omarchy/current/theme on every theme switch, and
-# ~95 MB of video in there cost ~15 seconds per switch. Omarchy scans
+# ~160 MB of video in there cost over 15 seconds per switch. Omarchy scans
 # ~/.config/omarchy/backgrounds/<theme>/ for wallpapers too, so that is where
 # they are. The old location is still accepted for a theme that was installed
 # before the move.
@@ -54,6 +54,7 @@ get_live_items() {
     "$BG_DIR/Miku_animated2.mp4"
     "$BG_DIR/Miku_animated3.mp4"
     "$BG_DIR/Miku_animated4.mp4"
+    "$BG_DIR/Miku_hatsune.mp4"
   )
   local items=()
   for f in "${playlist[@]}"; do

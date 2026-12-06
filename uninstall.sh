@@ -168,7 +168,7 @@ rm -f "$HOME/.local/state/virtual-paradise/shell-layout.applied.json"
 snapshot "$CONFIG_DIR/omarchy/themes/$THEME_NAME"
 rm -rf "$CONFIG_DIR/omarchy/themes/$THEME_NAME"
 # The wallpapers were moved out of the theme directory so Omarchy does not
-# copy ~95 MB of video on every theme switch. Remove them from both places.
+# copy ~160 MB of video on every theme switch. Remove them from both places.
 rm -rf "$CONFIG_DIR/omarchy/backgrounds/$THEME_NAME"
 rm -f "$CONFIG_DIR/omarchy/hooks/theme-set.d/virtual-paradise.sh"
 rm -f "$CONFIG_DIR/omarchy/hooks/post-update.d/virtual-paradise.sh"

@@ -33,7 +33,7 @@ Installer **idempotent**: chạy lại nhiều lần vẫn hội tụ, có backu
 - **Island bar**: 3 đảo nổi, hex underlay, comet stream, rim scanner, hover pill.
 - **Widgets**: clock + lịch + world clock, weather (opt-in), vitals, CPU temp/Cooler Boost, micro, mạng, audio, pin, updates, tray, indicators, Tools.
 - **Hiệu ứng**: viền gradient xoay, glitch death, Matrix, hex spotlight, cursor/edge glow.
-- **Wallpaper động**: 7 video, chuyển bằng `SUPER+ALT+N` / `SUPER+ALT+SHIFT+N`; bật/tắt bằng `SUPER+ALT+W`.
+- **Wallpaper động**: 8 video, chuyển bằng `SUPER+ALT+N` / `SUPER+ALT+SHIFT+N`; bật/tắt bằng `SUPER+ALT+W`.
 - **Boot/login**: Plymouth, SDDM và session splash dùng cùng artwork.
 - **An toàn**: override layer ghi lại file đã sửa, backup/restore, manifest chống xoá file người dùng, `shell.json` ghi atomic, khoá flock.
 - **Cập nhật**: plugin pin/verify/rollback, hook sửa bar sau update.

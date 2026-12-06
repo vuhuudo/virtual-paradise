@@ -51,7 +51,7 @@ canvas, so no terminal decodes a background texture at all. See
 
 ### 🎬 Animated Wallpapers
 
-Live video wallpapers with cyberpunk glitch transitions. Cycle through 7 animated backgrounds with `SUPER + ALT + N` / `SUPER + ALT + SHIFT + N`, or toggle between live and static with `SUPER + ALT + W`.
+Live video wallpapers with cyberpunk glitch transitions. Cycle through 8 animated backgrounds with `SUPER + ALT + N` / `SUPER + ALT + SHIFT + N`, or toggle between live and static with `SUPER + ALT + W`.
 
 Wallpapers are H.264 MP4 (not GIF) for better performance and smaller file size. Plymouth extracts its animation frames with ffmpeg during install; the SDDM login theme plays the GIF directly.
 
@@ -313,7 +313,7 @@ The theme is tuned so that logging in and switching themes stay snappy:
 
 | What | Where it lives | Why it is fast |
 |------|-----------------|----------------|
-| Wallpapers (~95 MB of video) | `~/.config/omarchy/backgrounds/virtual-paradise/` | Omarchy stages the whole theme on every switch, so the videos stay out of the theme directory |
+| Wallpapers (~160 MB of video) | `~/.config/omarchy/backgrounds/virtual-paradise/` | Omarchy stages the whole theme on every switch, so the videos stay out of the theme directory |
 | Wallpaper previews | still images only | ImageMagick picks the bar's text colour from the wallpaper — an animated GIF meant 250 frames per switch |
 | Terminal banner | `~/.cache/virtual-paradise/banner.txt` | Rendered once per theme, printed from the shell instead of starting Python |
 | Plugin state | read once per theme change | Only the plugins whose state actually differs are touched |
