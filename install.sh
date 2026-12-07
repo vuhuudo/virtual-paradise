@@ -875,7 +875,7 @@ if [[ -f "$REPO_DIR/bin/update-plugins.sh" && -f "$REPO_DIR/lib/plugin-overrides
   # lib; it re-applies this rice after every update.
   rm -rf "$VP_DATA_DIR/overrides"
   [[ -d "$REPO_DIR/overrides" ]] &&
-    cp -r "$REPO_DIR/overrides" "$VP_DATA_DIR/overrides"
+    cp -R "$REPO_DIR/overrides" "$VP_DATA_DIR/overrides"
   chmod +x "$LOCAL_BIN/update-plugins.sh" "$LOCAL_BIN/notify-plugin-updates.sh" 2>/dev/null || true
   ln -nsf "$LOCAL_BIN/update-plugins.sh" "$LOCAL_BIN/paradise-plugin-update"
   chmod +x "$LOCAL_BIN/audio-backend-watchdog.sh" 2>/dev/null || true
@@ -912,7 +912,7 @@ fi
 
 # Fastfetch
 if [[ -d "$REPO_DIR/fastfetch" ]]; then
-  cp -r "$REPO_DIR/fastfetch"/* "$CONFIG_DIR/fastfetch/"
+  cp -R "$REPO_DIR/fastfetch"/* "$CONFIG_DIR/fastfetch/"
   # fastfetch only reads config.jsonc. virtual-paradise.jsonc is the
   # theme-specific asset that the theme hook re-applies on every theme change,
   # so publish it here too instead of shipping two diverging config files.
@@ -943,7 +943,7 @@ if [[ -d "$REPO_DIR/micro" ]]; then
     cp "$REPO_DIR/micro/settings.json" "$CONFIG_DIR/micro/settings.json"
   fi
   if [[ -d "$REPO_DIR/micro/colorschemes" ]]; then
-    cp -r "$REPO_DIR/micro/colorschemes"/* "$CONFIG_DIR/micro/colorschemes/"
+    cp -R "$REPO_DIR/micro/colorschemes"/* "$CONFIG_DIR/micro/colorschemes/"
   fi
 fi
 
@@ -964,7 +964,7 @@ fi
 # is what makes `bat` see it).
 if [[ -d "$REPO_DIR/config/bat/themes" ]]; then
   mkdir -p "$CONFIG_DIR/bat/themes"
-  cp -r "$REPO_DIR/config/bat/themes"/* "$CONFIG_DIR/bat/themes/" 2>/dev/null || true
+  cp -R "$REPO_DIR/config/bat/themes"/* "$CONFIG_DIR/bat/themes/" 2>/dev/null || true
   if command -v bat >/dev/null 2>&1; then
     RUN_AS_INSTALL_USER bat cache --build >/dev/null 2>&1 || true
   fi
@@ -1119,17 +1119,17 @@ rm -rf "$CONFIG_DIR/omarchy/themes/$THEME_NAME/plugins/media"
 # Flatten theme/ color/appearance files into theme root (Omarchy reads them directly)
 THEME_DEST="$CONFIG_DIR/omarchy/themes/$THEME_NAME"
 if [[ -d "$THEME_DEST/theme" ]]; then
-  cp -r "$THEME_DEST/theme"/. "$THEME_DEST/" 2>/dev/null || true
+  cp -R "$THEME_DEST/theme"/. "$THEME_DEST/" 2>/dev/null || true
   log_sub "Flattened theme/ color files to Omarchy theme root"
 fi
 # Flatten terminal configs into theme root (Omarchy re-templates them from colors.toml)
 if [[ -d "$THEME_DEST/config/terminal" ]]; then
-  cp -r "$THEME_DEST/config/terminal"/. "$THEME_DEST/" 2>/dev/null || true
+  cp -R "$THEME_DEST/config/terminal"/. "$THEME_DEST/" 2>/dev/null || true
   log_sub "Flattened config/terminal/ files to Omarchy theme root"
 fi
 # Flatten editor configs into theme root
 if [[ -d "$THEME_DEST/config/editor" ]]; then
-  cp -r "$THEME_DEST/config/editor"/. "$THEME_DEST/" 2>/dev/null || true
+  cp -R "$THEME_DEST/config/editor"/. "$THEME_DEST/" 2>/dev/null || true
   log_sub "Flattened config/editor/ files to Omarchy theme root"
 fi
 # Flatten hypr/ assets into theme root. hyprland.lua and hyprlock.conf are

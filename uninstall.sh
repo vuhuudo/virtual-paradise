@@ -131,7 +131,7 @@ if command -v omarchy &>/dev/null; then
   if [[ "$current_theme" =~ ^[Vv]irtual ]]; then
     fallback_theme=""
     for candidate in "Catppuccin" "Tokyo Night" "Gruvbox" "Nord" "Everforest" "Rose Pine"; do
-      if RUN_AS_INSTALL_USER omarchy theme list 2>/dev/null | grep -qx "$candidate"; then
+      if grep -qx "$candidate" < <(RUN_AS_INSTALL_USER omarchy theme list 2>/dev/null); then
         fallback_theme="$candidate"
         break
       fi

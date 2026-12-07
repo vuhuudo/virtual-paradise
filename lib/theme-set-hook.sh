@@ -88,7 +88,7 @@ sys.exit(0 if any(isinstance(p, dict) and p.get("id") == sys.argv[1] for p in da
 ' "$id" >/dev/null 2>&1
     return $?
   fi
-  printf '%s' "$_PLUGIN_STATE" | grep -qF "\"$id\""
+  grep -qF "\"$id\"" <<<"$_PLUGIN_STATE"
 }
 
 # Enable a plugin, suppressing errors. A plugin that is already enabled is

@@ -156,7 +156,7 @@ $(basename "$f"): $out"
   check "vp-diagnose reports the repository and install state" \
     "$([[ $diagout == *"Theme repository"* && $diagout == *"Installed state"* ]] && echo 0 || echo 1)"
   check "install.sh --help documents diagnose" \
-    "$(bash "$REPO_DIR/install.sh" --help 2>&1 | grep -q 'diagnose' && echo 0 || echo 1)"
+    "$(grep -q 'diagnose' < <(bash "$REPO_DIR/install.sh" --help 2>&1) && echo 0 || echo 1)"
   rm -rf "$diag_root"
 
   # Terminal emulator configs, validated by the emulator that reads them. These
@@ -397,7 +397,7 @@ EOF
     PARADISE_STATE_DIR="$root/home/.local/state/virtual-paradise" \
     bash "$REPO_DIR/bin/update-plugins.sh" --verify 2>&1; echo "rc=$?" )
   check "verify accepts the pinned revision" \
-    "$(printf '%s' "$verify_ok" | grep -q 'rc=0' && echo 0 || echo 1)" "$verify_ok"
+    "$(grep -q 'rc=0' <<<"$verify_ok" && echo 0 || echo 1)" "$verify_ok"
 
   ( cd "$G" && echo b >b.qml && git add -A && git commit -qm two )
   verify_bad=$( PATH="$root/bin:$PATH" HOME="$root/home" XDG_CONFIG_HOME="$root/home/.config" XDG_STATE_HOME="$root/home/.local/state" XDG_DATA_HOME="$root/home/.local/share" \
@@ -405,7 +405,7 @@ EOF
     PARADISE_STATE_DIR="$root/home/.local/state/virtual-paradise" \
     bash "$REPO_DIR/bin/update-plugins.sh" --verify 2>&1; echo "rc=$?" )
   check "verify reports drift after HEAD moves" \
-    "$(printf '%s' "$verify_bad" | grep -q 'rc=1' && echo 0 || echo 1)" "$verify_bad"
+    "$(grep -q 'rc=1' <<<"$verify_bad" && echo 0 || echo 1)" "$verify_bad"
 
   # State file must list exactly what was patched, so revert can restore it.
   state="$root/home/.local/state/virtual-paradise/overrides.state"
@@ -1237,7 +1237,7 @@ if want tc10; then
   check "install.sh installs SDDM through lib/sddm.sh" \
     "$(grep -q 'lib/sddm.sh' "$REPO_DIR/lib/step-boot.sh" && echo 0 || echo 1)"
   check "install.sh no longer patches the omarchy theme" \
-    "$(grep -vE '^[[:space:]]*#' "$REPO_DIR/install.sh" | grep -q 'sddm/themes/omarchy' && echo 1 || echo 0)"
+    "$(grep -q 'sddm/themes/omarchy' < <(grep -vE '^[[:space:]]*#' "$REPO_DIR/install.sh") && echo 1 || echo 0)"
   check "uninstall.sh removes the SDDM theme" \
     "$(grep -q 'sddm_theme_remove' "$REPO_DIR/uninstall.sh" && echo 0 || echo 1)"
 
@@ -1370,7 +1370,7 @@ if want tc11; then
   check "install.sh installs Plymouth through lib/plymouth.sh" \
     "$(grep -q 'lib/plymouth.sh' "$REPO_DIR/lib/step-boot.sh" && echo 0 || echo 1)"
   check "install.sh no longer patches the omarchy Plymouth theme" \
-    "$(grep -vE '^[[:space:]]*#' "$REPO_DIR/install.sh" | grep -q 'plymouth/themes/omarchy' && echo 1 || echo 0)"
+    "$(grep -q 'plymouth/themes/omarchy' < <(grep -vE '^[[:space:]]*#' "$REPO_DIR/install.sh") && echo 1 || echo 0)"
   check "uninstall.sh removes the Plymouth theme" \
     "$(grep -q 'plymouth_theme_remove' "$REPO_DIR/uninstall.sh" && echo 0 || echo 1)"
   check "uninstall.sh removes the Plymouth systemd drop-in" \
@@ -1522,7 +1522,7 @@ PY
   check "vp-palette marks the variant custom" \
     "$(grep -qx 'custom' "$home/.local/state/virtual-paradise/current_variant" && echo 0 || echo 1)"
   check "vp-palette leaves no temp files" \
-    "$(find "$home/.local/state/virtual-paradise" -maxdepth 1 -name '.palette.*' | grep -q . && echo 1 || echo 0)"
+    "$(grep -q . < <(find "$home/.local/state/virtual-paradise" -maxdepth 1 -name '.palette.*') && echo 1 || echo 0)"
   HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
     bash "$REPO_DIR/bin/vp-palette.sh" 12345 111111 222222 333333 444444 555555 010203 040506 >/dev/null 2>&1
   check "vp-palette rejects a bad colour" "$([[ $? -ne 0 ]] && echo 0 || echo 1)"
@@ -1866,7 +1866,7 @@ if want tc14; then
   # The resolver: the packaged path by default, the dev checkout when
   # /etc/omarchy.conf points somewhere else.
   check "the resolver falls back to the packaged Omarchy" \
-    "$( . "$REPO_DIR/lib/omarchy-env.sh"; omarchy_resolve_path | grep -qx '/usr/share/omarchy' && echo 0 || echo 1)"
+    "$( . "$REPO_DIR/lib/omarchy-env.sh"; grep -qx '/usr/share/omarchy' < <(omarchy_resolve_path) && echo 0 || echo 1)"
 
   # install.sh and uninstall.sh must hand the variable to the commands they
   # start, because sudo strips it.
@@ -1996,7 +1996,7 @@ if want tc16; then
   check "the wallpapers are installed outside the theme directory" \
     "$(grep -q 'WALLPAPER_DEST="\$CONFIG_DIR/omarchy/backgrounds/\$THEME_NAME"' "$REPO_DIR/install.sh" && echo 0 || echo 1)"
   check "the theme directory does not carry the wallpapers" \
-    "$(grep -A4 'THEME_STRIP=(' "$REPO_DIR/install.sh" | grep -q 'backgrounds' && echo 0 || echo 1)"
+    "$(grep -q 'backgrounds' < <(grep -A4 'THEME_STRIP=(' "$REPO_DIR/install.sh") && echo 0 || echo 1)"
   check "the live wallpaper reads the new location" \
     "$(grep -q 'omarchy/backgrounds/virtual-paradise' "$REPO_DIR/bin/toggle_live_wallpaper.sh" && echo 0 || echo 1)"
   check "the uninstaller removes the new wallpaper directory" \
@@ -2030,7 +2030,7 @@ if want tc16; then
   # same frames twice (~360 MB of RSS between them).
   check "the live wallpaper rides Omarchy's background engine" \
     "$(grep -q 'omarchy theme bg set' "$REPO_DIR/bin/toggle_live_wallpaper.sh" \
-      && ! grep -vE '^[[:space:]]*#' "$REPO_DIR/bin/toggle_live_wallpaper.sh" | grep -q 'mpvpaper' \
+      && ! grep -q 'mpvpaper' < <(grep -vE '^[[:space:]]*#' "$REPO_DIR/bin/toggle_live_wallpaper.sh") \
       && echo 0 || echo 1)"
   check "the theme no longer starts a second wallpaper decoder" \
     "$(! grep -q 'toggle_live_wallpaper' "$REPO_DIR/hypr/autostart.lua" && echo 0 || echo 1)"
@@ -2084,8 +2084,8 @@ if want tc16; then
   # silently dropping every curve and animation leaf that uses it.
   check "spring curves use the 0.56.x 'dampening' key" \
     "$(grep -q 'type = "spring"' "$REPO_DIR/hypr/looknfeel.lua" \
-      && ! grep 'type = "spring"' "$REPO_DIR/hypr/looknfeel.lua" | grep -q 'damping =' \
-      && grep 'type = "spring"' "$REPO_DIR/hypr/looknfeel.lua" | grep -q 'dampening =' \
+      && ! grep -q 'damping =' < <(grep 'type = "spring"' "$REPO_DIR/hypr/looknfeel.lua") \
+      && grep -q 'dampening =' < <(grep 'type = "spring"' "$REPO_DIR/hypr/looknfeel.lua") \
       && echo 0 || echo 1)"
   # A fullscreen ambient overlay must never eat the desktop's clicks: the
   # empty input mask makes every pointer event pass through.
@@ -2129,16 +2129,17 @@ if want tc16; then
   # SUPER + Q and SUPER + W; both are unbound first and then own the effect, so
   # exactly one action runs and the custom close is what either chord does.
   check "both close chords run the window death effect" \
-    "$(grep -A2 'hl.unbind("SUPER + Q")' "$REPO_DIR/hypr/bindings.lua" \
-        | grep -q 'o.bind("SUPER + Q", "Close Window (Red Glitch Death)"' \
-      && grep -A1 'hl.unbind("SUPER + W")' "$REPO_DIR/hypr/bindings.lua" \
-        | grep -q 'window_death.sh' && echo 0 || echo 1)"
+    "$(grep -q 'o.bind("SUPER + Q", "Close Window (Red Glitch Death)"' \
+        < <(grep -A2 'hl.unbind("SUPER + Q")' "$REPO_DIR/hypr/bindings.lua") \
+      && grep -q 'window_death.sh' \
+        < <(grep -A1 'hl.unbind("SUPER + W")' "$REPO_DIR/hypr/bindings.lua") \
+      && echo 0 || echo 1)"
   check "the window death burst is click-through" \
     "$(grep -q 'mask: Region {}' "$REPO_DIR/bin/window_death.qml" && echo 0 || echo 1)"
   # A glitch that slides in reads as a panel, not as signal loss: the death
   # burst's namespace is in the no_anim layer rule so it appears in one frame.
   check "the death burst appears in one frame, no slide" \
-    "$(grep 'no_anim = true' "$REPO_DIR/hypr/looknfeel.lua" | grep -q 'vp-window-death' && echo 0 || echo 1)"
+    "$(grep -q 'vp-window-death' < <(grep 'no_anim = true' "$REPO_DIR/hypr/looknfeel.lua") && echo 0 || echo 1)"
   # The burst tears the window's own captured frame - border pixels jump
   # with the slices, so the window reads as shaking itself apart.
   check "the death burst tears the window's own captured frame" \
@@ -2232,7 +2233,7 @@ if want tc16; then
   # The ambient tear is a whisper: one or two pixels at a fifth of full
   # opacity. Anything heavier reads as a fault, not atmosphere.
   check "the ambient tear stays a whisper" \
-    "$(grep -A2 'property: "tearOpacity"' "$REPO_DIR/bin/ambient_glitch.qml" | grep -q 'to: 0.2' \
+    "$(grep -q 'to: 0.2' < <(grep -A2 'property: "tearOpacity"' "$REPO_DIR/bin/ambient_glitch.qml") \
       && grep -q 'tearHeight = 1 + Math.random() \* 1' "$REPO_DIR/bin/ambient_glitch.qml" && echo 0 || echo 1)"
   check "the curtain fades out when it is done" \
     "$(grep -q 'exitAnim' "$REPO_DIR/bin/glitch_transition.qml" && grep -q 'Qt.quit()' "$REPO_DIR/bin/glitch_transition.qml" && echo 0 || echo 1)"
@@ -2652,17 +2653,17 @@ if want tc19; then
     "$(grep -q 'Tray\.qml' "$REPO_DIR/uninstall.sh" && echo 1 || echo 0)"
 
   for unit in paradise-plugin-check.service paradise-audio-watchdog.service; do
-    condition_section="$(awk '
+    condition_section="$(grep -qx unit < <(awk '
       /^\[Unit\]/{s="unit"}
       /^\[Service\]/{s="service"}
       /^ConditionPathExists=/{print s}
-    ' "$REPO_DIR/systemd/$unit" | grep -qx unit && echo 0 || echo 1)"
+    ' "$REPO_DIR/systemd/$unit") && echo 0 || echo 1)"
     check "$unit keeps ConditionPathExists in [Unit]" "$condition_section"
   done
 
   check "the audio watchdog treats stale-socket cleanup as success" \
-    "$(grep -A4 'no daemon process found' "$REPO_DIR/bin/audio-backend-watchdog.sh" \
-      | grep -q 'exit 0' && echo 0 || echo 1)"
+    "$(grep -q 'exit 0' < <(grep -A4 'no daemon process found' "$REPO_DIR/bin/audio-backend-watchdog.sh") \
+      && echo 0 || echo 1)"
 
   # Theme-hook fallback: the replacement plugin is not installed, so the stock
   # audio widget must stay enabled. The old hook disabled it unconditionally,
@@ -2827,8 +2828,8 @@ if want tc21; then
   # the row grows into the gap and the other icons stay put, instead of the
   # whole row sliding while the host width animation catches up.
   check "the right island row is anchored to the outer edge" \
-    "$(grep -A10 'id: rightModules$' "$bar" | grep -q 'anchors.right: parent.right' \
-      && ! grep -A10 'id: rightModules$' "$bar" | grep -q 'x: root.islandPad' \
+    "$(grep -q 'anchors.right: parent.right' < <(grep -A10 'id: rightModules$' "$bar") \
+      && ! grep -q 'x: root.islandPad' < <(grep -A10 'id: rightModules$' "$bar") \
       && echo 0 || echo 1)"
 fi
 

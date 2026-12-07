@@ -146,10 +146,12 @@ mode_check() {
 behind="$(git -C "$PLUGINS_DIR/$id" rev-list --count HEAD..FETCH_HEAD)"
     note=""
     # Warn when our override layer also touches files upstream changed.
-    if grep -qF "$id" "$(po_state_file)" 2>/dev/null &&
-      git -C "$PLUGINS_DIR/$id" diff --name-only HEAD FETCH_HEAD |
-        grep -qxFf <(grep -P "^\S+\t$id\t" "$(po_state_file)" | cut -f3) 2>/dev/null; then
-      note=" [override overlaps changed file - will re-apply]"
+    if grep -qF "$id" "$(po_state_file)" 2>/dev/null; then
+      changed="$(git -C "$PLUGINS_DIR/$id" diff --name-only HEAD FETCH_HEAD 2>/dev/null)" || changed=""
+      if [[ -n $changed ]] &&
+        grep -qxFf <(grep -P "^\S+\t$id\t" "$(po_state_file)" | cut -f3) <<<"$changed"; then
+        note=" [override overlaps changed file - will re-apply]"
+      fi
     fi
       printf '%-46s %s -> %s  (+%s commit(s))%s\n' "$id" "$cur" "$new" "$behind" "$note"
       available=$((available + 1))
