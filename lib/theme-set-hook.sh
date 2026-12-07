@@ -51,9 +51,7 @@ _load_plugin_state() {
 _plugin_state_of() {
   local id="$1"
   _load_plugin_state
-  if [[ -z $_PLUGIN_STATE ]] || ! command -v jq >/dev/null 2>&1; then
-    return 2
-  fi
+  [[ -n $_PLUGIN_STATE ]] || return 2
   if printf '%s' "$_PLUGIN_STATE" | jq -e --arg id "$id" \
     'any(.[]; .id == $id and .enabled == true)' >/dev/null 2>&1; then
     return 0
@@ -64,31 +62,11 @@ _plugin_state_of() {
 # Is a plugin installed at all? This is the difference between "enable the
 # replacement" and "fall back to the stock widget"; the old hook disabled the
 # stock plugin unconditionally, so a failed external install left the bar with
-# no widget at all. Unknown state is treated as installed to preserve the old
-# behaviour on a system without jq/python3.
+# no widget at all. Unknown state (no shell to ask) is treated as installed.
 _plugin_installed() {
-  local id="$1"
   _load_plugin_state
   [[ -z $_PLUGIN_STATE ]] && return 0
-  if command -v jq >/dev/null 2>&1; then
-    printf '%s' "$_PLUGIN_STATE" | jq -e --arg id "$id" \
-      'any(.[]; .id == $id)' >/dev/null 2>&1
-    return $?
-  fi
-  if command -v python3 >/dev/null 2>&1; then
-    printf '%s' "$_PLUGIN_STATE" | python3 -c '
-import json, sys
-try:
-    data = json.load(sys.stdin)
-except Exception:
-    sys.exit(1)
-if not isinstance(data, list):
-    sys.exit(1)
-sys.exit(0 if any(isinstance(p, dict) and p.get("id") == sys.argv[1] for p in data) else 1)
-' "$id" >/dev/null 2>&1
-    return $?
-  fi
-  grep -qF "\"$id\"" <<<"$_PLUGIN_STATE"
+  jq -e --arg id "$1" 'any(.[]; .id == $id)' <<<"$_PLUGIN_STATE" >/dev/null 2>&1
 }
 
 # Enable a plugin, suppressing errors. A plugin that is already enabled is
@@ -163,8 +141,8 @@ fi
 # ---------------------------------------------------------------------------
 # 2. Enter / leave Virtual Paradise
 # ---------------------------------------------------------------------------
-# 2a0. The background service is stock in both directions: Omarchy 4.5 renders
-# video wallpapers itself, so the theme retired its clone. A copy left over
+# 2a0. The background service is stock in both directions: Omarchy renders
+# video wallpapers itself (since 4.5), so the theme retired its clone. A copy left over
 # from an older install is disabled here - two IPC handlers on the same
 # "background" target made the shell drop one with a warning.
 if command -v omarchy >/dev/null 2>&1; then
@@ -183,17 +161,19 @@ if [[ "$THEME_NAME" == "virtual-paradise" ]]; then
 
     # The specialized widgets stay enabled - their services power the Tools
     # dropdown - but their bar entries are rewritten hidden below.
-    _plugin_enable "crmne.hyprmoncfg"
     _plugin_enable "io.github.jeffcortez23.omarchy-projector-cast"
     _plugin_enable "io.github.randazraik.xray"
     _plugin_enable "io.github.grichard99.omaproton-vpn"
     _plugin_enable "io.github.kristoferlund.webcam"
 
-    # The notification bell was retired: Omarchy 4.5's own notification
-    # service (DND, history, keybinds) owns this now, and the third-party
-    # watcher leaked one inotifywait per shell reload. Remove any stale copy.
-    omarchy plugin remove "jankeesvw.notification-center" --yes >/dev/null 2>&1 || true
-    rm -rf "$CFG/omarchy/plugins/jankeesvw.notification-center"
+    # Omarchy 4.6's Display panel configures the monitors; it sits behind the
+    # Tools menu like the other specialised widgets.
+    _plugin_enable "omarchy.monitor"
+
+    # Plugins the installer retired (the third-party notification bell, the
+    # hyprmoncfg panel) are switched off if an older install left them behind.
+    _plugin_disable "jankeesvw.notification-center"
+    _plugin_disable "crmne.hyprmoncfg"
 
     # Vitals supersedes both the memory widget and harshith.system-monitor. If
     # it is missing, keep the stock memory widget instead of an empty slot.
@@ -253,7 +233,7 @@ if [[ "$THEME_NAME" == "virtual-paradise" ]]; then
     # Overlay plugins and the theme lock: no stock equivalent for the first
     # four, and the lock replaces omarchy.lock.
     _plugin_replace "${u}.lock" "omarchy.lock"
-    for _overlay in cursor-glow edge-glow hex-spotlight window-death; do
+    for _overlay in edge-glow hex-spotlight window-death; do
       _plugin_installed "${u}.${_overlay}" && _plugin_enable "${u}.${_overlay}"
     done
     unset _overlay
@@ -289,38 +269,9 @@ if [[ "$THEME_NAME" == "virtual-paradise" ]]; then
   fi
   unset _layout_result
 
-  # An enabled bar-widget is auto-added to shell.json, and disabling it does
-  # not always remove the stale entry. The minimal bar owns only its five
-  # right widgets, so drop the specialized entries here as well.
-  if [[ -f "$CFG/omarchy/shell.json" ]]; then
-    python3 - "$CFG/omarchy/shell.json" <<'PY'
-import json, os, sys
-p = sys.argv[1]
-try:
-    with open(p) as fh:
-        d = json.load(fh)
-except Exception:
-    sys.exit(0)
-ids = ["io.github.randazraik.xray", "io.github.grichard99.omaproton-vpn",
-       "io.github.kristoferlund.webcam", "crmne.hyprmoncfg",
-       "io.github.jeffcortez23.omarchy-projector-cast", "ssupt.bluetooth-audio"]
-stale = set(ids) | {"omarchy.bluetooth"}
-layout = d.setdefault("bar", {}).setdefault("layout", {})
-for section in ("left", "center", "right"):
-    entries = layout.get(section) or []
-    layout[section] = [e for e in entries
-                       if not (isinstance(e, dict) and str(e.get("id", "")) in stale)]
-right = layout.setdefault("right", [])
-for widget_id in ids:
-    right.append({"id": widget_id, "hidden": True})
-with open(tmp := p + ".tmp", "w") as fh:
-    json.dump(d, fh, indent=2, ensure_ascii=False)
-    fh.write("\n")
-    fh.flush()
-    os.fsync(fh.fileno())
-os.replace(tmp, p)
-PY
-  fi
+  # An enabled bar widget is auto-added to shell.json: keep the Tools
+  # dropdown's widgets as hidden entries (shared rule in shell-layout.sh).
+  _layout vp_layout_hide_tools >/dev/null
 
   # Re-assert voxtype after a shell layout reload, which can rebuild the
   # plugin registry from shell.json. Only on with the omarchy-voxtype
@@ -361,9 +312,11 @@ PY
     fi
     cp "$_vp_tools/yazi/theme.toml" "$CFG/yazi/theme.toml" 2>/dev/null || true
   fi
-  if [[ -d "$_vp_tools/bat/themes" ]]; then
+  # The cache rebuild takes ~0.7 s, so it only runs when the theme changed.
+  if [[ -f "$_vp_tools/bat/themes/VirtualParadise.tmTheme" ]] \
+    && ! cmp -s "$_vp_tools/bat/themes/VirtualParadise.tmTheme" "$CFG/bat/themes/VirtualParadise.tmTheme"; then
     mkdir -p "$CFG/bat/themes"
-    cp "$_vp_tools/bat/themes"/*.tmTheme "$CFG/bat/themes/" 2>/dev/null || true
+    cp "$_vp_tools/bat/themes/VirtualParadise.tmTheme" "$CFG/bat/themes/" 2>/dev/null || true
     command -v bat >/dev/null 2>&1 && bat cache --build >/dev/null 2>&1 || true
   fi
   if [[ -f "$_vp_tools/tmux/paradise.conf" ]]; then
@@ -379,11 +332,17 @@ PY
   fi
   unset _vp_tools
 
-  # 2f. Live wallpaper: start if not already running.
-  if [[ -x "$HOME/.local/bin/toggle_live_wallpaper.sh" ]]; then
-    if ! pgrep -f mpvpaper >/dev/null 2>&1; then
-      ("$HOME/.local/bin/toggle_live_wallpaper.sh" init >/dev/null 2>&1 &)
-    fi
+  # 2f. Icons. Omarchy 4.6 resets GNOME's icon theme to Adwaita on every
+  # theme switch, before this hook runs, so the theme's Tela set is applied
+  # here. Leaving the theme needs nothing: the next switch resets it again.
+  if command -v gsettings >/dev/null 2>&1 && [[ -n ${DBUS_SESSION_BUS_ADDRESS:-} ]]; then
+    for _icons in /usr/share/icons/Tela-circle-dracula-dark "$HOME/.local/share/icons/Tela-circle-dracula-dark"; do
+      if [[ -d $_icons ]]; then
+        gsettings set org.gnome.desktop.interface icon-theme "Tela-circle-dracula-dark" >/dev/null 2>&1 || true
+        break
+      fi
+    done
+    unset _icons
   fi
 
 else
@@ -395,8 +354,6 @@ else
 
     _plugin_disable "crmne.hyprmoncfg"
     _plugin_disable "io.github.jeffcortez23.omarchy-projector-cast"
-    omarchy plugin remove "jankeesvw.notification-center" --yes >/dev/null 2>&1 || true
-    rm -rf "$CFG/omarchy/plugins/jankeesvw.notification-center"
     _plugin_disable "omarchy.elsewhen"
     _plugin_disable "harshith.system-monitor"
     _plugin_enable "omarchy.memory"
@@ -425,7 +382,7 @@ else
 
     _plugin_disable "${u}.lock"
     _plugin_enable "omarchy.lock"
-    for _overlay in cursor-glow edge-glow hex-spotlight window-death; do
+    for _overlay in edge-glow hex-spotlight window-death; do
       _plugin_disable "${u}.${_overlay}"
     done
     unset _overlay
@@ -440,10 +397,7 @@ else
   # next `omarchy plugin update` cannot fast-forward.
   _po po_revert_all
 
-  # 2c. Stop live wallpaper so new theme background displays properly.
-  pkill -f mpvpaper 2>/dev/null || true
-
-  # 2d. Restore the user's Fastfetch config, or remove the theme copy only when
+  # 2c. Restore the user's Fastfetch config, or remove the theme copy only when
   # it is still byte-identical to what the theme shipped.
   if [[ -f "$CFG/fastfetch/config.jsonc.paradise.bak" ]]; then
     cp "$CFG/fastfetch/config.jsonc.paradise.bak" "$CFG/fastfetch/config.jsonc" 2>/dev/null || true
@@ -453,7 +407,7 @@ else
     rm -f "$CFG/fastfetch/config.jsonc" 2>/dev/null || true
   fi
 
-  # 2e. Restore the pre-theme GTK CSS. Only remove a file still carrying the
+  # 2d. Restore the pre-theme GTK CSS. Only remove a file still carrying the
   # theme's own styling; a user-edited gtk.css is left in place.
   for _gtk in gtk-4.0 gtk-3.0; do
     if [[ -f "$CFG/$_gtk/gtk.css.bak_default" ]] && ! grep -q "Virtual" "$CFG/$_gtk/gtk.css.bak_default"; then
@@ -464,7 +418,7 @@ else
   done
   unset _gtk
 
-  # 2e2. Restore the tool themes that are not part of the Omarchy theme
+  # 2e. Restore the tool themes that are not part of the Omarchy theme
   # system: Yazi, Bat and tmux.
   if [[ -f "$CFG/yazi/theme.toml.paradise.bak" ]]; then
     cp "$CFG/yazi/theme.toml.paradise.bak" "$CFG/yazi/theme.toml" 2>/dev/null || true
@@ -472,8 +426,10 @@ else
   else
     rm -f "$CFG/yazi/theme.toml" 2>/dev/null || true
   fi
-  rm -f "$CFG/bat/themes/VirtualParadise.tmTheme" 2>/dev/null || true
-  command -v bat >/dev/null 2>&1 && bat cache --build >/dev/null 2>&1 || true
+  if [[ -f "$CFG/bat/themes/VirtualParadise.tmTheme" ]]; then
+    rm -f "$CFG/bat/themes/VirtualParadise.tmTheme"
+    command -v bat >/dev/null 2>&1 && bat cache --build >/dev/null 2>&1 || true
+  fi
   if [[ -f "$CFG/tmux/tmux.conf.paradise.bak" ]]; then
     cp "$CFG/tmux/tmux.conf.paradise.bak" "$CFG/tmux/tmux.conf" 2>/dev/null || true
     rm -f "$CFG/tmux/tmux.conf.paradise.bak" 2>/dev/null || true

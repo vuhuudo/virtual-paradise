@@ -231,15 +231,16 @@ hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 5.0, spring = 
 -- ==============================================================================
 --  9. POPUPS & PANELS LAYER ANIMATIONS (Smooth Slidefade without Background Dim/Blur)
 -- ==============================================================================
--- Disable compositor layer animation on wallpaper and transition overlays
--- (Ensures only curtain_transition.qml internal animation runs cleanly with zero bounce)
--- The death burst and the ambient layers must appear in a single frame too:
--- a glitch that slides or fades in reads as a panel, not as signal loss.
--- The hex spotlight maps and unmaps with terminal focus, so the default
--- `layersIn` slidefade would read as the glow fading in late.
-hl.layer_rule({ match = { namespace = "^(curtain-transition|glitch-transition|mpvpaper|omarchy-background|logout-splash|vp-window-death|vp-ambient-glitch|vp-scanlines|vp-hex-spotlight)$" }, no_anim = true, animation = "none" })
+-- Disable compositor layer animation on the wallpaper (Omarchy 4.6 draws it
+-- on `owe-background`, with `omarchy-background` as the shell's fallback)
+-- and on the glitch curtains, so only their own QML animation runs.
+-- The death burst must appear in a single frame too: a glitch that slides or
+-- fades in reads as a panel, not as signal loss. The hex spotlight maps and
+-- unmaps with terminal focus, so the default `layersIn` slidefade would read
+-- as the glow fading in late.
+hl.layer_rule({ match = { namespace = "^(curtain-transition|owe-background|omarchy-background|vp-window-death|vp-hex-spotlight)$" }, no_anim = true, animation = "none" })
 
-hl.layer_rule({ match = { namespace = "^(omarchy-menu|omarchy-keyboard-panel|omarchy-clipboard|omarchy-emojis|omarchy-bar-panel|omarchy-image-selector)$" }, animation = "slidefade 25%" })
+hl.layer_rule({ match = { namespace = "^(omarchy-menu|omarchy-keyboard-panel|omarchy-clipboard|omarchy-emojis|omarchy-image-selector)$" }, animation = "slidefade 25%" })
 hl.layer_rule({ match = { namespace = "omarchy-notifications" }, animation = "slidefade 25%" })
 hl.layer_rule({ match = { namespace = "omarchy-osd" }, animation = "slidefadevert 30%" })
 
@@ -248,7 +249,7 @@ hl.layer_rule({ match = { namespace = "omarchy-osd" }, animation = "slidefadever
 -- full opacity, so with the layer blur the wallpaper shows through as soft
 -- light instead of flat colour. ignorealpha keeps the fully transparent parts
 -- of those surfaces (the bar gaps, the menu scrim) sharp.
-hl.layer_rule({ match = { namespace = "^(omarchy-bar|omarchy-menu|omarchy-bar-panel|omarchy-notifications|omarchy-osd|omarchy-keyboard-panel|omarchy-clipboard|omarchy-emojis|omarchy-image-selector)$" }, blur = true, ignore_alpha = 0.05 })
+hl.layer_rule({ match = { namespace = "^(omarchy-bar|omarchy-menu|omarchy-notifications|omarchy-osd|omarchy-keyboard-panel|omarchy-clipboard|omarchy-emojis|omarchy-image-selector)$" }, blur = true, ignore_alpha = 0.05 })
 
 -- ==============================================================================
 --  10. URGENT & ERROR WINDOWS (Blazing Neon Red Warning Border & Glow on Error)

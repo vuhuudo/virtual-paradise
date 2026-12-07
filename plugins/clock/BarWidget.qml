@@ -256,10 +256,12 @@ BarWidget {
             font.pixelSize: Style.font.body
             font.bold: true
 
-            // One soft pulse per second: the seconds digit breathes instead
-            // of just ticking.
+            // One soft pulse per second while hovered or open: the seconds
+            // digit breathes instead of just ticking. Always on, it kept the
+            // bar rendering at the display rate.
             SequentialAnimation on opacity {
-              running: true
+              running: root.opened || button.tooltipHovered
+              alwaysRunToEnd: true
               loops: Animation.Infinite
               NumberAnimation {
                 from: 1.0; to: 0.55

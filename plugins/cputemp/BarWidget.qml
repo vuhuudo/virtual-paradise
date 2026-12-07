@@ -171,7 +171,8 @@ BarWidget {
         visible: root.coolerActive || root.isOverheating || button.tooltipHovered
 
         SequentialAnimation on opacity {
-          running: root.coolerActive && !root.isOverheating
+          running: root.coolerActive && !root.isOverheating && button.tooltipHovered
+          alwaysRunToEnd: true
           loops: Animation.Infinite
           NumberAnimation { to: 0.34; duration: 1500; easing.type: Easing.InOutQuad }
           NumberAnimation { to: 0.72; duration: 1500; easing.type: Easing.InOutQuad }
@@ -190,7 +191,8 @@ BarWidget {
         visible: root.coolerActive || root.isOverheating || button.tooltipHovered
 
         SequentialAnimation on opacity {
-          running: root.coolerActive && !root.isOverheating
+          running: root.coolerActive && !root.isOverheating && button.tooltipHovered
+          alwaysRunToEnd: true
           loops: Animation.Infinite
           NumberAnimation { to: 0.16; duration: 1500; easing.type: Easing.InOutQuad }
           NumberAnimation { to: 0.48; duration: 1500; easing.type: Easing.InOutQuad }
@@ -226,7 +228,8 @@ BarWidget {
             property real fanRotation: 0
 
             NumberAnimation on fanRotation {
-              running: !root.isOverheating && root.coolerActive
+              running: !root.isOverheating && root.coolerActive && button.tooltipHovered
+              alwaysRunToEnd: true
               loops: Animation.Infinite
               from: 0
               to: 360

@@ -582,7 +582,7 @@ Panel {
     { id: "io.github.randazraik.xray", label: "X-Ray", icon: "󰗇", hint: "Screen lens" },
     { id: "io.github.grichard99.omaproton-vpn", label: "OmaProton VPN", icon: "󰦝", hint: "VPN" },
     { id: "io.github.kristoferlund.webcam", label: "Webcam controls", icon: "󰄀", hint: "Camera" },
-    { id: "crmne.hyprmoncfg", label: "Displays", icon: "󰍹", hint: "Monitor config" },
+    { id: "omarchy.monitor", label: "Displays", icon: "󰍹", hint: "Scale, resolution, layout" },
     { id: "io.github.jeffcortez23.omarchy-projector-cast", label: "Projector & Cast", icon: "󰐧", hint: "Screen mirroring" },
     { id: "ssupt.bluetooth-audio", label: "Bluetooth audio", icon: "󰂯", hint: "Devices" }
   ]
@@ -677,10 +677,6 @@ Panel {
     // restart is still required.
     root.run("bash -lc '" + root.home + "/.local/bin/theme-switcher.sh " + name
       + " && " + root.home + "/.local/bin/vp-restart-shell.sh'")
-  }
-
-  function toggleWallpaper() {
-    root.run(root.home + "/.local/bin/toggle_live_wallpaper.sh")
   }
 
   function toggleSound() {
@@ -1659,7 +1655,7 @@ Panel {
 
         Text {
           width: parent.width
-          text: "Accent variants recolor the chrome, terminals and bar widgets; the wallpaper/Plymouth/SDDM artwork stays cyberpunk for now."
+          text: "Accent variants recolor the chrome, terminals, bar widgets and the greetd login splash; the wallpaper art stays cyberpunk until you tint it below."
           color: Qt.darker(root.fg, 1.7)
           font.family: root.ff
           font.pixelSize: Style.font.caption
@@ -1825,7 +1821,7 @@ Panel {
 
         Text {
           width: parent.width
-          text: "Tint the current wallpaper, the SDDM login art, or the Plymouth boot art. Boot art changes rebuild the initramfs and keep a restore copy."
+          text: "Tint the current wallpaper with the live palette, or restore the one from before. The login and boot splash follow the palette on their own."
           color: Qt.darker(root.fg, 1.6)
           font.family: root.ff
           font.pixelSize: Style.font.caption
@@ -1854,56 +1850,12 @@ Panel {
             Accessible.name: "Restore the wallpaper from before the tint"
             onClicked: root.run(root.home + "/.local/bin/vp-wallpaper-tint.sh restore")
           }
-          Button {
-            text: "Tint login art"
-            focusable: true
-            foreground: root.fg
-            accent: Color.accent
-            fontFamily: root.ff
-            Accessible.name: "Generate and install palette SDDM login artwork"
-            onClicked: root.run(root.home + "/.local/bin/vp-login-art.sh apply")
-          }
-          Button {
-            text: "Restore login"
-            focusable: true
-            foreground: root.fg
-            accent: Color.accent
-            fontFamily: root.ff
-            Accessible.name: "Restore the original SDDM login artwork"
-            onClicked: root.run(root.home + "/.local/bin/vp-login-art.sh restore")
-          }
-          Button {
-            text: "Tint boot art"
-            focusable: true
-            foreground: root.fg
-            accent: Color.accent
-            fontFamily: root.ff
-            Accessible.name: "Tint Plymouth boot artwork and rebuild the initramfs"
-            onClicked: root.run(root.home + "/.local/bin/vp-plymouth-art.sh apply")
-          }
-          Button {
-            text: "Restore boot"
-            focusable: true
-            foreground: root.fg
-            accent: Color.accent
-            fontFamily: root.ff
-            Accessible.name: "Restore the original Plymouth boot artwork and rebuild the initramfs"
-            onClicked: root.run(root.home + "/.local/bin/vp-plymouth-art.sh restore")
-          }
         }
 
         Flow {
           width: parent.width
           spacing: Style.space(6)
 
-          Button {
-            text: "Live wallpaper"
-            focusable: true
-            foreground: root.fg
-            accent: Color.accent
-            fontFamily: root.ff
-            onClicked: root.toggleWallpaper()
-          }
           Button {
             text: "UI sound"
             focusable: true

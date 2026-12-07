@@ -10,6 +10,7 @@ broadcast, so the session pays for one process instead of two.
 Clients get the current position as soon as they connect, so an overlay that
 loads while the pointer is still is not left waiting for the next move.
 """
+import fcntl
 import os
 import socket
 import sys
@@ -45,8 +46,18 @@ def main():
         return 1
     sock_path = os.path.join(runtime, SOCKET_NAME)
 
-    # One server per session: if someone is already serving, this copy exits
-    # and simply reads the broadcast.
+    # One server per session. Both overlays start a copy at the same moment,
+    # and a probe-then-bind is a race: the second copy unlinked the first
+    # one's socket and bound its own, leaving an orphaned server polling
+    # forever. An exclusive lock held for the process lifetime decides it;
+    # the kernel drops it when the owner exits, so a crash never wedges it.
+    lock = open(os.path.join(runtime, "vp-cursor.lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return 0
+
+    # A server that predates the lock may still be answering.
     probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     probe.settimeout(0.2)
     try:

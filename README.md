@@ -12,11 +12,11 @@
 ### 🌸 A neon cyberpunk rice for Omarchy
 
 [![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=arch-linux&logoColor=white)](https://archlinux.org)
-[![Omarchy 4.6](https://img.shields.io/badge/Omarchy-4.6-8A2BE2?style=flat-square)](https://omarchy.org)
+[![Omarchy 4.6+](https://img.shields.io/badge/Omarchy-4.6%2B-8A2BE2?style=flat-square)](https://omarchy.org)
 [![Hyprland](https://img.shields.io/badge/Hyprland-Wayland-00ffdd?style=flat-square)](https://hyprland.org)
-[![Tests](https://img.shields.io/badge/tests-613%20passed-00ff88?style=flat-square)](tests/)
+[![Tests](https://img.shields.io/badge/tests-589%20passed-00ff88?style=flat-square)](tests/)
 [![License](https://img.shields.io/badge/license-MIT-ffe066?style=flat-square)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.11.4-ff00ff?style=flat-square)](VERSION)
+[![Version](https://img.shields.io/badge/version-2.0.0-ff00ff?style=flat-square)](VERSION)
 
 *A complete desktop experience: floating island bar, animated wallpapers, a greetd login splash in the theme palette, and every widget restyled in Miku cyan.*
 
@@ -39,7 +39,7 @@ Three floating glass pills over a faint hex underlay, a sparse comet stream in t
 - **Left island**: quick menu, Japanese workspace numerals, active window
 - **Center island**: waveform visualizer, weather, clock, vitals (CPU/GPU/RAM/disk/net), CPU temperature, microphone, indicator dots
 - **Right island**: system tray, network, audio, power, updates, tools
-- **Ambient overlays**: a neon glow trails the pointer over terminals (it stays out of the way on games, browsers and the bar), and the screen edges flash cyan on a workspace change and magenta when a notification arrives
+- **Ambient overlays**: the screen edges flash cyan on a workspace change and magenta when a notification arrives
 
 The gap stream, the rim scanner and the hover chrome are opt-out in `~/.config/omarchy/shell.json`; see [Bar Effects](#bar-effects).
 
@@ -49,11 +49,11 @@ and the terminal hex grid exists only inside the cursor spotlight's small
 canvas, so no terminal decodes a background texture at all. See
 [Memory](#memory) for the details.
 
-### 🎬 Animated Wallpapers
+### 🎬 Live Wallpaper
 
-Live video wallpapers with cyberpunk glitch transitions. Cycle through 8 animated backgrounds with `SUPER + ALT + N` / `SUPER + ALT + SHIFT + N`, or toggle between live and static with `SUPER + ALT + W`.
-
-Wallpapers are H.264 MP4 (not GIF) for better performance and smaller file size. On Omarchy 4.5 the installer extracts Plymouth animation frames with ffmpeg and the SDDM login theme plays the GIF directly. Omarchy 4.6's greetd splash is Omarchy's own QML: the rice supplies its palette, not a custom animation.
+One live wallpaper: `Miku_hatsune.mp4`, shipped at its original 2560×1438,
+60 fps encode. Omarchy 4.6 plays it with its own background engine; the rice
+adds no second decoder, playlist or rotation.
 
 ### 🎨 Complete Theme Coverage
 
@@ -61,9 +61,9 @@ Every surface follows the same neon pastel palette:
 
 - **Hyprland**: cyberSpring animations, frosted glass blur (windows *and* the shell's bar/menu/popup layers), rotating multi-stop gradient borders and shadows
 - **Terminal**: Ghostty, Alacritty, Foot, Kitty all themed identically, with a hex grid the pointer lights up in a hazy pool of light (the terminal stays plain glass at rest), plus matching Yazi, Bat and tmux themes
-- **GTK**: CSS overrides for Nautilus, dialogs, and Libadwaita apps
-- **Boot/login**: Omarchy 4.6 greetd splash in the Miku palette; on Omarchy 4.5, Plymouth splash with Miku animation and the SDDM login theme
-- **Editors**: Micro, VS Code, btop all follow the palette
+- **GTK**: CSS overrides for Nautilus, dialogs, and Libadwaita apps, with the Tela circle icon set
+- **Boot/login**: Omarchy 4.6's greetd login screen, boot splash and shutdown cover in the Miku palette
+- **Editors**: Micro, VS Code, Neovim, Helix, btop all follow the palette; apps the theme does not ship a file for (Chromium, the keyboard backlight, fcitx5, Qt) get Omarchy's generated colors from the same `colors.toml`
 
 ### 🎭 Theme Menu
 
@@ -72,22 +72,25 @@ Every surface follows the same neon pastel palette:
 alongside any other installed theme. Switching themes does not require a
 restart.
 
+The Omarchy menu (`SUPER + SPACE`) gains a **Virtual☆Paradise** submenu: the
+rice layout, the Matrix rain, Cooler Boost, screen casting, and log out / reboot / shut down behind the glitch
+curtain. The rows live between two marker comments in
+`~/.config/omarchy/extensions/omarchy-menu.jsonc` - the one menu file Omarchy
+reads - so everything else in that file stays yours.
+
 The repository also ships `theme-switcher.sh` for changing the Virtual☆Paradise
 palette from a terminal (`theme-switcher.sh list` shows the variants,
 `theme-switcher.sh reset` restores the original palette). These are **accent
 variants**: they recolor the theme chrome, terminals, GTK, bar widgets and the
-Omarchy 4.6 greetd splash, but the wallpaper art and the legacy SDDM/Plymouth
-art stay cyberpunk until you use the artwork controls. Switching from the
-settings panel also restarts the shell
+greetd login splash, but the wallpaper art stays cyberpunk until you use the
+artwork controls. Switching from the settings panel also restarts the shell
 so the QML surfaces pick up the new accent immediately. `theme-switcher.sh
 wallpaper` derives the accent and its two companions from the current
 background image instead of a fixed variant.
-It is a terminal tool, not bound to a key. Two opt-in timers are installed but
-left disabled:
-`paradise-variant-by-time.timer` switches cyberpunk in the morning and
-tokyo-night in the evening, and `paradise-wallpaper-rotate.timer` rotates the
-live wallpaper hourly. Enable either with `systemctl --user enable --now <timer>`;
-they do nothing until then.
+It is a terminal tool, not bound to a key. One opt-in timer is installed but
+left disabled: `paradise-variant-by-time.timer` switches cyberpunk in the
+morning and tokyo-night in the evening. Enable it with
+`systemctl --user enable --now paradise-variant-by-time.timer`.
 
 ### ✨ Visual Effects
 
@@ -118,13 +121,13 @@ them to keys of their own. Every effect writes its setting through
 
 Idempotent, XDG-compliant, and respects your existing config:
 
-- Backs up files before overwriting
-- Prunes old backups to prevent clutter
-- Detects hardware and installs vendor-specific drivers (MSI, ASUS, Acer, Lenovo)
-- Supports `--user-only` for sudo-free installs
-- Supports `--no-boot` to skip the login/boot theme setup
-- Supports `--sddm-only` to reinstall just the login theme (native greetd splash on 4.6, SDDM on 4.5)
-- Preserves a customised `shell.json` unless `--force-shell-layout` is passed
+- Backs up files before overwriting, and prunes old backups
+- Detects hardware and installs vendor-specific fan control (MSI, ASUS, Acer, Lenovo, ...)
+- Supports `--user-only` for sudo-free installs (an installed island bar is kept as it is)
+- Supports `--no-boot` to skip the login splash setup, `--boot-only` to refresh only that
+- Preserves a customised `shell.json` unless `--force-shell-layout` is passed, and a `~/.zshrc` you edited since the last install
+- A `sudo` run hands back ownership of only the files it wrote
+- Cleans up after older releases: retired plugins, scripts and the Omarchy 4.5 SDDM/Plymouth themes of Virtual☆Paradise 1.x
 
 ### 🛡️ Override Layer
 
@@ -148,7 +151,7 @@ without manual intervention.
 
 ## 📸 Screenshots
 
-> **Coming soon.** The previous screenshot showed a live session and was removed from the repository to reduce size. New screenshots will showcase the floating island bar, live wallpaper transitions, and terminal rice layout.
+> **Coming soon.** The previous screenshot showed a live session and was removed from the repository to reduce size. New screenshots will showcase the floating island bar, the live wallpaper, and terminal rice layout.
 
 ---
 
@@ -156,13 +159,16 @@ without manual intervention.
 
 ### Requirements
 
-- **Arch Linux** (Omarchy 4.5 or 4.6)
-- **Hyprland** (Wayland compositor)
-- **Quickshell** (status bar framework)
+- **Omarchy 4.6 or newer** (Arch Linux, Hyprland with the Lua config, greetd).
+  Virtual☆Paradise 1.11.x is the last release for Omarchy 4.5.
+- **Sudo** for the first-party island bar (it lives in Omarchy's bundled
+  plugin directory), the login splash colors and the hardware drivers.
+  `--user-only` installs everything else.
 
 Optional:
-- **NVIDIA GPU** (for nvidia-smi in Vitals widget)
-- **Sudo access** (for the login/boot theme and hardware drivers)
+- **NVIDIA GPU** (for nvidia-smi in the Vitals widget)
+- An AUR helper (`yay` or `paru`) for `gnome-network-displays`, `voxtype-bin`
+  and the laptop fan drivers
 
 ### Quick Install
 
@@ -173,26 +179,32 @@ cd virtual-paradise
 ```
 
 The installer will:
-1. Detect your hardware (MSI/ASUS/Acer/Lenovo/etc.)
-2. Install vendor-specific drivers and fan control
-3. Install 12+ Omarchy plugins (wavebar, vitals, audio-control, etc.)
-4. Install the floating island bar as a first-party plugin
-5. Apply theme overrides to all plugins
-6. Install the login/boot theme (if sudo available): Omarchy 4.6's greetd splash palette, or the legacy Plymouth splash and SDDM login theme on 4.5
-7. Set up systemd timers for plugin updates and audio watchdog
-8. Restart the shell to apply changes
+1. Detect your hardware and install the packages and fan control it needs
+2. Set Ghostty and Nautilus as the default terminal and file manager
+3. Install the theme's plugins and the external ones (Wavebar, Vitals, Audio Control, ...), patched to the palette
+4. Install the floating island bar as a first-party plugin, the bar layout and the Virtual☆Paradise menu
+5. Apply the Hyprland look'n'feel, input, keybindings, autostart and window rules
+6. Install the helper scripts, the self-contained uninstaller and the plugin updater
+7. Theme Cava, btop, fastfetch, Micro, Yazi, Bat, tmux, GTK and Qt
+8. Install the Omarchy theme, the wallpapers, the theme hooks and the systemd timers
+9. Publish the greetd login/boot splash colors (if sudo is available)
+10. Configure zsh
+11. Install Claude Code and a small agent skill set (see [Claude Code & Agent Skills](#claude-code--agent-skills)), then activate the theme and restart the shell
 
 ### Install Modes
 
 | Command | Description |
 |---------|-------------|
-| `./install.sh` | Full install with the login/boot theme (requires sudo) |
-| `./install.sh --user-only` | Skip the login/boot theme, no sudo needed |
-| `./install.sh --no-boot` | Skip the login/boot theme even with sudo |
-| `./install.sh --sddm-only` | Refresh only the login theme (greetd splash on 4.6, SDDM on 4.5; requires sudo) |
-| `./install.sh --boot-only` | Install only the login/boot theme (requires sudo) |
-| `./install.sh --no-autologin` | Show the login screen instead of auto-login |
+| `./install.sh` | Full install, including the login splash colors (requires sudo) |
+| `./install.sh --user-only` | Install nothing outside your home directory, no sudo needed |
+| `./install.sh --no-boot` | Skip the login splash setup even with sudo |
+| `./install.sh --boot-only` | Only refresh the greetd login/boot splash colors (requires sudo; `--sddm-only` is the old name) |
+| `./install.sh --no-autologin` | Show the greetd login screen instead of logging in automatically |
+| `./install.sh --force-shell-layout` | Replace a customised `shell.json` with the theme layout |
+| `./install.sh --no-agent` | Skip Claude Code and the agent skills |
+| `./install.sh --agent-only` | Only install or refresh Claude Code and the agent skills |
 | `./install.sh --hook` | Re-apply overrides and the bar layout (for scripts) |
+| `./install.sh diagnose` | Print a read-only support report |
 
 The installer is **idempotent**: run it as many times as you want. It will only update what changed.
 
@@ -200,16 +212,18 @@ The installer is **idempotent**: run it as many times as you want. It will only 
 
 | Component | Location | Description |
 |-----------|----------|-------------|
-| Theme | `~/.config/omarchy/themes/virtual-paradise/` | Colors, icons, GTK CSS |
-| Bar | `/usr/share/omarchy/shell/plugins/__USER__.island-bar/` | Floating island bar (first-party) |
-| Plugins | `~/.config/omarchy/plugins/` | 12+ themed widgets |
-| Hyprland | `~/.config/hypr/` | Animations, window rules, keybindings |
+| Theme | `~/.config/omarchy/themes/virtual-paradise/` | `colors.toml`, shell, terminal, editor and btop styles, GTK/Yazi/Bat/tmux sources |
+| Wallpapers | `~/.config/omarchy/backgrounds/virtual-paradise/` | Live videos and stills (kept out of the theme directory, see [Speed](#speed)) |
+| Bar | `/usr/share/omarchy/shell/plugins/<user>.island-bar/` | Floating island bar (first-party; repair copy in `~/.local/share/virtual-paradise/island-bar/`) |
+| Plugins | `~/.config/omarchy/plugins/` | The theme's widgets and overlays plus the external plugins |
+| Menu | `~/.config/omarchy/extensions/omarchy-menu.jsonc` | The Virtual☆Paradise submenu, between marker comments |
+| Hyprland | `~/.config/hypr/` | Animations, window rules, keybindings, autostart lines |
 | Terminal | `~/.config/ghostty/`, `~/.config/alacritty/`, etc. | Terminal themes plus the hex spotlight |
 | Tool themes | `~/.config/yazi/`, `~/.config/bat/themes/`, `~/.config/tmux/` | Yazi, Bat and tmux palettes (restored on uninstall) |
-| Greetd splash (4.6) | `~/.config/omarchy/themes/virtual-paradise/colors.toml` → `/var/lib/omarchy/login/colors` | `splash_background`, `splash_foreground`, `splash_accent`, `splash_error`; published by `omarchy-theme-set-splash` (if sudo) |
-| Plymouth (4.5) | `/usr/share/plymouth/themes/virtual-paradise/` | Legacy boot splash; selected in `/etc/plymouth/plymouthd.conf` (if sudo) |
-| SDDM (4.5) | `/usr/share/sddm/themes/virtual-paradise/` | Legacy login theme; selected in `/etc/sddm.conf.d/zz-virtual-paradise-theme.conf` (if sudo) |
-| Systemd | `~/.config/systemd/user/` | Plugin update timer, audio watchdog |
+| Login/boot splash | `/var/lib/omarchy/login/colors` | `splash_*` roles from `colors.toml`, published by `omarchy-theme-set-splash` (if sudo) |
+| Hooks | `~/.config/omarchy/hooks/{theme-set,post-update}.d/` | Plugin lifecycle on theme switches, bar repair after `omarchy update` |
+| Systemd | `~/.config/systemd/user/` | Plugin update check, audio watchdog, opt-in wallpaper/variant timers |
+| Claude Code | `claude-code` package, `~/.claude/` | Plugins, the Qt QML skills and agent, the `qt-docs` MCP server, Agent Reach |
 
 ---
 
@@ -219,88 +233,62 @@ The installer is **idempotent**: run it as many times as you want. It will only 
 
 | Shortcut | Action |
 |----------|--------|
-| `SUPER + ALT + Q` | Launch rice layout (btop, cava, matrix, fastfetch) |
-| `SUPER + ALT + W` | Toggle live/static wallpaper |
-| `SUPER + ALT + N` | Next live wallpaper |
-| `SUPER + ALT + SHIFT + N` | Previous live wallpaper |
+| `SUPER + ALT + Q` | Launch rice layout (fastfetch, btop, momoisay, Cava, Matrix) |
 | `SUPER + ALT + C` | Toggle cooler boost (laptop fan) |
 | `SUPER + SHIFT + K` | Cast screen (wireless display) |
 | `SUPER + Q` / `SUPER + W` | Close the window with the red glitch death |
 | `SUPER + SHIFT + R` | Reload Hyprland config |
 | `SUPER + R` | Resize mode (H/J/K/L or arrows, ESC/RETURN to exit) |
-| `SUPER + BACKSLASH` | Matrix screensaver |
+| `SUPER + BACKSLASH` | Omarchy screensaver |
+| `SUPER + SPACE` | Omarchy menu, with the Virtual☆Paradise submenu |
 
 Omarchy's own bindings are used as-is, with one deliberate exception:
 `SUPER + Q` / `SUPER + W` keep Omarchy's close mapping but run the theme's red
-glitch death. `SUPER + CTRL + T` opens the theme menu, `SUPER + SHIFT + F` is the file
+glitch death (`o.rebind`, Omarchy 4.6's way to replace a default).
+`SUPER + CTRL + T` opens the theme menu, `SUPER + SHIFT + F` is the file
 manager, `SUPER + SHIFT + B` the browser, `SUPER + CTRL + L` locks the system,
 `SUPER + CTRL + E` opens the emoji picker, and `SUPER + CTRL + SPACE` / `W`
 opens the background switcher. `SUPER + RETURN` opens the terminal, `SUPER + K`
 lists keybindings, `SUPER + F` is fullscreen, and so on.
 
 The theme only adds bindings on free chords, because Hyprland runs *every* bind
-for a chord — a duplicate performs both actions. Apart from the close pair, it
-no longer unbinds or shadows an Omarchy default, including the
-`SUPER + ALT + ←` / `→` group move.
+for a chord — a duplicate performs both actions. `tools/check-bindings.py`
+checks that against the installed Omarchy defaults (or a 4.6 fixture in CI).
+See [KEYBINDINGS.md](KEYBINDINGS.md) for the full list.
 
 ### The Login Screen and the Boot Splash
 
-**Omarchy 4.6** hands the login screen to **greetd** and draws its own splash:
-the Omarchy wordmark, the password panel and the shutdown cover. A theme cannot
-replace that artwork, so Virtual☆Paradise supplies the palette instead.
+Omarchy 4.6 hands the login screen to **greetd** and draws its own splash: the
+Omarchy wordmark, the password panel, the boot splash and the shutdown cover.
+A theme cannot replace that artwork, so Virtual☆Paradise supplies the palette.
 `theme/colors.toml` sets `splash_background`, `splash_foreground`,
 `splash_accent` and `splash_error`; `omarchy theme set` publishes them to
 `/var/lib/omarchy/login/colors` (and the boot credential) through
 `omarchy-theme-set-splash`. The panel is deep void black with a Miku cyan
 wordmark, caret and progress line, and the shutdown icon uses the same accent.
-No initramfs rebuild is needed to recolor it. On 4.6 the installer also removes
-the now-unused SDDM/Plymouth files from older rice versions; Omarchy leaves
-them behind, where they would only be stale state.
+No initramfs rebuild is needed to recolor it, and every palette variant
+recolors it too. The installer verifies the published colors after it
+activates the theme.
 
-**Omarchy 4.5** keeps the rice's own login stack. The SDDM greeter continues
-the Plymouth splash: the same cyber backdrop, the same centred still of the
-animation and the same neon frame, with a wide neon password panel in front of
-it. Plymouth plays the same artwork while booting and while shutting down, and
-the whole picture fades in, so the handover is a transition rather than a cut.
-The SDDM **session splash** runs the glitch curtain between the greeter handing
-the screen to the session and the desktop having something to show, instead of
-a black screen. The frame stays centred while the curtain tears it horizontally
-across the screen, and three nested signal blocks (black, cyan, violet) roam
-the screen with thin neon scanlines and scattered data fragments. Every hop
-re-rolls the nesting, tilt and edge colour, so the blocks read as fresh signal
-damage instead of one repeating cascade.
+Virtual☆Paradise 1.x installed its own SDDM greeter and Plymouth splash on
+Omarchy 4.5. Those are gone in 2.0; the installer and the uninstaller remove
+what 1.x left behind (`lib/legacy-boot.sh`), guarded by the markers it wrote.
 
-On 4.5 the Plymouth password prompt sits *below* the picture, in the bar under
-the neon frame, so it never covers the animation.
-
-Switching the live wallpaper plays a glitch curtain, and the same curtain is
-available for the way out:
+Inside the session, the theme keeps its own glitch curtain: a short **session
+splash** covers the gap between the greeter and the first frame of the
+desktop, and the same curtain is available on the way out:
 
 ```bash
-transition.sh logout      # curtain, then the login screen
-transition.sh reboot      # curtain, then Plymouth
-transition.sh shutdown    # curtain, then Plymouth
+transition.sh logout      # curtain, then the greetd login screen
+transition.sh reboot      # curtain, then reboot
+transition.sh shutdown    # curtain, then power off
 ```
 
-The three actions are in the Omarchy menu under the theme's Quick Actions
-("Log out with transition", "Reboot with transition", "Shut down with
-transition").
+The three actions are also in the Omarchy menu under Virtual☆Paradise.
 
-Two things are worth knowing:
-
-- **Autologin.** Omarchy 4.6 keeps the login choice in `/etc/greetd/config.toml`;
-  manage it with `omarchy system login <user> [--autologin|--no-autologin]`.
-  The installer's `--no-autologin` calls `omarchy system login --no-autologin`.
-  On 4.5 the same flag disables the SDDM autologin, and `uninstall.sh` puts the
-  original back. With more than one account the 4.5 greeter adds a chip per
-  user above the password panel and preselects the last login; picking another
-  account clears the typed password before it can be sent.
-- **The splash palette.** On 4.6, `omarchy theme set virtual-paradise` (or
-  `omarchy-theme-set-splash`) reapplies it immediately - no reboot and no
-  initramfs rebuild. On 4.5 the splash only changes after the boot image is
-  rebuilt: the installer tries `limine-mkinitcpio` and `mkinitcpio -P`, shows
-  the output and checks the result. If it says the boot image was not updated,
-  run `sudo limine-mkinitcpio` by hand and reboot.
+**Autologin.** Omarchy 4.6 keeps the login choice in `/etc/greetd/config.toml`;
+manage it with `omarchy system login <user> [--autologin|--no-autologin]`. The
+installer's `--no-autologin` calls `omarchy system login --no-autologin`.
 
 ### Text Size & Display Layout
 
@@ -310,12 +298,47 @@ The theme deliberately leaves both to you and to the tools that do them well:
   include *after* the file that pulls it in, so a size in the theme's config
   would override your own — that is how a fresh install turned 9pt text into
   12pt text. Change the size in your terminal's own config
-  (`~/.config/ghostty/config`, `~/.config/foot/foot.ini`, …) and every
-  terminal scales it with the display's DPI.
-- **Monitor layout** is not touched either. hyprmoncfg applies a profile per
-  setup and switches between them on hotplug, lid open and suspend; the
-  theme only ships the toolkit environment variables, so the scale follows
-  the panel instead of being pinned to 1.
+  (`~/.config/ghostty/config`, `~/.config/foot/foot.ini`, …) or with
+  `omarchy display text size <9-20>`.
+- **Monitor layout** belongs to Omarchy 4.6's Display panel (**Tools >
+  Displays** on the island bar): scale, resolution, refresh rate, rotation and
+  arrangement per monitor, saved in `~/.local/state/omarchy/monitors/settings`.
+  `omarchy hyprland monitor ...` does the same from a terminal. The theme only
+  ships the Wayland toolkit environment variables, so the scale follows the
+  panel instead of being pinned to 1.
+
+### Claude Code & Agent Skills
+
+The installer also sets up the coding agent the rice is developed with, so a
+reinstalled or new machine gets the same setup. Claude Code comes from
+Omarchy's curated package (`omarchy install ai cli claude`, no password at the
+machine); everything else goes into the signed-in account's Claude config
+(Omarchy's account dispatcher decides which).
+
+Every skill's description is loaded into every session, so the set is kept
+small - about 1.5k tokens in total:
+
+| Skill | What it does | Per session |
+|-------|--------------|-------------|
+| [Ponytail](https://github.com/DietrichGebert/ponytail) | Smallest change that solves the task; `/ponytail-review`, `/ponytail-audit` | ~640 |
+| [insecure-defaults](https://github.com/trailofbits/skills) | `/insecure-defaults:audit` for fail-open configs, default credentials, weak crypto | ~120 |
+| [sharp-edges](https://github.com/trailofbits/skills) | Footgun and misuse-resistance review of APIs and configs | ~230 |
+| [qt-qml, qt-qml-review, qt-qml-profiler](https://doc.qt.io/agentictools/skills/index.html) | QML best practices, review (with its read-only agent) and profiling | ~340 |
+| `qt-docs` MCP | Qt 6 API lookups; its tools load only when used | - |
+| [Agent Reach](https://github.com/Panniantong/Agent-Reach) | Read GitHub, YouTube, Bilibili, V2EX and the web from the agent (no logins) | ~200 |
+
+Qt's own plugin carries 14 skills (Figma, C++, Widgets, CMake...) for about
+2.8k tokens a session, and Claude Code cannot switch off single plugin skills,
+so the three QML skills are taken on their own from a pinned commit. A
+directory you made under the same name in `~/.claude/skills` is never
+replaced. Superpowers, static-analysis and second-opinion are removed on
+install: the first injects ~800 tokens into every session through a hook, the
+others need tools this setup does not ship (semgrep/CodeQL, Codex).
+
+The list lives in `lib/step-agent.sh` (`VP_CLAUDE_PLUGINS`, `VP_QT_SKILLS`).
+Change it there and run `./install.sh --agent-only`. The uninstaller leaves
+Claude Code and its skills alone; they are yours to keep (`claude plugin
+uninstall <id>`, `agent-reach uninstall`).
 
 ### Speed
 
@@ -323,29 +346,43 @@ The theme is tuned so that logging in and switching themes stay snappy:
 
 | What | Where it lives | Why it is fast |
 |------|-----------------|----------------|
-| Wallpapers (~160 MB of video) | `~/.config/omarchy/backgrounds/virtual-paradise/` | Omarchy stages the whole theme on every switch, so the videos stay out of the theme directory |
+| Wallpaper (~63 MB of video) | `~/.config/omarchy/backgrounds/virtual-paradise/` | Omarchy stages the whole theme on every switch, so the videos stay out of the theme directory |
 | Wallpaper previews | still images only | ImageMagick picks the bar's text colour from the wallpaper — an animated GIF meant 250 frames per switch |
 | Terminal banner | `~/.cache/virtual-paradise/banner.txt` | Rendered once per theme, printed from the shell instead of starting Python |
 | Plugin state | read once per theme change | Only the plugins whose state actually differs are touched |
-| Boot animation | 1600×900 palette PNGs | A third of the image data in the initramfs, same picture on screen |
+| `shell.json`, menu file | rewritten only on change | Every write makes the shell reload its configuration |
 
 ### Changing Colors
 
-Edit `theme/colors.toml` to adjust the palette. The installer will reapply overrides on next run.
+Edit `theme/colors.toml` to adjust the palette and re-run the installer, or use
+the [Settings Panel](#settings-panel) for live edits. Check a palette the way
+Omarchy does before shipping it:
+
+```bash
+omarchy agent look theme ~/.config/omarchy/themes/virtual-paradise
+```
+
+It renders a sample desktop and lists contrast problems. (Its "no
+backgrounds" note is expected: the wallpaper lives outside the theme
+directory.)
 
 Key colors:
 - `accent` — Miku cyan (`#00ffdd`)
 - `background` — Deep purple (`#0f081d`)
 - `foreground` — Soft white (`#eafbfa`)
+- `selection` — Deep cyan tint (`#0b5257`), 30% accent over the background, so text on it stays readable
+- `dark_foreground` — Dim lavender (`#7a62a8`) for comments and metadata
 - `red` — Neon magenta (`#ff00ff`)
 - `green` — Hacker green (`#00ff88`)
 - `yellow` — Cyber yellow (`#ffe066`)
 
 ### Adding Wallpapers
 
-Drop MP4 or GIF files into `backgrounds/` and re-run the installer. The wallpaper picker will automatically detect them.
+The theme ships one wallpaper. Your own MP4s or stills go in
+`~/.config/omarchy/backgrounds/virtual-paradise/`; Omarchy's background picker
+finds them, and a reinstall keeps them.
 
-To convert GIF to MP4 (smaller file size):
+To convert a GIF to MP4 (much smaller, and Omarchy's engine plays it natively):
 ```bash
 ffmpeg -i input.gif -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -preset slow -crf 23 output.mp4
 ```
@@ -407,11 +444,11 @@ shimmer, the ramp-sampled bloom and the scale pop. It is opt-in; set it to
 the hover chrome, so the bar can be made completely still with one key.
 
 `reducedMotion` keeps the same colours and chrome but stops cosmetic travel:
-the rim gradient and the two gap canvases become still, and the hover pulse
-and pop are skipped. The two gap effects also share one 16 ms frame clock
-instead of running a timer each, so an idle bar wakes the shell once per frame
-rather than twice. `VP_REDUCED_MOTION=1` in the shell's environment does the
-same when a key cannot be added.
+the rim spin, the hex drift, the gap comets and the rim spark stand still, and
+the hover pulse and pop are skipped. All of that ambient motion runs on one
+30 Hz clock in the bar (it ran at the display rate before), and a hidden bar
+does not tick at all. `VP_REDUCED_MOTION=1` in the shell's environment does
+the same when a key cannot be added.
 
 The shipped layout keeps the islands balanced: indicators only take space
 while one is active, the active-window label is capped at 180px, and the right
@@ -422,8 +459,8 @@ the system - and the cities come from `worldZones` on the clock entry
 (defaults: Tokyo, London, New York).
 
 The Tools dropdown is the home of the specialized plugins: X-Ray,
-OmaProton VPN, webcam controls, display config, projector cast and Bluetooth
-audio. Voice dictation stays on the centre bar's Dictation indicator (and
+OmaProton VPN, webcam controls, Omarchy's Display panel, projector cast and
+Bluetooth audio. Voice dictation stays on the centre bar's Dictation indicator (and
 `ALT + SPACE`). The plugin widgets stay enabled and mounted with
 `"hidden": true`, so
 their services keep running and their panels open from the bar when selected;
@@ -465,18 +502,15 @@ live:
   `vp-theme.sh save|list|load|export|import|delete`.
 - **Palettes**: Cyberpunk, Catppuccin, Tokyo Night, Gruvbox, Nord, Everforest,
   Kanagawa, Rosé Pine, Hackerman, Dracula, Mono, Neon. Each palette recolors
-  the chrome, terminals, GTK, bar widgets and (on 4.6) the greetd splash; the
-  wallpaper and the legacy SDDM/Plymouth art stay cyberpunk until you use Tint
-  wallpaper, Tint login art or Tint boot art.
+  the chrome, terminals, GTK, bar widgets and the greetd login splash; the
+  wallpaper stays cyberpunk until you use Tint wallpaper.
 - **Artwork**: build a duotone still from the current wallpaper (a video
   frame or an image, falling back to `Glitch.jpg`) using the live
   Background/Accent (**Tint wallpaper**), or restore the wallpaper that was
-  active before. **Tint login art** optionally recolors the 4.5 SDDM greeter
-  backdrop/still/frame and keeps a backup for **Restore login**; Plymouth boot
-  artwork stays cyberpunk because changing it needs an initramfs rebuild. On
-  4.6 the greetd splash follows the theme palette automatically and has no
-  separate artwork to tint. Requires ImageMagick, which the installer adds.
-- **Actions**: live wallpaper toggle, UI sound toggle, live terminal/Cava
+  active before. The greetd login and boot splash follow the palette on their
+  own and have no artwork to tint. Requires ImageMagick, which the installer
+  adds.
+- **Actions**: UI sound toggle, live terminal/Cava
   palette toggle, diagnose, verify pins, repair bar, logs.
 - **Weather**: automatic location consent, with the same privacy default as the
   weather panel.
@@ -526,9 +560,8 @@ vp-theme.sh import ~/night-shift.json "Night Shift Copy"
 | VS Code / Chromium | Theme files update live; reload the window or app |
 | btop / fastfetch | Re-read their theme file on next launch |
 
-The installer owns the login/boot theme: the greetd palette on 4.6, the
-SDDM/Plymouth artwork on 4.5. Palette artwork is opt-in through the Tint
-controls because legacy boot art changes need sudo and an initramfs rebuild.
+The greetd login/boot splash follows `colors.toml` whenever Omarchy applies
+the theme; `./install.sh --boot-only` republishes it on demand.
 
 ### Weather Location
 
@@ -549,8 +582,7 @@ A city you set always wins over auto-detection.
 The six theme bar widgets expose a screen-reader name, role and description
 (clock, weather, CPU temperature, microphone, menu, tools), and the panels
 name their fields and buttons. `reducedMotion` above removes cosmetic travel
-without removing the effects, and the 4.5 SDDM greeter labels the password
-field for the selected account.
+without removing the effects.
 
 ### Memory
 
@@ -566,28 +598,26 @@ path instead:
   blitted per frame (~0.3ms), so a terminal decodes nothing and the spotlight
   costs a texture blit per cursor frame.
 - The pointer feed is shared: `vp_cursor_track.py` and `vp_window_track.py`
-  are one server each per session (the second plugin to start one finds its
-  socket taken and exits) and both overlays read the broadcasts, so the
-  pointer glow and the hex spotlight cost two Python processes instead of
-  four. The cursor feed also idles down to a slow poll after ~2s of stillness
-  and snaps back the instant the pointer moves.
-- The pointer glow and the edge flash only map their fullscreen layer
-  surfaces while they are actually visible; between flashes they hold no
-  buffer at all.
+  are one server each per session (an exclusive lock in `$XDG_RUNTIME_DIR`
+  decides which copy serves; the others exit at once). The cursor feed also
+  idles down to a slow poll after ~2s of stillness and snaps back the
+  instant the pointer moves.
+- The edge flash only maps its fullscreen layer
+  surface while it is actually visible; between flashes it holds no buffer
+  at all.
 - The CPU-temperature widget resolves its thermal zone once and reads one
   file per tick, and asks the fan detector every 30s instead of every 1.5s,
   so the bar no longer spawns a sensor sweep and a vendor probe four times a
   second.
 - The transition curtains poll at 120ms instead of 30ms. The curtain holds
   for its minimum-visible floor regardless, so this is invisible; it removes
-  hundreds of short-lived process spawns at login and on each wallpaper
-  switch.
+  hundreds of short-lived process spawns at login.
 - The clock's calendar popup is built the first time it is asked for; a
   session that never opens it never pays for the month grid.
 - The wallpaper rides Omarchy's own background engine (it renders video
   itself since 4.5) instead of a second `mpvpaper` decoder - the two engines
   together held ~360 MB of RSS for the same frames.
-- The third-party notification bell is retired. Omarchy 4.5's own service
+- The third-party notification bell is retired. Omarchy's own service
   (grouped stacks, inline actions, DND, history, keybinds) owns notifications
   now; the old watcher leaked one `inotifywait` process per shell reload - 121
   orphans holding ~285 MB of RSS before the cleanup.
@@ -606,24 +636,15 @@ ps -o pid,rss,args -C quickshell
 
 ### Disabling Components
 
-**Disable live wallpapers:**
-```bash
-~/.local/bin/toggle_live_wallpaper.sh stop
-```
-To stop it starting at login, remove the `toggle_live_wallpaper.sh init` line
-from `~/.config/hypr/autostart.lua`.
-
 **Disable plugin update timer:**
 ```bash
 systemctl --user stop paradise-plugin-check.timer
 systemctl --user disable paradise-plugin-check.timer
 ```
 
-**Enable or disable wallpaper rotation / day-night variant:**
+**Enable or disable the day-night variant:**
 ```bash
-systemctl --user enable --now paradise-wallpaper-rotate.timer
 systemctl --user enable --now paradise-variant-by-time.timer
-systemctl --user disable --now paradise-wallpaper-rotate.timer
 systemctl --user disable --now paradise-variant-by-time.timer
 ```
 
@@ -642,17 +663,17 @@ systemctl --user disable paradise-audio-watchdog.timer
 ```
 
 The uninstaller will:
-1. Switch to the default Omarchy theme
-2. Remove all Virtual Paradise files
+1. Switch to a stock Omarchy theme (which also recolors the greetd splash)
+2. Remove all Virtual☆Paradise files, plugins, hooks and its menu rows (wallpapers you added to `~/.config/omarchy/backgrounds/virtual-paradise/` stay)
 3. Restore backups of your original configs
-4. Remove the legacy SDDM/Plymouth theme and restore the previous selection (if sudo available); on 4.6 the fallback theme refreshes the greetd splash
-5. Disable systemd timers
+4. Remove the SDDM/Plymouth themes an older 1.x release left behind (if sudo is available)
+5. Disable the systemd timers
 6. Leave a snapshot in `~/.local/state/virtual-paradise/uninstall-backup-<timestamp>/`
 
 The installer also places a self-contained copy at
 `~/.local/bin/uninstall-virtual-paradise`. It runs the libs and payload
-mirrored under `$XDG_DATA_HOME/virtual-paradise`, so it can remove the SDDM and
-Plymouth themes and restore the shell config even after the repository is gone.
+mirrored under `$XDG_DATA_HOME/virtual-paradise`, so it can restore the shell
+config and clean up the legacy login themes even after the repository is gone.
 A custom `shell.json` is preserved instead of being replaced by a guessed
 default.
 
@@ -669,10 +690,12 @@ default.
 
 ### Running Tests
 
-The test suite has thirty-one test cases and 613 assertions; optional tools
-(`shellcheck`, `qmllint`, `hyprctl`) enable extra checks when present, so the
-exact count varies between machines (613 with `shellcheck` and `qmllint`). It
-runs in a sandbox and never touches your real system.
+The test suite has thirty-two test cases and 589 assertions; optional
+tools (`shellcheck`, `qmllint`, `luac`, `hyprctl`) enable extra checks when
+present, so the exact count varies between machines (589 with all of
+them on an Omarchy 4.6 machine). It runs in a sandbox HOME with shims for
+every command that could reach the live session, and never touches your real
+system.
 
 ```bash
 ./tests/run.sh          # Run all tests
@@ -682,25 +705,25 @@ runs in a sandbox and never touches your real system.
 ```
 
 Test cases:
-- **TC-1**: Static analysis (shellcheck, bash -n, JSON/TOML validation)
-- **TC-2**: Override layer (entry point resolution, state tracking)
-- **TC-3**: Installer idempotency (no drift on repeated runs)
-- **TC-4**: Uninstaller (restores backups, removes files)
+- **TC-1**: Static analysis (shellcheck, bash -n, Lua/Python/JSON/TOML validation, qmllint)
+- **TC-2**: Override layer (entry point resolution, state tracking, idempotent patches)
+- **TC-3**: Installer idempotency (no drift on repeated runs, an edited `~/.zshrc` survives)
+- **TC-4**: Uninstaller (restores backups, removes its files, keeps your own wallpapers)
 - **TC-5**: XDG compliance (respects `XDG_CONFIG_HOME`)
 - **TC-6**: shell-default.json (never fakes pristine snapshot)
 - **TC-7**: User config restoration (zshrc, ghostty, fcitx5, micro)
 - **TC-8**: Theme-set hook (both directions, plugin state)
-- **TC-9**: Wallpaper playlist (all files detected)
-- **TC-10**: SDDM theme (standalone install, selection, legacy repair, uninstall)
-- **TC-11**: Plymouth theme (standalone install, selection, legacy repair, uninstall)
-- **TC-12**: Theme variants (every palette-carrying file stays in sync, reset)
+- **TC-9**: One wallpaper (original encode, no switcher left behind)
+- **TC-10**: Omarchy menu rows (marker block, 4.6 JSONC parsing, user rows kept, uninstall)
+- **TC-11**: Legacy login/boot cleanup (1.x SDDM/Plymouth leftovers removed, foreign files kept)
+- **TC-12**: Theme variants (every palette-carrying file stays in sync, no chained colour replacement, readable selection, reset)
 - **TC-13**: Responsive typography and display layout (no pinned font size, no monitor rules)
 - **TC-14**: Omarchy environment (the installer works with a reset environment)
 - **TC-15**: Hyprland config permissions (the compositor can read every file)
 - **TC-16**: Boot and login performance (no wallpapers in the theme, cached banner)
 - **TC-17**: Shell layout ownership (custom `shell.json` survives a round-trip)
 - **TC-18**: Post-update repair hook (bar repair, host fallback, no layout rewrite)
-- **TC-19**: Stability guards (no tray patch, unit conditions, plugin fallback)
+- **TC-19**: Stability guards (no tray patch, unit conditions, plugin fallback, audio watchdog spares a live daemon)
 - **TC-20**: Hover glow (effect ships, follows the toggle, hides while dragging)
 - **TC-21**: Island chrome and gap effects (hex underlay, glass fill, comet stream)
 - **TC-22**: Rotating gradient chrome (bar rim, bloom and menu border share one spin)
@@ -708,62 +731,64 @@ Test cases:
 - **TC-24**: Bar border chrome (scanner spark, inner hairline, ramp aura, no spacer)
 - **TC-25**: Terminal hex spotlight (plain glass, cached lattice blit, grid anchoring)
 - **TC-26**: Cooler Boost state (hardware read, file fallback, stale-state toggle)
-- **TC-27**: Shared cursor server (one process for both overlays, socket handoff)
-- **TC-28**: Fork drift, 4.5 parity (indicators, WallClock, titlebar colour, retired bell) and the documented tree
-- **TC-29**: Motion, privacy, accessibility and multi-user login (shared frame clock, reduced motion, weather consent, screen-reader labels, SDDM account chips)
+- **TC-27**: Shared cursor server (one process for both overlays, lock-guarded start)
+- **TC-28**: Fork drift, upstream parity (indicators, WallClock, titlebar colour, retired bell) and the documented tree
+- **TC-29**: Motion, privacy and accessibility (shared frame clock, reduced motion, weather consent, screen-reader labels)
 - **TC-30**: Settings panel and UI sound (bar options, weather consent, diagnose/verify/repair/logs, `vp-sound.sh toggle`)
-- **TC-31**: Omarchy 4.6 greetd splash (theme `splash_*` roles, native-vs-legacy detection, color publish/verify, `--boot-only`/`--no-autologin`, legacy fallback)
+- **TC-31**: Omarchy 4.6 greetd splash (theme `splash_*` roles, color publish/verify, `--boot-only`/`--no-autologin`)
+- **TC-32**: Claude Code and the agent skills (retired plugins removed, only missing ones installed, QML skills from a pinned commit, user skills kept, `--agent-only`)
 
 ### Project Structure
 
 ```
 virtual-paradise/
-├── assets/               # Unlock artwork, preview images
-├── backgrounds/          # Live wallpapers (MP4/GIF)
+├── assets/               # Glitch still, session splash and scanlines
+├── backgrounds/          # The live wallpaper (Miku_hatsune.mp4)
 ├── bars/
 │   └── island-bar/       # Floating island bar (first-party plugin)
-├── bin/                  # Helper scripts (rice layout, wallpaper picker, etc.)
+├── bin/                  # Helper scripts (rice layout, transitions, palette tools)
 ├── cava/                 # Cava visualizer config
 ├── config/
 │   ├── bat/              # Bat syntax theme (VirtualParadise.tmTheme)
-│   ├── editor/           # VS Code theme
+│   ├── editor/           # Neovim, Helix and gum styles
+│   ├── qt6ct/            # Optional qt6ct colour scheme
 │   ├── terminal/         # Ghostty, Alacritty, Foot, Kitty configs
 │   ├── tmux/             # tmux status bar palette
 │   └── yazi/             # Yazi file manager palette
 ├── fastfetch/            # Fastfetch config and anime logo
 ├── hypr/                 # Hyprland config (animations, keybindings, rules)
 ├── lib/
-│   ├── file-ops.sh            # Backup/restore helpers
+│   ├── file-ops.sh            # Mode/owner-preserving file replacement
 │   ├── install-helpers.sh     # Logging, privilege, sync and backup helpers
-│   ├── omarchy-env.sh         # Omarchy environment/native-splash detection
+│   ├── legacy-boot.sh         # Cleanup of the 1.x SDDM/Plymouth themes
+│   ├── lock.sh                # Session-wide lock shared by the writers
+│   ├── omarchy-env.sh         # OMARCHY_PATH, session variables, 4.6 detection
+│   ├── omarchy-menu.sh        # Virtual☆Paradise rows in omarchy-menu.jsonc
 │   ├── plugin-overrides.sh    # Override layer implementation
-│   ├── shell-layout.sh        # Three-way shell.json ownership rules
 │   ├── post-update-hook.sh    # Bar repair and override re-apply after updates
-│   ├── plymouth.sh             # Legacy (4.5) Plymouth theme install/remove
-│   ├── sddm.sh                # Legacy (4.5) SDDM theme install/remove
-│   ├── step-boot.sh           # Greetd splash (4.6) or SDDM/Plymouth/UKI (4.5)
-│   ├── step-plugins.sh        # Plugin sync/enable/override step
-│   ├── step-shell.sh          # Shell rc, window rules and fcitx step
-│   ├── system.sh              # Hardware detection
-│   └── theme-set-hook.sh      # Theme-set hook (extracted from install.sh)
+│   ├── shell-layout.sh        # Three-way shell.json ownership, Tools widgets
+│   ├── step-agent.sh          # Claude Code, plugins, Qt QML skills, Agent Reach
+│   ├── step-boot.sh           # Greetd splash colors and --no-autologin
+│   ├── step-plugins.sh        # Plugin sync, external plugins, plugin set
+│   ├── step-shell.sh          # Window rules, fcitx5 and shell rc step
+│   ├── system.sh              # Hardware detection and packages
+│   └── theme-set-hook.sh      # Theme-set hook
 ├── micro/                # Micro editor theme
 ├── overrides/            # Plugin overrides (QML patches)
 ├── plugins/              # Theme plugins (widgets, panels, overlays, services)
-├── plymouth/             # Legacy (4.5) Plymouth boot splash, standalone
-├── sddm/                 # Legacy (4.5) SDDM login theme, standalone
-├── shell/                # shell.json template, zshrc
+├── shell/                # shell.json template, Omarchy menu rows, zshrc
 ├── sounds/               # Login/lock/unlock/notify/error blips
 ├── systemd/              # Systemd unit files
 ├── tests/                # Test suite
-├── theme/                # colors.toml, shell.toml, GTK CSS
+├── theme/                # colors.toml, shell.toml, btop, VS Code
 ├── tools/
 │   ├── check-bindings.py        # Duplicate/shadowed binding check
 │   ├── check-upstream-drift.py  # Fork-vs-upstream hash check
 │   ├── shrink-history.sh        # Git history cleanup
-│   └── convert-gifs-to-mp4.sh   # Wallpaper compression
+│   └── ui-smoke.sh / ui-diff.sh # Live settings UI smoke and pixel diff
 ├── install.sh            # Installer
 ├── uninstall.sh          # Uninstaller
-├── VERSION               # Semantic version (1.11.4)
+├── VERSION               # Semantic version (2.0.0)
 ├── ROADMAP.md            # Phase status and next-phase plan
 └── README.md             # This file
 ```
@@ -785,12 +810,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines. Quick summary:
 
 ### Reducing Repository Size
 
-The repository is ~90 MB due to live wallpapers. To reduce size:
+The working tree is ~65 MB, almost all of it the live wallpaper, and the git
+history is larger because it still carries assets removed since (the other
+wallpapers, the GIFs, the Plymouth frames). To shrink a clone:
 
 ```bash
-# Convert GIFs to MP4 (saves ~40 MB)
-./tools/convert-gifs-to-mp4.sh
-
 # Rewrite git history to remove old blobs (requires force-push)
 ./tools/shrink-history.sh --dry-run
 ./tools/shrink-history.sh --apply

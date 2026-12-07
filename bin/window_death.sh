@@ -19,7 +19,7 @@
 #    "x,y,w,h /path/to/pending"  -> the glitch takes the live window
 #    "x,y,w,h /path/to/frame"    -> the captured corpse snaps into it
 #
-#  Without a warm overlay (fresh session, shell not running) the script falls
+#  Without a warm overlay (another theme, shell not running) the script falls
 #  back to a one-shot burst: capture the screen region, spawn the overlay,
 #  close at once. The burst then trails the close by its startup time,
 #  which is exactly why the resident overlay exists.
@@ -30,22 +30,14 @@ set -euo pipefail
 command -v hyprctl &>/dev/null || exit 0
 
 # One IPC for everything: address, geometry and the foreign-toplevel id.
-# jq is ~20 ms faster than python here and this is the latency budget.
-if command -v jq &>/dev/null; then
-  read -r ADDR X Y W H SID <<< "$(hyprctl activewindow -j 2>/dev/null \
-    | jq -r '[.address // "", .at[0], .at[1], .size[0], .size[1], (.stableId // "")] | @tsv' 2>/dev/null)" || true
-else
-  read -r ADDR X Y W H SID <<< "$(hyprctl activewindow -j 2>/dev/null \
-    | python3 -c 'import json,sys
-w = json.load(sys.stdin)
-print(w.get("address") or "", w["at"][0], w["at"][1], w["size"][0], w["size"][1], w.get("stableId") or "", sep="\t")' 2>/dev/null)" || true
-fi
+read -r ADDR X Y W H SID <<< "$(hyprctl activewindow -j 2>/dev/null \
+  | jq -r '[.address // "", .at[0], .at[1], .size[0], .size[1], (.stableId // "")] | @tsv' 2>/dev/null)" || true
 if [[ -z "${ADDR:-}" || "$ADDR" == "0x0" || -z "${W:-}" || "${W:-0}" -le 0 ]]; then
   exit 0
 fi
 
 RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp}"
-# The daemon may still be showing the previous corpse: only reap old frames.
+# The overlay may still be showing the previous corpse: only reap old frames.
 find "$RUNTIME_DIR" -maxdepth 1 -name 'vp_death_frame.*' -mmin +2 -delete 2>/dev/null || true
 
 NS="$(date +%s%N)"
@@ -53,20 +45,15 @@ FRAME="$RUNTIME_DIR/vp_death_frame.$NS.jpg"
 PENDING="$RUNTIME_DIR/vp_death_frame.pending.$NS.jpg"
 QML="${VP_DEATH_QML:-$HOME/.local/bin/window_death.qml}"
 
-# The burst is warm when either the in-shell overlay (`doe.window-death`)
-# or the legacy daemon is alive. Both announce themselves with a PID file;
-# a plain process search is avoided because it matches any shell whose
-# command line mentions the QML and costs ~30 ms per close.
+# The burst is warm when the in-shell overlay (`<user>.window-death`) is
+# alive: it announces itself with a PID file. A plain process search is
+# avoided because it matches any shell whose command line mentions the QML
+# and costs ~30 ms per close.
 WARM=0
 READY_PID="$(cat "$RUNTIME_DIR/vp_death_ready" 2>/dev/null || true)"
 if [[ -n "$READY_PID" ]] && kill -0 "$READY_PID" 2>/dev/null \
   && grep -qa 'quickshell' "/proc/$READY_PID/cmdline" 2>/dev/null \
   && grep -qa '/usr/share/omarchy/shell' "/proc/$READY_PID/cmdline" 2>/dev/null; then
-  WARM=1
-fi
-DAEMON_PID="$(cat "$RUNTIME_DIR/vp_death_daemon.pid" 2>/dev/null || true)"
-if (( WARM == 0 )) && [[ -n "$DAEMON_PID" ]] && kill -0 "$DAEMON_PID" 2>/dev/null \
-  && grep -qa 'vp_death_daemon\.qml' "/proc/$DAEMON_PID/cmdline" 2>/dev/null; then
   WARM=1
 fi
 
@@ -96,7 +83,8 @@ if (( WARM == 1 )); then
 fi
 
 # ---------------------------------------------------------------------------
-#  Fallback: no resident daemon. Burn the border neon, grab the padded
+#  Fallback: no resident overlay (another theme is active, or the shell is
+#  not running). Burn the border neon, grab the padded
 #  region (border and shadow included), spawn the one-shot overlay and
 #  close at once.
 # ---------------------------------------------------------------------------

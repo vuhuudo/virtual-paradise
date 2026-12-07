@@ -6,8 +6,8 @@ matching bind runs. That is why SUPER + RETURN launched two terminals (Omarchy's
 default plus this theme's copy). This script fails on:
 
   1. the same chord bound twice in our own file (per submap),
-  2. a chord we bind that Omarchy already binds, unless we hl.unbind() it first,
-     and
+  2. a chord we bind that Omarchy already binds, unless we hl.unbind() it first
+     (or replace it with o.rebind()), and
   3. a chord we bind that KEYBINDINGS.md does not document. A signature binding
      the docs forget is invisible until someone asks; SUPER + W (the glitch
      death close) was missing until this check was added.
@@ -37,8 +37,9 @@ DEFAULTS_DIR = Path(
 )
 FIXTURE = REPO / "tests" / "fixtures" / "omarchy-binds.txt"
 
-BIND_RE = re.compile(r'o\.bind(?:_toggle)?\(\s*"([^"]+)"')
-UNBIND_RE = re.compile(r'hl\.unbind\(\s*"([^"]+)"')
+# o.rebind (Omarchy 4.6) is hl.unbind + o.bind in one call, so it counts as both.
+BIND_RE = re.compile(r'o\.(?:re)?bind(?:_toggle)?\(\s*"([^"]+)"')
+UNBIND_RE = re.compile(r'(?:hl\.unbind|o\.rebind)\(\s*"([^"]+)"')
 SUBMAP_RE = re.compile(r'hl\.define_submap\(\s*"([^"]+)"')
 SPAN_RE = re.compile(r"`([^`]+)`")
 ARROWS = ("LEFT", "RIGHT", "UP", "DOWN")

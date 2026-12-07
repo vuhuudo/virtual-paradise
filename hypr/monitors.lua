@@ -2,24 +2,20 @@
 --  Virtual☆Paradise — Toolkit Environment & Display Handover
 -- ==============================================================================
 --
---  This file deliberately contains NO monitor rules.
+--  This file deliberately contains NO per-monitor rules, and the installer
+--  only copies it to a machine that has no monitors.lua yet (an existing one
+--  just gets the toolkit variables appended).
 --
---  Omarchy's display manager (hyprmoncfg) owns the layout: it applies a
---  profile per monitor setup, switches between them on hotplug, lid and
---  suspend, and writes the result to hyprmoncfg-monitors.lua, which is loaded
---  after everything else. Static rules here fought that: a hardcoded eDP-1
---  rule kept the laptop panel alive with scale 1 even when hyprmoncfg wanted
---  it off, and a fixed scale of 1.0 made every external display unreadable
---  on a HiDPI panel.
+--  Omarchy 4.6 owns the display layout: its Display panel (Tools > Displays
+--  on the Virtual☆Paradise bar) sets the scale, resolution, refresh rate,
+--  rotation and arrangement per monitor and saves them in
+--  ~/.local/state/omarchy/monitors/settings. `omarchy hyprland monitor ...`
+--  does the same from a terminal. Static rules here would fight it: an older
+--  release pinned eDP-1/HDMI-A-1/DP-1/DP-2 to scale 1.0, which kept HiDPI
+--  panels unreadable.
 --
---  Leaving the layout alone is also what makes the theme work on any screen:
---  Hyprland picks the preferred mode, the position and the scale (including
---  the DPI-based automatic scale) on its own, and hyprmoncfg remembers the
---  arrangement per setup.
---
---  The one rule below only says "no special handling": any output that
---  hyprmoncfg does not manage still gets its preferred mode and the automatic
---  scale.
+--  The one rule below only says "no special handling": any output without a
+--  saved choice gets its preferred mode and the automatic scale.
 -- ==============================================================================
 
 -- 1. TOOLKIT & WAYLAND ENVIRONMENT VARIABLES

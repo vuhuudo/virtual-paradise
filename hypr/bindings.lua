@@ -22,7 +22,7 @@
 --  Check for conflicts before committing:
 --    python3 tools/check-bindings.py
 --  See every active binding:
---    omarchy-menu-keybindings --print   (SUPER + K)
+--    omarchy menu keybindings --print   (SUPER + K)
 -- ==============================================================================
 
 -- 1. HARDWARE CONTROLS
@@ -34,25 +34,18 @@ o.bind("SUPER + ALT + C", "Toggle Cooler Boost", "~/.local/bin/toggle_cooler_boo
 -- Sequential Rice Layout: Fastfetch -> btop -> cava -> unimatrix.
 o.bind("SUPER + ALT + Q", "Rice Layout", "~/.local/bin/rice_layout.sh")
 
--- Live video wallpapers. These are theme-only actions (Omarchy's background
--- switcher picks a background; these cycle the theme's live playlist without
--- opening it), so they live on free SUPER + ALT chords.
-o.bind("SUPER + ALT + W", "Toggle Live Wallpaper", "~/.local/bin/toggle_live_wallpaper.sh")
-o.bind("SUPER + ALT + N", "Next Live Wallpaper", "~/.local/bin/toggle_live_wallpaper.sh next")
-o.bind("SUPER + ALT + SHIFT + N", "Previous Live Wallpaper", "~/.local/bin/toggle_live_wallpaper.sh prev")
-
 -- Closing a window deserves a proper death: a red glitch burst burns where
 -- the window was, then goes out half a second later. Omarchy closes on both
 -- SUPER + Q and SUPER + W; the pair is taken over on purpose so the custom
 -- effect is what closing looks like, whichever chord the muscle memory
--- reaches for. unbind first, then own them, or both actions would run.
-hl.unbind("SUPER + Q")
-hl.unbind("SUPER + W")
-o.bind("SUPER + Q", "Close Window (Red Glitch Death)", "~/.local/bin/window_death.sh")
-o.bind("SUPER + W", "Close Window (Red Glitch Death)", "~/.local/bin/window_death.sh")
+-- reaches for. o.rebind drops Omarchy's binding first; a plain o.bind would
+-- leave both actions running on the same chord.
+o.rebind("SUPER + Q", "Close Window (Red Glitch Death)", "~/.local/bin/window_death.sh")
+o.rebind("SUPER + W", "Close Window (Red Glitch Death)", "~/.local/bin/window_death.sh")
 
--- Launch Matrix screensaver in terminal
-o.bind("SUPER + backslash", "Matrix Screensaver", "omarchy launch screensaver")
+-- Omarchy's screensaver on demand (the theme's Matrix rain is in the
+-- Virtual☆Paradise menu and `screensaver.sh matrix`).
+o.bind("SUPER + backslash", "Screensaver", "omarchy launch screensaver")
 
 -- 3. WIRELESS PROJECTION / CAST SCREEN
 --------------------------------------------------------------------------------

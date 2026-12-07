@@ -66,30 +66,10 @@ vp_layout_applied() {
 # file is preserved rather than overwritten.
 vp_layout_same() {
   [[ -f $1 && -f $2 ]] || return 1
-  if command -v jq >/dev/null 2>&1; then
-    local a b
-    a="$(jq -S -c '.bar' "$1" 2>/dev/null)" || a=""
-    b="$(jq -S -c '.bar' "$2" 2>/dev/null)" || b=""
-    if [[ -n $a && $a != null && -n $b && $b != null ]]; then
-      [[ $a == "$b" ]]
-      return $?
-    fi
-  fi
-  if command -v python3 >/dev/null 2>&1; then
-    python3 - "$1" "$2" <<'PY' 2>/dev/null
-import json, sys
-try:
-    a = json.load(open(sys.argv[1])).get("bar")
-    b = json.load(open(sys.argv[2])).get("bar")
-except Exception:
-    sys.exit(1)
-if a is None or b is None:
-    sys.exit(1)
-sys.exit(0 if a == b else 1)
-PY
-    return $?
-  fi
-  cmp -s "$1" "$2"
+  local a b
+  a="$(jq -S -c '.bar' "$1" 2>/dev/null)" || return 1
+  b="$(jq -S -c '.bar' "$2" 2>/dev/null)" || return 1
+  [[ -n $a && $a != null && $a == "$b" ]]
 }
 
 # True when the live bar is Omarchy's activeBarId fallback rather than a user
@@ -97,32 +77,11 @@ PY
 # `omarchy.bar` without asking; that transient state must not be mistaken for a
 # customisation and pinned forever.
 vp_layout_is_fallback() {
-  local live="$1" theme="$2"
+  local live="$1" theme="$2" live_id theme_id
   [[ -f $live && -f $theme ]] || return 1
-  if command -v jq >/dev/null 2>&1; then
-    local live_id theme_id
-    live_id="$(jq -r '.bar.id // empty' "$live" 2>/dev/null)" || live_id=""
-    theme_id="$(jq -r '.bar.id // empty' "$theme" 2>/dev/null)" || theme_id=""
-    if [[ -n $live_id && -n $theme_id ]]; then
-      [[ $live_id == omarchy.bar && $theme_id != omarchy.bar ]]
-      return $?
-    fi
-  fi
-  if command -v python3 >/dev/null 2>&1; then
-    python3 - "$live" "$theme" <<'PY' 2>/dev/null
-import json, sys
-try:
-    live = json.load(open(sys.argv[1], encoding="utf-8"))
-    theme = json.load(open(sys.argv[2], encoding="utf-8"))
-except Exception:
-    sys.exit(1)
-live_id = (live.get("bar") or {}).get("id")
-theme_id = (theme.get("bar") or {}).get("id")
-sys.exit(0 if live_id == "omarchy.bar" and theme_id not in (None, "", "omarchy.bar") else 1)
-PY
-    return $?
-  fi
-  return 1
+  live_id="$(jq -r '.bar.id // empty' "$live" 2>/dev/null)" || return 1
+  theme_id="$(jq -r '.bar.id // empty' "$theme" 2>/dev/null)" || return 1
+  [[ $live_id == omarchy.bar && -n $theme_id && $theme_id != omarchy.bar ]]
 }
 
 # True when the live layout carries the signature of the plugin registry
@@ -131,113 +90,40 @@ PY
 # layout only uses left/center/right, so entries in those sections mean the
 # registry scrambled the bar and the theme layout should be re-applied.
 vp_layout_autoadd_scrambled() {
-  local live="$1"
+  local live="$1" count
   [[ -f $live ]] || return 1
-  if command -v jq >/dev/null 2>&1; then
-    local count
-    count="$(jq -r '[(.bar.layout.centerBegin // []), (.bar.layout.centerEnd // []), (.bar.layout.tray // [])] | add | length' "$live" 2>/dev/null)" || count=""
-    if [[ -n $count && $count != null ]]; then
-      (( count > 0 ))
-      return $?
-    fi
-  fi
-  if command -v python3 >/dev/null 2>&1; then
-    python3 - "$live" <<'PY' 2>/dev/null
-import json, sys
-try:
-    layout = (json.load(open(sys.argv[1])).get("bar") or {}).get("layout") or {}
-except Exception:
-    sys.exit(1)
-extra = 0
-for section in ("centerBegin", "centerEnd", "tray"):
-    entries = layout.get(section)
-    if isinstance(entries, list):
-        extra += len(entries)
-sys.exit(0 if extra > 0 else 1)
-PY
-    return $?
-  fi
-  return 1
+  count="$(jq -r '[(.bar.layout.centerBegin // []), (.bar.layout.centerEnd // []), (.bar.layout.tray // [])] | add | length' "$live" 2>/dev/null)" || return 1
+  [[ $count =~ ^[0-9]+$ ]] && (( count > 0 ))
 }
 
 # Write `template` to `out`, keeping the runtime plugin lists and any unknown
 # top-level keys from `live`. Replacing the whole file would undo a user's
 # plugin enable/disable choices every time the theme layout was re-applied.
-# Falls back to a plain copy when neither jq nor python3 is available.
+# Falls back to a plain copy of the template when jq cannot read a file.
 vp_layout_merge() {
   local template="$1" live="$2" out="$3"
   [[ -f $template ]] || return 1
 
-  # A missing live file still has to go through the same serialiser as a
-  # present one. Copying the template byte-for-byte here and merging on the
-  # next run would make a second install look like a change even though the
-  # content is identical.
+  # A missing live file still goes through the same serialiser as a present
+  # one: a byte copy here and a merge on the next run would make a second
+  # install look like a change although the content is identical.
   if [[ ! -f $live ]]; then
-    if command -v jq >/dev/null 2>&1; then
-      if jq '.' "$template" >"$out" 2>/dev/null && [[ -s $out ]]; then
-        return 0
-      fi
-      rm -f "$out" 2>/dev/null || true
-    fi
-    if command -v python3 >/dev/null 2>&1; then
-      if python3 - "$template" "$out" <<'PY' 2>/dev/null
-import json, sys
-with open(sys.argv[1], encoding="utf-8") as fh:
-    data = json.load(fh)
-with open(sys.argv[2], "w", encoding="utf-8") as fh:
-    json.dump(data, fh, indent=2, ensure_ascii=False)
-    fh.write("\n")
-PY
-      then
-        return 0
-      fi
-      rm -f "$out" 2>/dev/null || true
-    fi
+    jq '.' "$template" >"$out" 2>/dev/null && [[ -s $out ]] && return 0
     cp "$template" "$out"
     return 0
   fi
 
-  if command -v jq >/dev/null 2>&1; then
-    if jq -s '
-      .[0] as $new | .[1] as $old
-      | $new
-      + ($old | with_entries(select(.key as $k | ($new | has($k)) | not)))
-      | if (($old | has("plugins")) or ($new | has("plugins")))
-        then .plugins = ($old.plugins // $new.plugins) else . end
-      | if (($old | has("disabledPlugins")) or ($new | has("disabledPlugins")))
-        then .disabledPlugins = ($old.disabledPlugins // $new.disabledPlugins) else . end
-      | if (($old | has("cloneSourceRestores")) or ($new | has("cloneSourceRestores")))
-        then .cloneSourceRestores = ($old.cloneSourceRestores // $new.cloneSourceRestores) else . end
-    ' "$template" "$live" >"$out" 2>/dev/null && [[ -s $out ]]; then
-      return 0
-    fi
-    rm -f "$out" 2>/dev/null || true
-  fi
-  if command -v python3 >/dev/null 2>&1; then
-    if python3 - "$template" "$live" "$out" <<'PY' 2>/dev/null
-import json, sys
-try:
-    with open(sys.argv[1], encoding="utf-8") as fh:
-        new = json.load(fh)
-    with open(sys.argv[2], encoding="utf-8") as fh:
-        old = json.load(fh)
-except Exception:
-    sys.exit(1)
-for key, value in old.items():
-    if key not in new:
-        new[key] = value
-for key in ("plugins", "disabledPlugins", "cloneSourceRestores"):
-    if key in old:
-        new[key] = old[key]
-with open(sys.argv[3], "w", encoding="utf-8") as fh:
-    json.dump(new, fh, indent=2, ensure_ascii=False)
-    fh.write("\n")
-PY
-    then
-      return 0
-    fi
-    rm -f "$out" 2>/dev/null || true
-  fi
+  jq -s '
+    .[0] as $new | .[1] as $old
+    | $new
+    + ($old | with_entries(select(.key as $k | ($new | has($k)) | not)))
+    | if (($old | has("plugins")) or ($new | has("plugins")))
+      then .plugins = ($old.plugins // $new.plugins) else . end
+    | if (($old | has("disabledPlugins")) or ($new | has("disabledPlugins")))
+      then .disabledPlugins = ($old.disabledPlugins // $new.disabledPlugins) else . end
+    | if (($old | has("cloneSourceRestores")) or ($new | has("cloneSourceRestores")))
+      then .cloneSourceRestores = ($old.cloneSourceRestores // $new.cloneSourceRestores) else . end
+  ' "$template" "$live" >"$out" 2>/dev/null && [[ -s $out ]] && return 0
   cp "$template" "$out"
 }
 
@@ -420,6 +306,81 @@ vp_layout_enter() {
 vp_layout_leave() {
   if declare -F vp_lock >/dev/null 2>&1; then vp_lock || true; fi
   _vp_layout_leave_unlocked "$@"
+  local rc=$?
+  if declare -F vp_unlock >/dev/null 2>&1; then vp_unlock || true; fi
+  return $rc
+}
+
+# ---------------------------------------------------------------------------
+# Tools dropdown widgets
+# ---------------------------------------------------------------------------
+# The specialised plugins (X-Ray, VPN, webcam, Omarchy's Display panel,
+# projector cast, Bluetooth audio) stay enabled, because their services power the Tools dropdown, but they take
+# no room on the bar. Enabling a bar widget makes Omarchy add it to shell.json,
+# so every entry is rewritten to one `"hidden": true` entry in `right`. Stale
+# entries are dropped from every section, including the 4.6 centerBegin /
+# centerEnd sections, together with plugins the theme no longer ships.
+VP_TOOLS_HIDDEN=(
+  io.github.randazraik.xray
+  io.github.grichard99.omaproton-vpn
+  io.github.kristoferlund.webcam
+  omarchy.monitor
+  io.github.jeffcortez23.omarchy-projector-cast
+  ssupt.bluetooth-audio
+)
+VP_TOOLS_RETIRED=(omarchy.bluetooth crmne.hyprmoncfg)
+
+# Prints "changed" when shell.json was rewritten, "unchanged" otherwise. The
+# file is only replaced when the layout actually differs, because every write
+# makes the shell reload its configuration.
+_vp_layout_hide_tools_unlocked() {
+  local live
+  live="$(vp_layout_live)"
+  [[ -f $live ]] || return 0
+  command -v python3 >/dev/null 2>&1 || return 0
+  python3 - "$live" "${VP_TOOLS_HIDDEN[*]}" "${VP_TOOLS_RETIRED[*]}" <<'PY'
+import json, os, sys
+
+path, hidden, retired = sys.argv[1], sys.argv[2].split(), sys.argv[3].split()
+try:
+    with open(path) as fh:
+        data = json.load(fh)
+except Exception:
+    sys.exit(0)
+if not isinstance(data, dict):
+    sys.exit(0)
+bar = data.setdefault("bar", {})
+layout = bar.setdefault("layout", {}) if isinstance(bar, dict) else None
+if not isinstance(layout, dict):
+    sys.exit(0)
+
+before = json.dumps(layout, sort_keys=True)
+drop = set(hidden) | set(retired)
+for section, entries in list(layout.items()):
+    if isinstance(entries, list):
+        layout[section] = [e for e in entries
+                           if not (isinstance(e, dict) and str(e.get("id", "")) in drop)
+                           and not (isinstance(e, str) and e in drop)]
+right = layout.setdefault("right", [])
+right.extend({"id": plugin_id, "hidden": True} for plugin_id in hidden)
+if json.dumps(layout, sort_keys=True) == before:
+    print("unchanged")
+    sys.exit(0)
+
+tmp = path + ".tmp"
+with open(tmp, "w") as fh:
+    json.dump(data, fh, indent=2, ensure_ascii=False)
+    fh.write("\n")
+    fh.flush()
+    os.fsync(fh.fileno())
+os.replace(tmp, path)
+print("changed")
+PY
+}
+
+vp_layout_hide_tools() {
+  if declare -F vp_lock >/dev/null 2>&1; then vp_lock || true; fi
+  _vp_layout_hide_tools_unlocked "$@"
   local rc=$?
   if declare -F vp_unlock >/dev/null 2>&1; then vp_unlock || true; fi
   return $rc

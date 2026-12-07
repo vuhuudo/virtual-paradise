@@ -7,11 +7,11 @@
 #    vp-wallpaper-tint.sh restore
 #
 #  Builds a duotone still from the current wallpaper (a video's frame or an
-#  image, falling back to Glitch.jpg) using the live Background and Accent
+#  image, falling back to the theme preview) using the live Background and Accent
 #  colours, then sets it with `omarchy theme bg set`. `restore` puts back the
 #  wallpaper that was current before the tint.
-#  SDDM and Plymouth artwork intentionally stay on the cyberpunk assets for
-#  now: changing boot art needs sudo and an initramfs rebuild.
+#  The Omarchy 4.6 login and boot splash have no artwork to tint: they take
+#  their colours from colors.toml, so palette changes reach them on their own.
 # ==============================================================================
 
 set -euo pipefail
@@ -114,13 +114,7 @@ if [[ -z $source ]]; then
   esac
 fi
 if [[ -z $source || ! -f $source ]]; then
-  source="$HOME/.config/omarchy/backgrounds/virtual-paradise/Glitch.jpg"
-fi
-if [[ ! -f $source ]]; then
   source="$HOME/.config/omarchy/themes/virtual-paradise/preview.jpg"
-fi
-if [[ ! -f $source ]]; then
-  source="$HOME/.local/share/virtual-paradise/backgrounds/Glitch.jpg"
 fi
 [[ -f $source ]] || {
   echo "Could not find a wallpaper frame to tint." >&2

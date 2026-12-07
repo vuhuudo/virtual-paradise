@@ -20,11 +20,10 @@ case "$mode" in
     ;;
   miku)
     theme_dir="$HOME/.config/omarchy/backgrounds/virtual-paradise"
-    for f in "$theme_dir/Miku_animated_full.mp4" "$theme_dir/Miku_live.mp4"; do
-      if [[ -f $f ]] && command -v mpv >/dev/null 2>&1; then
-        exec mpv --fs --loop-file=inf --no-audio --really-quiet --no-osc "$f"
-      fi
-    done
+    f="$theme_dir/Miku_hatsune.mp4"
+    if [[ -f $f ]] && command -v mpv >/dev/null 2>&1; then
+      exec mpv --fs --loop-file=inf --no-audio --really-quiet --no-osc "$f"
+    fi
     echo "screensaver: no Miku animation found in $theme_dir" >&2
     exit 1
     ;;

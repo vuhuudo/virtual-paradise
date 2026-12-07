@@ -28,35 +28,30 @@ Item {
 
   property real phase: 0
 
-  // Driven by an animation, not a timer: a timer advances in whole ticks and
-  // lands on a different sub-pixel offset each loop, which is what read as
-  // stutter. Linear and seamless, wrapping on the column width.
-  NumberAnimation on phase {
-    running: root.animated && root.visible
-    loops: Animation.Infinite
-    from: 0
-    to: root.hexWidth
-    duration: Math.max(1, root.hexWidth / root.driftPerSecond * 1000)
-    easing.type: Easing.Linear
+  // The bar's shared ambient clock. The drift wraps on one column, so the
+  // loop point is invisible.
+  property int clockTick: 0
+  property real tickSeconds: 0.033
+  onClockTickChanged: {
+    if (root.animated && root.visible)
+      root.phase = (root.phase + root.driftPerSecond * root.tickSeconds) % root.hexWidth
   }
 
-  onPhaseChanged: canvas.requestPaint()
+  clip: true
 
-  // The lattice is painted once into this offscreen canvas and never shown
-  // directly. A full repaint is ~15ms - one path per hex over the whole bar -
-  // which is the entire frame budget, so the drift could only be painted
-  // every other frame and read as stepping. Blitting the cached texture is
-  // ~0.2ms, and the fractional offset resamples the lines smoothly instead
-  // of jumping whole pixels.
+  // The lattice is painted once (a full repaint is ~15 ms, one path per hex)
+  // and then only moved. Moving the texture is free on the GPU; the old
+  // version re-blitted it through a second canvas on every display frame.
   Canvas {
     id: lattice
 
     property color accent: root.accent
     property real cell: Math.max(4, root.cell)
 
+    x: -root.phase
     width: Math.ceil(root.width + root.hexWidth) + 4
     height: Math.ceil(root.height + 3 * cell) + 4
-    visible: false
+    opacity: root.patternOpacity
     renderStrategy: Canvas.Threaded
 
     onPaint: {
@@ -100,27 +95,6 @@ Item {
 
     onAccentChanged: requestPaint()
     onCellChanged: requestPaint()
-    onWidthChanged: requestPaint()
-    onHeightChanged: requestPaint()
-    Component.onCompleted: requestPaint()
-  }
-
-  Canvas {
-    id: canvas
-
-    anchors.fill: parent
-    // Synchronous: the blit is cheap, and a threaded paint can be displayed a
-    // frame late, which would add its own stutter on top of the drift.
-    renderStrategy: Canvas.Immediate
-    opacity: root.patternOpacity
-
-    onPaint: {
-      var ctx = getContext("2d")
-      ctx.clearRect(0, 0, width, height)
-      if (width <= 0 || height <= 0) return
-      ctx.drawImage(lattice, -root.phase, 0)
-    }
-
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
     Component.onCompleted: requestPaint()

@@ -119,7 +119,7 @@ snapshot() {
 # paradise_agent, rice-btop, rice-cava, rice-momoi and fastfetch-agent, none of
 # which exist anywhere in the tree, so they matched nothing while widening the
 # kill across every process of this user.
-pkill -u "$CURRENT_USER" -f 'mpvpaper|virtual_matrix|momoisay|paradise_banner' 2>/dev/null || true
+pkill -u "$CURRENT_USER" -f 'virtual_matrix|momoisay|paradise_banner' 2>/dev/null || true
 # The death daemon is matched by the path this install owns. A bare
 # vp_death_daemon.qml pattern also killed the developer's live daemon when
 # the test suite ran uninstall.sh in a sandbox with a different HOME.
@@ -164,12 +164,27 @@ else
     "$CONFIG_DIR/omarchy/shell.json"
 fi
 rm -f "$CONFIG_DIR/omarchy/shell-paradise.json" "$CONFIG_DIR/omarchy/extensions/paradise.json"
+# The theme's rows in the Omarchy menu sit between two marker comments in the
+# user's omarchy-menu.jsonc; everything else in that file is the user's.
+if [[ -f "$REPO_DIR/lib/omarchy-menu.sh" ]]; then
+  # shellcheck source=lib/omarchy-menu.sh
+  . "$REPO_DIR/lib/omarchy-menu.sh"
+  snapshot "$CONFIG_DIR/omarchy/extensions/omarchy-menu.jsonc"
+  vp_menu_remove "$CONFIG_DIR/omarchy/extensions/omarchy-menu.jsonc" || true
+fi
 rm -f "$HOME/.local/state/virtual-paradise/shell-layout.applied.json"
 snapshot "$CONFIG_DIR/omarchy/themes/$THEME_NAME"
 rm -rf "$CONFIG_DIR/omarchy/themes/$THEME_NAME"
-# The wallpapers were moved out of the theme directory so Omarchy does not
-# copy ~160 MB of video on every theme switch. Remove them from both places.
-rm -rf "$CONFIG_DIR/omarchy/backgrounds/$THEME_NAME"
+# Only the wallpapers the installer placed (its .vp-files manifest): the
+# README invites users to keep their own in this directory too.
+wallpapers="$CONFIG_DIR/omarchy/backgrounds/$THEME_NAME"
+if [[ -f "$wallpapers/.vp-files" ]]; then
+  while IFS= read -r wallpaper; do
+    [[ -n $wallpaper ]] && rm -f "$wallpapers/$wallpaper"
+  done <"$wallpapers/.vp-files"
+  rm -f "$wallpapers/.vp-files"
+fi
+rmdir "$wallpapers" 2>/dev/null || true
 rm -f "$CONFIG_DIR/omarchy/hooks/theme-set.d/virtual-paradise.sh"
 rm -f "$CONFIG_DIR/omarchy/hooks/post-update.d/virtual-paradise.sh"
 
@@ -200,15 +215,15 @@ if [[ -f "$VP_DATA_DIR/plugin-overrides.sh" ]]; then
     >/dev/null 2>&1 || true
 fi
 # The data directory also carries the self-contained uninstaller payload, so it
-# is removed at the very end of the run - after lib/sddm.sh and lib/plymouth.sh
-# have been sourced. Deleting it here used to pull the libs out from under the
-# still-running script.
+# is removed at the very end of the run - after the libraries below have been
+# sourced. Deleting it here used to pull them out from under the running script.
 rm -f "$HOME/.local/state/virtual-paradise/overrides.state" \
       "$HOME/.local/state/virtual-paradise/plugin-versions.lock" \
       "$HOME/.local/state/virtual-paradise/current_variant" \
       "$HOME/.local/state/virtual-paradise/current_live_wallpaper" \
       "$HOME/.local/state/virtual-paradise/cooler_boost" \
-      "$HOME/.local/state/virtual-paradise/theme-variant-map"
+      "$HOME/.local/state/virtual-paradise/theme-variant-map" \
+      "$HOME/.local/state/virtual-paradise/zshrc.installed"
 rm -f /tmp/cooler_boost_state 2>/dev/null || true
 rm -rf "$HOME/.local/state/virtual-paradise/plugin-backups" \
        "$HOME/.local/state/virtual-paradise/theme-variant-orig"
@@ -228,8 +243,8 @@ if [[ -d "$REPO_DIR/plugins" ]]; then
 fi
 
 # The background service clone was retired in favour of the stock plugin
-# (Omarchy 4.5 renders video wallpapers itself), so an install from before
-# that leaves a copy the plugin loop above can no longer see.
+# (Omarchy renders video wallpapers itself), so an install from before that
+# leaves a copy the plugin loop above can no longer see.
 rm -rf "$CONFIG_DIR/omarchy/plugins/${CURRENT_USER}.background"
 RUN_AS_INSTALL_USER omarchy plugin enable "omarchy.background" 2>/dev/null || true
 
@@ -245,8 +260,8 @@ for file in \
   virtual_matrix virtual_matrix.py momoisay momoisay.real sync_cava_theme.py format-docx format-docx-vn.py vn-docx \
   hypr_window_error_shake.sh hypr_window_error_restore.sh logout_splash.qml curtain_transition.qml glitch_transition.qml \
   session_splash.sh session_splash.qml transition.sh session_base.png noise.jpg scanlines.png backdrop.png frame.png still.png \
-  window_death.sh window_death.qml vp_death_daemon.sh vp_death_daemon.qml \
-  Glitch.jpg Miku_missing.gif Miku_missing.mp4 uninstall-virtual-paradise widgets.sh \
+  window_death.sh window_death.qml vp_death_daemon.sh vp_death_daemon.qml vp-effects.sh ambient_glitch.qml scanline_overlay.qml \
+  vp-login-art.sh vp-plymouth-art.sh Glitch.jpg Miku_missing.gif Miku_missing.mp4 uninstall-virtual-paradise widgets.sh \
   paradise-diagnose vp-diagnose.sh; do
   rm -f "$LOCAL_BIN/$file"
 done
@@ -491,53 +506,29 @@ if [[ -d "$REPO_DIR/micro/colorschemes" ]]; then
 fi
 
 if command -v omarchy &>/dev/null; then
-  # Disable Virtual Paradise plugins
-  RUN_AS_INSTALL_USER omarchy plugin disable "${CURRENT_USER}.island-bar" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin disable "mscurtescu.island-bar" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin disable "crmne.hyprmoncfg" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin disable "io.github.jeffcortez23.omarchy-projector-cast" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin disable "io.github.woogy7.vitals" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin disable "io.github.randazraik.xray" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin disable "io.github.grichard99.omaproton-vpn" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin disable "harshith.system-monitor" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin disable "${CURRENT_USER}.memory" 2>/dev/null || true
+  # The theme's plugins and the external ones it enabled go off...
+  for plugin_id in "${CURRENT_USER}.island-bar" mscurtescu.island-bar crmne.hyprmoncfg \
+                   io.github.jeffcortez23.omarchy-projector-cast io.github.woogy7.vitals \
+                   io.github.randazraik.xray io.github.grichard99.omaproton-vpn harshith.system-monitor \
+                   onlyvishesh.power-manager ssupt.audio-control ssupt.bluetooth-audio \
+                   io.github.erikburdett.wavebar io.github.tyrichards.workspaces-jap \
+                   io.github.adamcbrewer.voxtype-aura io.github.kristoferlund.webcam; do
+    RUN_AS_INSTALL_USER omarchy plugin disable "$plugin_id" 2>/dev/null || true
+  done
+  for u_widget in clock weather cputemp indicators active-window menu tools system-update network microphone \
+                  lock cursor-glow edge-glow hex-spotlight window-death memory; do
+    RUN_AS_INSTALL_USER omarchy plugin disable "${CURRENT_USER}.${u_widget}" 2>/dev/null || true
+  done
   RUN_AS_INSTALL_USER omarchy plugin remove "jankeesvw.notification-center" --yes 2>/dev/null || true
   rm -rf "$CONFIG_DIR/omarchy/plugins/jankeesvw.notification-center"
   pkill -f 'inotifywait.*omarchy/notifications' 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin disable "onlyvishesh.power-manager" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin disable "ssupt.audio-control" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin disable "ssupt.bluetooth-audio" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin disable "io.github.erikburdett.wavebar" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin disable "io.github.tyrichards.workspaces-jap" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin disable "io.github.adamcbrewer.voxtype-aura" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin disable "io.github.kristoferlund.webcam" 2>/dev/null || true
 
-  # Disable user custom widgets
-  for u_widget in clock weather cputemp indicators active-window menu system-update network microphone \
-                  lock cursor-glow edge-glow hex-spotlight window-death; do
-    RUN_AS_INSTALL_USER omarchy plugin disable "${CURRENT_USER}.${u_widget}" 2>/dev/null || true
+  # ...and Omarchy's own widgets come back.
+  for stock in bar monitor memory power audio bluetooth workspaces clock weather indicators active-window \
+               menu system-update network microphone lock agents keyboard-layout tray; do
+    RUN_AS_INSTALL_USER omarchy plugin enable "omarchy.${stock}" 2>/dev/null || true
   done
-
-  # Enable canonical Omarchy plugins
-  RUN_AS_INSTALL_USER omarchy plugin enable "omarchy.bar" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin enable "omarchy.monitor" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin enable "omarchy.memory" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin enable "omarchy.power" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin enable "omarchy.audio" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin enable "omarchy.bluetooth" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin enable "omarchy.workspaces" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin enable "omarchy.clock" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin enable "omarchy.weather" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin enable "omarchy.indicators" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin enable "omarchy.active-window" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin enable "omarchy.menu" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin enable "omarchy.system-update" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin enable "omarchy.network" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin enable "omarchy.microphone" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin enable "omarchy.lock" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin enable "omarchy.agents" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin enable "omarchy.keyboard-layout" 2>/dev/null || true
-  RUN_AS_INSTALL_USER omarchy plugin enable "omarchy.tray" 2>/dev/null || true
+  unset plugin_id u_widget stock
 
   RUN_AS_INSTALL_USER omarchy restart shell 2>/dev/null || true
 fi
@@ -562,67 +553,21 @@ fi
 # patch was disabled before it ever wrote a backup, so there is nothing to
 # restore; install.sh no longer contains that code at all.
 
-# SDDM: remove our own theme and restore the previous selection. The old
-# installer patched /usr/share/sddm/themes/omarchy in place; repairing that here
-# means even a machine that never re-runs install.sh gets a stock login screen.
-if [[ -f "$REPO_DIR/lib/sddm.sh" ]]; then
-  if run_privileged bash -c \
-      '. "$1/lib/sddm.sh" && { sddm_theme_remove "/" && sddm_repair_legacy_theme "/"; }' _ "$REPO_DIR"; then
-    printf 'Removed the Virtual Paradise SDDM theme.\n'
-  else
-    printf 'Could not remove the SDDM theme (needs sudo). If the login screen still shows Virtual Paradise, run:\n'
-    printf '  sudo rm -rf /usr/share/sddm/themes/virtual-paradise\n'
-    printf '  sudo rm -f /etc/sddm.conf.d/zz-virtual-paradise-theme.conf\n'
-  fi
-fi
-
-# The autologin the installer may have turned off, so the login screen shows
-# again.
-autologin_conf="/etc/sddm.conf.d/autologin.conf"
-if [[ -f "$autologin_conf.paradise.bak" ]]; then
-  if run_privileged cp -a "$autologin_conf.paradise.bak" "$autologin_conf" 2>/dev/null; then
-    run_privileged rm -f "$autologin_conf.paradise.bak" 2>/dev/null || true
-    printf 'Restored the automatic login.\n'
-  else
-    printf 'Could not restore the automatic login (needs sudo).\n'
-  fi
-fi
-
-# Plymouth: remove our own theme and restore the previous selection. The old
-# installer replaced /usr/share/plymouth/themes/omarchy/omarchy.script and left
-# ~330 generated PNGs in that package-owned directory; repairing that here
-# means even a machine that never re-runs install.sh gets a stock boot splash.
-if [[ -f "$REPO_DIR/lib/plymouth.sh" ]]; then
-  if run_privileged bash -c \
-      '. "$1/lib/plymouth.sh" && { plymouth_theme_remove "/" && plymouth_repair_legacy_theme "/"; }' _ "$REPO_DIR"; then
-    printf 'Removed the Virtual Paradise Plymouth theme.\n'
-    # Omarchy 4.6 has no Plymouth hook; the message would be noise there.
-    if grep -qs 'plymouth' /etc/mkinitcpio.conf; then
-      printf 'Rebuild the initramfs to drop the splash from the boot image: sudo mkinitcpio -P\n'
-    fi
-  else
-    printf 'Could not remove the Plymouth theme (needs sudo). If the boot splash still shows Virtual Paradise, run:\n'
-    printf '  sudo rm -rf /usr/share/plymouth/themes/virtual-paradise\n'
-    printf '  sudo sed -i "s/^Theme=.*/Theme=omarchy/" /etc/plymouth/plymouthd.conf\n'
-  fi
-fi
-
-# The Plymouth systemd drop-ins are ours. Remove them only when the file is
-# byte-for-byte the one we shipped, so a local edit is never thrown away.
-for plymouth_unit in plymouth-poweroff.service plymouth-reboot.service; do
-  plymouth_dropin="/etc/systemd/system/$plymouth_unit.d/override.conf"
-  [[ -f $plymouth_dropin ]] || continue
-  if [[ -f "$REPO_DIR/plymouth/override.conf" ]] \
-      && cmp -s "$REPO_DIR/plymouth/override.conf" "$plymouth_dropin"; then
-    if run_privileged rm -f "$plymouth_dropin"; then
-      run_privileged rmdir "/etc/systemd/system/$plymouth_unit.d" 2>/dev/null || true
-      printf 'Removed the Plymouth systemd drop-in for %s.\n' "$plymouth_unit"
+# Omarchy 4.6 has no SDDM or rice Plymouth theme, but Virtual☆Paradise 1.x
+# installed both on 4.5. Remove whatever an older release left behind; every
+# removal is guarded by the marker that release wrote.
+if [[ -f "$REPO_DIR/lib/legacy-boot.sh" ]]; then
+  # shellcheck source=lib/legacy-boot.sh
+  . "$REPO_DIR/lib/legacy-boot.sh"
+  if vp_legacy_boot_present /; then
+    if run_privileged bash -c '. "$1" && vp_legacy_boot_cleanup /' _ "$REPO_DIR/lib/legacy-boot.sh"; then
+      printf 'Removed the SDDM/Plymouth themes left by an older release.\n'
     else
-      printf 'Could not remove %s (needs sudo).\n' "$plymouth_dropin"
+      printf 'Could not remove the SDDM/Plymouth themes of an older release (needs sudo). Run:\n'
+      printf '  sudo bash -c %q\n' ". '$REPO_DIR/lib/legacy-boot.sh' && vp_legacy_boot_cleanup /"
     fi
   fi
-done
-run_privileged systemctl daemon-reload >/dev/null 2>&1 || true
+fi
 
 # shell-default.json is the pristine Omarchy layout restored above and the only
 # remaining copy of it. --keep-backups implies keeping that too, since without

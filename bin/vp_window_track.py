@@ -12,6 +12,7 @@ taken and exits, so the session pays for one process instead of two.
 Each client is answered with the current window as soon as it connects.
 """
 import json
+import fcntl
 import os
 import select
 import socket
@@ -89,8 +90,18 @@ def main():
         return 1
     sock_path = os.path.join(runtime, SOCKET_NAME)
 
-    # One server per session: if someone is already serving, this copy exits
-    # and simply reads the broadcast.
+    # One server per session. Both overlays start a copy at the same moment,
+    # and a probe-then-bind is a race: the second copy unlinked the first
+    # one's socket and bound its own, leaving an orphaned server polling
+    # forever. An exclusive lock held for the process lifetime decides it;
+    # the kernel drops it when the owner exits, so a crash never wedges it.
+    lock = open(os.path.join(runtime, "vp-window.lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return 0
+
+    # A server that predates the lock may still be answering.
     probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     probe.settimeout(0.2)
     try:

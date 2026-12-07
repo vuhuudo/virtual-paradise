@@ -50,14 +50,17 @@ color13 = "#ffd6e7"
 color14 = "#70f3ff"
 color15 = "#ffffff"
 
-# Omarchy 4 semantic palette roles
+# Omarchy 4 semantic palette roles. `selection` is drawn under `foreground`
+# text (4.6 templates), so it is a deep accent tint rather than the accent
+# itself: 30% accent over the background keeps it at 8:1. theme-switcher.sh
+# recomputes the same mix for every variant.
 mode = "dark"
 bg = "#0f081d"
 lighter_bg = "#180e2e"
-selection = "#00ffdd"
+selection = "#0b5257"
 muted = "#5a3e85"
 muted_fg = "#9684c0"
-dark_fg = "#3b255c"
+dark_fg = "#7a62a8"
 fg = "#eafbfa"
 light_fg = "#eafbfa"
 soft_fg = "#c5e8ea"
@@ -77,7 +80,8 @@ darker_bg = "#06030c"
 # readers; the resolver prefers these when both are present.
 dark_background = "#0a0515"
 darker_background = "#06030c"
-dark_foreground = "#3b255c"
+# Dimmed text (comments, metadata) still needs 3:1 on the background.
+dark_foreground = "#7a62a8"
 light_foreground = "#eafbfa"
 bright_foreground = "#ffffff"
 

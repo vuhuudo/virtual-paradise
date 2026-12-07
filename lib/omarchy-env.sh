@@ -61,7 +61,7 @@ omarchy_export_env() {
 
 # Whether this Omarchy has the 4.6 greetd splash: the theme supplies its
 # colors through colors.toml's splash_* keys and `omarchy-theme-set-splash`
-# publishes them. Older releases use the rice's SDDM and Plymouth themes.
+# publishes them. Virtual☆Paradise 2.x requires it (Omarchy 4.6 or newer).
 omarchy_has_native_splash() {
   local root="${OMARCHY_PATH:-$(omarchy_resolve_path)}"
   [[ -x $root/bin/omarchy-theme-set-splash ]] \

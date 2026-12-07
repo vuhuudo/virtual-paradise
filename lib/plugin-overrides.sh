@@ -62,37 +62,10 @@ po_plugin_dir() { printf '%s/%s\n' "$(po_plugins_dir)" "$1"; }
 po_backup_root() { printf '%s/overrides-backup\n' "$PARADISE_STATE_DIR"; }
 po_backup_path() { printf '%s/%s/%s\n' "$(po_backup_root)" "$1" "$2"; }
 
-# Read one entryPoint from a manifest without assuming a JSON tool is installed.
-# jq is the fast path; python3 is the reliable fallback; a line-oriented sed
-# extraction keeps the override layer working on a minimal system where neither
-# is present. Empty output means "not found", not an error.
+# Read one entryPoint from a manifest. Empty output means "not found", not an
+# error. jq is always present: the omarchy package itself depends on it.
 po_json_entrypoint() {
-  local manifest="$1" kind="$2"
-  if command -v jq >/dev/null 2>&1; then
-    local out
-    out="$(jq -r --arg k "$kind" '(.entryPoints // {})[$k] // empty' "$manifest" 2>/dev/null)" || out=""
-    if [[ -n $out ]]; then
-      printf '%s\n' "$out"
-      return 0
-    fi
-  fi
-  if command -v python3 >/dev/null 2>&1; then
-    python3 - "$manifest" "$kind" <<'PY' 2>/dev/null
-import json, sys
-try:
-    with open(sys.argv[1]) as fh:
-        entry = (json.load(fh).get("entryPoints") or {}).get(sys.argv[2])
-except Exception:
-    entry = None
-if entry:
-    print(entry)
-PY
-    return 0
-  fi
-  # Last resort: manifests are JSON but entryPoint values are simple strings, so
-  # a targeted match is safe and avoids a hard dependency on jq/python3.
-  sed -n "s/.*\"${kind}\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p" "$manifest" 2>/dev/null | head -n1
-  return 0
+  jq -r --arg k "$2" '(.entryPoints // {})[$k] // empty' "$1" 2>/dev/null || true
 }
 
 # Resolve a plugin manifest entryPoint to a path relative to the plugin dir.
@@ -207,12 +180,6 @@ po_apply_theme_colors() {
   local p
   p="$(po_plugins_dir)"
 
-  po_patch_accent crmne.hyprmoncfg "$p/crmne.hyprmoncfg/BarWidget.qml" \
-    "/id: button/,/text: root.monitorCount/ { /bar: root.bar/ a\\
-    //$PO_ACCENT_MARKER\\
-    foreground: Color.accent
-    }"
-
   po_patch_accent onlyvishesh.power-manager "$p/onlyvishesh.power-manager/Panel.qml" \
     "/id: barBtn/,/text: ((root.config/ { /bar: root.bar/ a\\
     //$PO_ACCENT_MARKER\\
@@ -221,9 +188,11 @@ po_apply_theme_colors() {
 
   # The Bluetooth panel's Connections target can be undefined while the bar
   # is rebuilt; null keeps the binding valid and silences the QML warning.
+  # Anchored at the end of the line: the unanchored pattern also matched its
+  # own output, so every re-apply appended another "? ... : null".
   if [[ -f $p/ssupt.bluetooth-audio/Panel.qml ]]; then
     po_touch_existing ssupt.bluetooth-audio "$p/ssupt.bluetooth-audio/Panel.qml"
-    sed -i 's|target: root.audioPluginRegistry|target: root.audioPluginRegistry ? root.audioPluginRegistry : null|' \
+    sed -i -E 's#(target: root\.audioPluginRegistry)( \? root\.audioPluginRegistry : null)*[[:space:]]*$#\1 ? root.audioPluginRegistry : null#' \
       "$p/ssupt.bluetooth-audio/Panel.qml"
   fi
 
@@ -270,19 +239,6 @@ po_apply_theme_colors() {
   //Virtual Paradise bluetooth refresh guard
     }" \
     "Virtual Paradise bluetooth refresh guard"
-
-  # projector-cast ships a Style.radius() helper that no longer exists, and its
-  # icon colour is a nested conditional on presentation state. Both are patched
-  # in place and tracked, so a plugin update is re-patched by the same layer
-  # rather than leaving the bar with a broken import or a non-themed icon.
-  if [[ -f $p/io.github.jeffcortez23.omarchy-projector-cast/Panel.qml ]]; then
-    po_touch_existing io.github.jeffcortez23.omarchy-projector-cast \
-      "$p/io.github.jeffcortez23.omarchy-projector-cast/Panel.qml"
-    sed -i \
-      -e 's/Style\.radius(6)/Style.cornerRadius/g' \
-      -e 's/foreground: root\.gndRunning ? Color\.accent : (root\.presentationMode ? Color\.accent : (root\.bar ? root\.bar\.foreground : Color\.foreground))/foreground: Color.accent/' \
-      "$p/io.github.jeffcortez23.omarchy-projector-cast/Panel.qml"
-  fi
 
   # omaproton draws its mark in the bar foreground, so it reads as white next
   # to the accent icons. Point its bar colour at the accent; the connected /
@@ -549,7 +505,10 @@ po_apply_repo_overrides() {
       po_install_override ssupt.audio-control "$a_src/Model.js" "$model_target"
   fi
 
-  # projector-cast still uses the removed Style.radius(6) helper.
+  # projector-cast calls Style.radius(6), a helper the 4.6 shell no longer
+  # has (Style.cornerRadius is the property), and colours its icon through a
+  # nested conditional on presentation state. Both are patched and tracked,
+  # so a plugin update is re-patched by the same layer.
   local proj
   proj="$(po_plugin_dir io.github.jeffcortez23.omarchy-projector-cast)/Panel.qml"
   if [[ -f $proj ]]; then

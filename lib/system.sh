@@ -117,7 +117,6 @@ CHECK_AND_INSTALL_PACKAGES() {
     "fastfetch"
     "micro"
     "fortune-mod"
-    "cowsay"
     "ripgrep"
     "fd"
     "mpv"
@@ -130,7 +129,6 @@ CHECK_AND_INSTALL_PACKAGES() {
     "ffmpeg"
     "imagemagick"
     "tela-circle-icon-theme-all"
-    "ollama"
     "fcitx5"
     "fcitx5-gtk"
     "fcitx5-qt"
@@ -143,9 +141,6 @@ CHECK_AND_INSTALL_PACKAGES() {
     "gst-rtsp-server"
     "protobuf-c"
     "dnsmasq"
-    "python-rich"
-    "python-docx"
-    "python-prompt_toolkit"
     "fzf"
     "bat"
     "eza"
@@ -160,20 +155,17 @@ CHECK_AND_INSTALL_PACKAGES() {
     "zsh-autosuggestions"
     "zsh-syntax-highlighting"
     "jq"
+    "uv"
     "socat"
     "git"
     "psmisc"
     "ghostty"
     "nautilus"
-    "github-copilot-cli"
     "wtype"
   )
   local AUR_PKGS=(
-    "mpvpaper"
     "gnome-network-displays"
-    "hyprmoncfg"
     "voxtype-bin"
-    "visual-studio-code-bin"
   )
 
   local HW_VENDOR HW_PRODUCT HW_CHASSIS
@@ -249,11 +241,7 @@ CHECK_AND_INSTALL_PACKAGES() {
       already_installed=1
     elif [[ "$pkg" == "gnome-network-displays" ]] && command -v gnome-network-displays &>/dev/null; then
       already_installed=1
-    elif [[ "$pkg" == "mpvpaper" ]] && command -v mpvpaper &>/dev/null; then
-      already_installed=1
     elif [[ "$pkg" == "isw" ]] && command -v isw &>/dev/null; then
-      already_installed=1
-    elif [[ "$pkg" == "hyprmoncfg" ]] && command -v hyprmoncfg &>/dev/null; then
       already_installed=1
     fi
 
@@ -297,7 +285,11 @@ CHECK_AND_INSTALL_PACKAGES() {
     fi
   fi
 
-  if [[ ${#AUR_TO_INSTALL[@]} -gt 0 ]]; then
+  # An AUR helper ends in `sudo pacman -U`, so it is system-wide too: never
+  # under --user-only, and never without sudo (it would stop at a prompt).
+  if [[ ${#AUR_TO_INSTALL[@]} -gt 0 && $HAVE_SUDO -ne 1 ]]; then
+    log_warn "Sudo privileges unavailable. Missing AUR packages must be installed manually: ${AUR_TO_INSTALL[*]}"
+  elif [[ ${#AUR_TO_INSTALL[@]} -gt 0 ]]; then
     local aur_helper=""
     if command -v yay &>/dev/null; then
       aur_helper="yay"
@@ -324,44 +316,23 @@ CHECK_AND_INSTALL_PACKAGES() {
     log_sub "All required packages are satisfied"
   fi
 }
+# Ghostty is the terminal the rice is tuned on, and Nautilus is the file
+# manager its GTK styling targets. Everything else stays on Omarchy's
+# defaults, and `omarchy default ...` changes either one back at any time.
 CONFIGURE_DEFAULT_APPS() {
-  log_sub "Configuring Omarchy defaults: Ghostty, Nautilus, VS Code & GitHub Copilot..."
+  log_sub "Configuring Omarchy defaults: Ghostty terminal & Nautilus file manager..."
 
-  if command -v omarchy &>/dev/null; then
-    if command -v ghostty &>/dev/null; then
-      RUN_AS_INSTALL_USER omarchy default terminal ghostty 2>/dev/null || \
-        log_warn "Could not set Ghostty as the Omarchy default terminal."
-    fi
-    # Configure default agent safely without triggering interactive agent launch
-    if [[ ! -s "$CONFIG_DIR/omarchy/defaults/agent" ]]; then
-      if command -v copilot &>/dev/null || RUN_AS_INSTALL_USER command -v copilot &>/dev/null || pacman -Qi github-copilot-cli &>/dev/null || (command -v mise &>/dev/null && RUN_AS_INSTALL_USER mise where copilot &>/dev/null); then
-        mkdir -p "$CONFIG_DIR/omarchy/defaults"
-        printf '%s\n' "copilot" > "$CONFIG_DIR/omarchy/defaults/agent"
-        if command -v mise &>/dev/null; then
-          RUN_AS_INSTALL_USER mise use -g copilot >/dev/null 2>&1 || true
-        fi
-        log_sub "Configured GitHub Copilot as the Omarchy default agent"
-      fi
-    else
-      log_sub "Preserving existing Omarchy default agent ($(cat "$CONFIG_DIR/omarchy/defaults/agent" 2>/dev/null))"
-    fi
+  if command -v omarchy &>/dev/null && command -v ghostty &>/dev/null; then
+    RUN_AS_INSTALL_USER omarchy default terminal ghostty 2>/dev/null || \
+      log_warn "Could not set Ghostty as the Omarchy default terminal."
   fi
 
   if command -v xdg-mime &>/dev/null && command -v nautilus &>/dev/null; then
     RUN_AS_INSTALL_USER xdg-mime default org.gnome.Nautilus.desktop inode/directory 2>/dev/null || \
       log_warn "Could not set Nautilus as the default file manager."
   fi
-
-  if command -v xdg-mime &>/dev/null && command -v code &>/dev/null; then
-    for mime_type in text/plain text/markdown application/json application/x-shellscript; do
-      RUN_AS_INSTALL_USER xdg-mime default code.desktop "$mime_type" 2>/dev/null || true
-    done
-  fi
-
-  if command -v code &>/dev/null; then
-    log_sub "VS Code is available as the default editor (code --wait)"
-  fi
 }
+
 CONFIGURE_GPU_ACCELERATION() {
   if ! command -v nvidia-smi &>/dev/null; then
     log_sub "NVIDIA GPU utilities not detected; leaving GPU configuration unchanged"
@@ -443,34 +414,4 @@ EOF'
       fi
       ;;
   esac
-}
-CONFIGURE_AI_AGENT_ENGINE() {
-  if command -v ollama &>/dev/null; then
-    log_sub "Configuring Ollama AI service for Paradise Agent..."
-    if [[ -n "$SUDO_CMD" ]] && command -v sudo &>/dev/null && sudo -n true 2>/dev/null; then
-      sudo systemctl enable --now ollama.service 2>/dev/null || true
-    elif (( EUID == 0 && USER_ONLY == 0 )); then
-      systemctl enable --now ollama.service 2>/dev/null || true
-    elif command -v systemctl &>/dev/null; then
-      systemctl --user enable --now ollama.service 2>/dev/null || true
-    fi
-
-    local ollama_ready=0
-    for ((i=0; i<6; i++)); do
-      if ollama list >/dev/null 2>&1; then
-        ollama_ready=1
-        break
-      fi
-      sleep 0.5
-    done
-
-    if [[ $ollama_ready -eq 1 ]]; then
-      if ! ollama list 2>/dev/null | grep -qi "qwen2.5-coder"; then
-        log_sub "Pulling lightweight local model (qwen2.5-coder:1.5b) in background..."
-        (ollama pull qwen2.5-coder:1.5b >/dev/null 2>&1 &)
-      else
-        log_sub "Local Qwen 2.5 Coder model is ready"
-      fi
-    fi
-  fi
 }

@@ -41,7 +41,9 @@ except ImportError:
 
 
 SAMPLE_RATE = 12_000
-FPS = 60
+# 30 frames a second: the bar's ambient motion runs at 30 Hz too, and every
+# frame here is a JSON line parsed and 18 bars laid out in the shell.
+FPS = 30
 PYTHON_PATH = "/usr/bin/python3"
 PW_RECORD_PATH = "/usr/bin/pw-record"
 MAX_TARGET_BYTES = 256
@@ -155,11 +157,13 @@ _np_window: "np.ndarray | None" = None
 _bar_bin_ranges: "list[tuple[int, int]] | None" = None
 _np_weights: "np.ndarray | None" = None
 
-# CAVA-style EMA smoothing: instant attack, gravity fall
-#   EMA_ATTACK = 0.85 → bar jumps to ~85% of target in 1 frame (crisp hit)
-#   EMA_DECAY  = 0.18 → bar falls smoothly with natural mass/gravity
-EMA_ATTACK: float = 0.85
-EMA_DECAY: float = 0.18
+# CAVA-style EMA smoothing: instant attack, gravity fall. Tuned per frame at
+# 60 fps (attack 0.85, decay 0.18, peak 0.995) and rescaled to FPS, so the
+# bars rise and fall at the same speed in time whatever the frame rate.
+_FRAME_SCALE: float = 60 / FPS
+EMA_ATTACK: float = 1 - (1 - 0.85) ** _FRAME_SCALE
+EMA_DECAY: float = 1 - (1 - 0.18) ** _FRAME_SCALE
+PEAK_DECAY: float = 0.995 ** _FRAME_SCALE
 
 # Smoothed bars state (persistent across frames, like CAVA's running average)
 _ema_state: "np.ndarray | None" = None
@@ -230,9 +234,9 @@ def waveform_frame(samples: Iterable[int], bars: int, previous: list[float]) -> 
     # No new samples → apply decay to current EMA state
     if not values:
         if np is not None and _ema_state is not None:
-            _ema_state = _ema_state * 0.80   # vectorized gravity fall
+            _ema_state = _ema_state * 0.80 ** _FRAME_SCALE   # vectorized gravity fall
             return _ema_state.tolist()
-        return [v * 0.72 for v in previous]
+        return [v * 0.72 ** _FRAME_SCALE for v in previous]
 
     # Vectorized CAVA path (numpy available)
     if np is not None and len(values) >= bars:
@@ -276,7 +280,7 @@ def waveform_frame(samples: Iterable[int], bars: int, previous: list[float]) -> 
                 return _ema_state.tolist()
 
             # Autosens peak tracking (slow decay = stable baseline)
-            _peak_tracker = max(_peak_tracker * 0.995, cur_max, 3500.0)
+            _peak_tracker = max(_peak_tracker * PEAK_DECAY, cur_max, 3500.0)
 
             # Power-curve compression (punchy response)
             norm = np.clip((raw_bins / _peak_tracker) ** 0.65, 0.0, 1.0)
@@ -300,7 +304,7 @@ def waveform_frame(samples: Iterable[int], bars: int, previous: list[float]) -> 
         peak = max((abs(v) for v in block), default=0) / 32768.0
         normalized = 0.0 if peak < 0.004 else min(1.0, (peak * 1.5) ** 0.55)
         prior = previous[index] if index < len(previous) else 0.0
-        result.append(normalized if normalized > prior else prior * 0.72)
+        result.append(normalized if normalized > prior else prior * 0.72 ** _FRAME_SCALE)
     return result
 
 

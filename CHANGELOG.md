@@ -8,22 +8,78 @@ Conventional Commits.
 
 ## [Unreleased]
 
-### Added
-- **Hatsune Miku live wallpaper.** Added `Miku_hatsune.mp4` as an eighth
-  background in the live wallpaper playlist, without replacing the existing
-  seven. Cycle to it with `SUPER + ALT + N`, or pass its path to
-  `toggle_live_wallpaper.sh start` to switch directly.
-- **Omarchy 4.6 greetd splash support.** The theme now ships
-  `splash_background`, `splash_foreground`, `splash_accent` and
-  `splash_error`. `omarchy theme set` publishes them through
-  `omarchy-theme-set-splash` to `/var/lib/omarchy/login/colors` (and the boot
-  credential), so the login screen and shutdown icon follow the Miku palette.
-  The installer detects 4.6, removes stale SDDM/Plymouth assets, routes
-  `--boot-only`, `--sddm-only` and `--no-autologin` through the native path,
-  and verifies the published colors. Variant switching keeps the splash in
-  palette on 4.6; 4.5 and older keep the legacy SDDM/Plymouth path.
+## [2.0.0] - 2026-12-07
+
+Virtual☆Paradise 2.0 targets **Omarchy 4.6 and newer only**. Omarchy 4.6
+replaced SDDM and the rice's Plymouth splash with greetd and its own splash,
+so the 4.5 login/boot stack is gone; the installer and the uninstaller still
+clean up what 1.x left behind.
+
+### Removed
+- **Every wallpaper but one.** `Miku_hatsune.mp4` is the only wallpaper, at its
+  original 2560×1438 60 fps encode (not re-encoded). The other seven videos
+  and three stills are gone (~95 MB less in the working tree), and with them
+  everything that switched between wallpapers: `toggle_live_wallpaper.sh`,
+  `SUPER + ALT + W`, `SUPER + ALT + N`, `SUPER + ALT + SHIFT + N`, the two
+  menu rows, the Tools > Live wallpaper button and
+  `paradise-wallpaper-rotate.timer`. The installer prunes the old files
+  through the wallpaper manifest, removes the script and disables the timer.
+  `Glitch.jpg` moved to `assets/`: it is artwork for the curtains and the
+  theme preview, not a wallpaper.
+- **The pointer glow (`cursor-glow`).** The neon trail behind the pointer read
+  as noise. The installer removes the plugin; the hex spotlight keeps the
+  shared cursor server.
+- **Omarchy 4.5 login/boot themes.** `sddm/`, `plymouth/`, `lib/sddm.sh`,
+  `lib/plymouth.sh`, the SDDM/Plymouth artwork tints (`vp-login-art.sh`,
+  `vp-plymouth-art.sh` and their Tools buttons) and the initramfs rebuild.
+  `lib/legacy-boot.sh` removes the 1.x SDDM theme, Plymouth theme and
+  selection, shutdown drop-ins and `/var/lib/virtual-paradise`, guarded by
+  the markers 1.x wrote. `--sddm-only` is kept as an alias of `--boot-only`.
+- **hyprmoncfg.** Its panel retried the `hyprmoncfgd` socket every 750 ms
+  because the daemon was never enabled: over 2,000 journal warnings per
+  session and a Displays tool that could not work. The installer removes the
+  plugin; Omarchy 4.6's own Display panel (`omarchy.monitor`) takes its place
+  under Tools > Displays. The `hyprmoncfg` package is no longer installed.
+- **Things that were not theme.** The Ollama service and the automatic
+  `qwen2.5-coder` download (the "Paradise Agent" they served was removed
+  long ago), `format-docx-vn.py` and `python-docx`, GitHub Copilot as the
+  default agent, VS Code as the default text editor, and the unused
+  `cowsay`, `mpvpaper`, `python-rich` and `python-prompt_toolkit` packages.
+- **Dead files.** `vp-effects.sh`, `ambient_glitch.qml`, `scanline_overlay.qml`,
+  `logout_splash.qml`, `toggle_btop.sh`, `memory_detail_notify.sh`, the
+  retired `vp_death_daemon.*`, duplicate `bin/Glitch.jpg`, `bin/Miku_missing.gif`
+  and `plymouth/noise.jpg`, the SDDM-only GIFs in `backgrounds/`,
+  `tools/convert-gifs-to-mp4.sh`, and the theme files Omarchy 4.6 generates
+  itself or never reads (`chromium.theme`, `keyboard.rgb`, `icons.theme`,
+  `colors.css`, `unlock.png`). About 9 MB less in the working tree.
 
 ### Fixed
+- **The Virtual☆Paradise menu was never shown.** Omarchy reads one user
+  menu file, `extensions/omarchy-menu.jsonc`; 1.x wrote `paradise.json`
+  beside it. The rows (rice layout, Matrix, live wallpaper, Cooler Boost,
+  cast, log out/reboot/shut down with transition) now live in that file
+  between marker comments (`lib/omarchy-menu.sh`), under `SUPER + SPACE` >
+  Virtual☆Paradise, and the uninstaller takes them out again.
+- **`--user-only` swapped the bar.** Without sudo the island bar copy in
+  `/usr/share/omarchy/shell/plugins` could not be refreshed, so the installer
+  re-enabled `omarchy.bar`. An installed copy is now kept (with a warning when
+  it is older than the repository), and an unchanged copy is not rewritten.
+- **Two cursor servers.** Both overlays start `vp_cursor_track.py` at once;
+  the probe-then-bind race left an orphaned second server polling Hyprland
+  30 times a second. Both servers now take an exclusive lock first.
+- **Bluetooth-audio patch grew on every run.** The `Connections.target`
+  sed matched its own output and appended another `? … : null` each time.
+  It is anchored now and repairs an already-grown line.
+- **Palette contrast (Omarchy's `omarchy agent look theme` check).**
+  `dark_foreground` was 1.5:1 on the background; `selection` was the accent
+  itself, 1.2:1 under foreground text. Now `#7a62a8` (3.9:1) and a 30% accent
+  tint (8:1); `theme-switcher.sh` recomputes the tint for every variant.
+- **Icons reset to Adwaita.** Omarchy 4.6 resets the GNOME icon theme on
+  every theme switch; the theme hook now applies Tela after it.
+- **Tools widgets in 4.6 sections.** The hidden Tools entries are cleaned out
+  of every bar section (4.6 added `centerBegin`/`centerEnd`), in one shared
+  helper instead of two copies, and `shell.json` is only rewritten when the
+  layout actually changes.
 - **Island bar loads on Quickshell 0.3.2.** Removed the `ScreenMoveRemap`
   guard that Quickshell 0.3.2 dropped; Hyprland 0.57.2 moves a mapped layer
   surface with its monitor, so the guard was both unnecessary and fatal.
@@ -32,6 +88,90 @@ Conventional Commits.
   `light_foreground`, `bright_foreground`) and trailing newlines, so
   `omarchy-theme-color` reads the final border key and generated configs use
   the rice palette.
+- **Picking a palette could produce the wrong colours.** `theme-switcher.sh`
+  replaced each old colour with its own `sed` pass, so a new colour equal to
+  another role's old one was replaced again (accent `ff00ff` with secondary
+  `123456` came out `123456`). Both passes now run in one `sed` through
+  placeholders.
+- **Uninstall deleted your own wallpapers.** It removed the whole
+  `backgrounds/virtual-paradise` directory; now only the files in the
+  installer's manifest go.
+- **`sudo ./install.sh` took over all of `~/.local`**, including rootless
+  Podman/Distrobox storage owned by mapped sub-UIDs. It hands back only the
+  theme's own directories.
+- **Re-installing overwrote an edited `~/.zshrc`.** It is replaced only while
+  it still matches what the last install wrote.
+- **The audio watchdog killed a healthy daemon** whenever a socket from a
+  crashed older build was left behind; such a socket is now just removed.
+- **The theme hook rebuilt bat's cache (~0.7 s) on every theme switch**; it now
+  rebuilds only when the bat theme file changes.
+- **Test suite touched the live session.** `omarchy-restart-shell`,
+  `gsettings`, `pkill` and `quickshell` were not shimmed: a hook test quit the
+  developer's real shell. They are shimmed now.
+- Wrong documentation: `SUPER + ALT + Q` is the rice layout (README.vi.md said
+  it closed windows), `SUPER + \` is Omarchy's screensaver (not the Matrix),
+  and the installer's closing shortcut list named the wrong keys.
+
+### Changed
+- **The bar no longer renders at the display rate.** On a 120 Hz laptop the
+  shell sat at ~40% of a core with the desktop idle. The rim spin, hex drift,
+  gap comets and rim spark now share one 30 Hz clock that stops while the bar
+  is hidden; the hex lattice is painted once and moved, and the rim spark and
+  gap comets are small items moved along their paths instead of two bar-wide
+  canvases repainted 60 times a second. The rim spark runs at 120 px/s
+  (was 220) so a 30 Hz step stays close to its trail spacing.
+- **Breathing animations only under the pointer.** The clock's seconds, the
+  weather icon, the media pill rings and the Cooler Boost fan pulse while
+  hovered or with their panel open; an unmuted microphone is the normal state
+  and no longer pulses (a recording one still does), and an active indicator
+  glows steadily. Each of them kept the whole bar rendering on its own.
+  Overheating keeps its alarm pulse.
+- **Lighter waveform.** The visualizer sends 30 frames a second instead of 60,
+  with its smoothing rescaled so the bars rise and fall at the same speed; the
+  per-bar height animation is gone, and the idle wave stands still when
+  nothing is playing.
+- **One home for the tool themes.** Yazi, Bat, tmux, GTK and fastfetch's
+  `config.jsonc` are installed by the theme-set hook only (activation runs
+  it); the installer no longer carries a second copy of that logic.
+- **jq without fallbacks.** The omarchy package depends on jq, so the python3
+  and sed fallbacks around it are gone, and the test suite runs the real jq.
+- `bin/curtain_transition.qml` (the old live-wallpaper curtain) is removed.
+- **Leaner installer.** `install.sh` is ~940 lines instead of 1,393: orphaned
+  comments from functions moved to `lib/`, an add-then-remove of an
+  autostart line, and repeated backup blocks are gone. The plugin step
+  defines the external plugins once, reads `omarchy plugin list` once per
+  pass instead of a dozen times, and applies the override layer once instead
+  of nine times. The window-rule block is refreshed on every run, so rules
+  dropped upstream disappear from installed machines too.
+- **Omarchy 4.6 idioms.** `o.rebind` for the two close chords
+  (`tools/check-bindings.py` understands it), the refreshed 4.6 bindings
+  fixture, `owe-background` in the no-animation layer rule (the stale
+  `omarchy-bar-panel`, `mpvpaper` and `logout-splash` namespaces are gone),
+  and `OMARCHY_THEME_WAIT=1` so activation finishes before the plugin set is
+  enforced.
+- `vp-diagnose.sh` reports the greetd splash colors instead of a Plymouth
+  theme, and filters the journal by the current user instead of `doe`.
+
+### Added
+- **Claude Code and the agent skills (step 11).** The installer installs
+  Claude Code through Omarchy and a token-budgeted skill set (~1.5k tokens a
+  session): Ponytail, Trail of Bits' insecure-defaults and sharp-edges, the
+  three Qt QML skills from a pinned commit plus the QML review agent, the
+  `qt-docs` MCP server and Agent Reach. Superpowers (a hook that injects
+  ~800 tokens into every session), static-analysis, second-opinion and the
+  full 14-skill Qt plugin are removed. `--no-agent` skips the step,
+  `--agent-only` runs only it; `lib/step-agent.sh` holds the list.
+- **Hatsune Miku live wallpaper.** `Miku_hatsune.mp4` (2560×1438, 60 fps) is
+  the theme's wallpaper, played by Omarchy's own background engine.
+- **Omarchy 4.6 greetd splash support.** The theme now ships
+  `splash_background`, `splash_foreground`, `splash_accent` and
+  `splash_error`. `omarchy theme set` publishes them through
+  `omarchy-theme-set-splash` to `/var/lib/omarchy/login/colors` (and the boot
+  credential), so the login screen and shutdown icon follow the Miku palette.
+  The installer verifies the published colors, `--boot-only` refreshes them
+  and `--no-autologin` goes through `omarchy system login`. Variant switching
+  keeps the splash in palette.
+
 
 ## [1.11.4] - 2026-11-13
 
@@ -1374,7 +1514,8 @@ full installer/uninstaller.
 
 ## Links
 
-- [Unreleased]: https://github.com/vuhuudo/virtual-paradise/compare/v1.11.4...HEAD
+- [Unreleased]: https://github.com/vuhuudo/virtual-paradise/compare/v2.0.0...HEAD
+- [2.0.0]: https://github.com/vuhuudo/virtual-paradise/compare/v1.11.4...v2.0.0
 - [1.11.4]: https://github.com/vuhuudo/virtual-paradise/compare/v1.11.3...v1.11.4
 - [1.11.3]: https://github.com/vuhuudo/virtual-paradise/compare/v1.11.2...v1.11.3
 - [1.11.2]: https://github.com/vuhuudo/virtual-paradise/compare/v1.11.1...v1.11.2

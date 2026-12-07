@@ -21,7 +21,7 @@ C_RESET="\033[0m"
 C_BOLD="\033[1m"
 C_DIM="\033[2m"
 
-TOTAL_STEPS="10"
+TOTAL_STEPS="11"
 
 log_step() {
   local num="$1"
@@ -56,7 +56,11 @@ cleanup_install() {
     kill "$SUDO_KEEP_ALIVE_PID" 2>/dev/null || true
   fi
   if (( EUID == 0 )) && [[ -n "${SUDO_USER:-}" && "$SUDO_USER" != "root" ]]; then
-    chown -R "$CURRENT_USER:$CURRENT_USER" "$CONFIG_DIR" "$LOCAL_BIN" "$CACHE_DIR" "$HOME/.local" "$HOME/.zshrc"* "$HOME/.oh-my-zsh" 2>/dev/null || true
+    # Only what a root run writes. All of ~/.local would also take over rootless
+    # Podman/Distrobox storage, whose files belong to mapped sub-UIDs.
+    chown -R "$CURRENT_USER:$CURRENT_USER" "$CONFIG_DIR" "$LOCAL_BIN" "$CACHE_DIR" \
+      "$HOME/.local/share/virtual-paradise" "$HOME/.local/state/virtual-paradise" \
+      "$HOME/.local/share/sounds/virtual-paradise" "$HOME/.zshrc"* "$HOME/.oh-my-zsh" 2>/dev/null || true
   fi
   exit $ec
 }

@@ -198,7 +198,8 @@ BarWidget {
           scale: 1.0
           transformOrigin: Item.Center
           SequentialAnimation on scale {
-            running: true
+            running: root.opened || button.tooltipHovered
+            alwaysRunToEnd: true
             loops: Animation.Infinite
             NumberAnimation {
               from: 1.0; to: 1.08

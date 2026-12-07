@@ -3,17 +3,14 @@ import qs.Commons
 
 // A light stream crossing the gaps between islands.
 //
-// The earlier version stacked a solid rail, two bead layers and a white core
-// in every gap. On a gap only a few dozen pixels wide that read as noise, and
-// it fought the hex circuitry underneath. The stream is now a fixed row of
-// comets travelling across the whole bar in absolute coordinates; each gap is
-// a window onto it. That keeps the motion even and, more importantly, makes it
-// independent of the bar: an island that resizes when the window focus changes
-// can never move a comet or change its speed, it only changes how much of the
-// stream shows through.
+// The comets are a fixed row travelling across the whole bar in absolute
+// coordinates; each gap is a clipped window onto that row. An island that
+// resizes when the window focus changes can never move a comet or change its
+// speed, it only changes how much of the stream shows through.
 //
-// Deliberately a Canvas: a few gradients and circles per gap at 30fps are
-// cheaper as one threaded paint than as dozens of animated Rectangles.
+// Everything here is plain items. It was a bar-wide Canvas repainted 60 times
+// a second; now each gap moves one row of comets by its `x`, so a tick is two
+// property writes and the scene graph does the rest.
 Item {
   id: root
 
@@ -25,150 +22,141 @@ Item {
   property bool glowEnabled: true
   property real fade: 0.0
 
-  // The comet is a fixed stream travelling across the whole bar; each gap is
-  // just a window onto it. Nothing in the stream's position depends on where
-  // an island edge currently is, so a resizing island cannot tug the comet
-  // around or change its speed. Spacing is deliberately wider than the old
-  // bead chain so the gaps read as air with an occasional spark, not a
+  // Spacing is wide so the gaps read as air with an occasional spark, not a
   // conveyor belt.
   readonly property real cometSpacing: 260
   readonly property real cometSpeed: 40
-  // Pixels of stream travel. Advanced by a fixed step on every timer tick
-  // rather than read from the wall clock, so a stalled event loop slows the
-  // stream down instead of teleporting it forward.
+  // Pixels of stream travel, advanced by a fixed step per tick so a stalled
+  // event loop slows the stream down instead of teleporting it forward.
   property real cometOffset: 0
 
-  // See RimLight: the bar's single frame clock drives this when supplied, so
-  // the two canvases share one 16 ms wake-up.
-  property int clockTick: -1
-  readonly property bool externallyDriven: clockTick >= 0
+  // The bar's shared ambient clock.
+  property int clockTick: 0
+  property real tickSeconds: 0.033
 
-  readonly property bool active: glowEnabled && runs.length > 1 && width > 0 && height > 0
+  // The spans between consecutive islands that are wide enough to show.
+  readonly property var gaps: {
+    var out = []
+    for (var i = 0; i + 1 < runs.length; i++) {
+      var x1 = Number(runs[i].x || 0) + Number(runs[i].width || 0)
+      var x2 = Number(runs[i + 1].x || 0)
+      if (isFinite(x1) && isFinite(x2) && x2 - x1 >= 12)
+        out.push({ x: x1, width: x2 - x1 })
+    }
+    return out
+  }
+
+  readonly property bool active: glowEnabled && gaps.length > 0 && width > 0 && height > 0
 
   visible: active
   opacity: fade
 
   Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.InOutQuad } }
 
-  function step() {
-    root.cometOffset = (root.cometOffset + root.cometSpeed * 0.016) % root.cometSpacing
-    root.requestFrame()
+  onActiveChanged: fade = active ? 1.0 : 0.0
+  onClockTickChanged: {
+    if (active)
+      cometOffset = (cometOffset + cometSpeed * tickSeconds) % cometSpacing
   }
 
-  onClockTickChanged: if (externallyDriven && active) step()
-
-  function requestFrame() {
-    if (active) canvas.requestPaint()
+  function tint(alpha) {
+    return Qt.rgba(accent.r, accent.g, accent.b, alpha)
   }
 
-  onRunsChanged: requestFrame()
-  onWidthChanged: requestFrame()
-  onHeightChanged: requestFrame()
-  onActiveChanged: {
-    if (active) fade = 1.0
-    else fade = 0.0
-    requestFrame()
-  }
+  // One delegate per gap. The model is a count, not the array, so a resizing
+  // island moves a gap instead of rebuilding it.
+  Repeater {
+    model: root.gaps.length
 
-  // 60fps: the comet is slow enough now that a 30fps step would read as
-  // stepping rather than gliding. One threaded canvas paint is cheap.
-  Timer {
-    interval: 16
-    repeat: true
-    running: root.active && !root.externallyDriven
-    onTriggered: root.step()
-  }
+    Item {
+      id: gap
 
-  Canvas {
-    id: canvas
+      required property int index
+      readonly property var span: root.gaps[index] || { x: 0, width: 0 }
+      readonly property real cy: height / 2
 
-    anchors.fill: parent
-    renderStrategy: Canvas.Threaded
+      x: span.x
+      width: span.width
+      height: root.height
+      clip: true
 
-    onPaint: {
-      var ctx = getContext("2d")
-      ctx.clearRect(0, 0, width, height)
-      if (!root.active) return
-
-      var cy = height / 2
-      var a = root.accent
-      var rgba = function (alpha) {
-        return "rgba(" + Math.round(a.r * 255) + "," + Math.round(a.g * 255)
-          + "," + Math.round(a.b * 255) + "," + alpha + ")"
+      // Soft horizontal band through the gap: a lit seam, not a neon tube.
+      Rectangle {
+        y: gap.cy - 9
+        width: parent.width
+        height: 18
+        gradient: Gradient {
+          GradientStop { position: 0.0; color: root.tint(0) }
+          GradientStop { position: 0.5; color: root.tint(0.09) }
+          GradientStop { position: 1.0; color: root.tint(0) }
+        }
       }
 
-      for (var gapIndex = 0; gapIndex + 1 < root.runs.length; gapIndex++) {
-        var leftRun = root.runs[gapIndex]
-        var rightRun = root.runs[gapIndex + 1]
-        var x1 = Number(leftRun.x || 0) + Number(leftRun.width || 0)
-        var x2 = Number(rightRun.x || 0)
-        var gapWidth = x2 - x1
-        if (!isFinite(x1) || !isFinite(x2) || gapWidth < 12) continue
-
-        ctx.save()
-        ctx.beginPath()
-        ctx.rect(x1, 0, gapWidth, height)
-        ctx.clip()
-
-        // Soft horizontal band through the gap. Tighter and dimmer than the
-        // old glow so it reads as a lit seam, not a neon tube.
-        var bandHeight = 9
-        var band = ctx.createLinearGradient(0, cy - bandHeight, 0, cy + bandHeight)
-        band.addColorStop(0.00, rgba(0.00))
-        band.addColorStop(0.50, rgba(0.09))
-        band.addColorStop(1.00, rgba(0.00))
-        ctx.fillStyle = band
-        ctx.fillRect(x1, cy - bandHeight, gapWidth, bandHeight * 2)
-
-        // Rail fades into both islands, so it has no hard endpoints to fight
-        // the rounded rims.
-        var rail = ctx.createLinearGradient(x1, 0, x2, 0)
-        rail.addColorStop(0.00, rgba(0.00))
-        rail.addColorStop(0.22, rgba(0.26))
-        rail.addColorStop(0.50, rgba(0.38))
-        rail.addColorStop(0.78, rgba(0.26))
-        rail.addColorStop(1.00, rgba(0.00))
-        ctx.strokeStyle = rail
-        ctx.lineWidth = 1
-        ctx.beginPath()
-        ctx.moveTo(x1, cy)
-        ctx.lineTo(x2, cy)
-        ctx.stroke()
-
-        // Comets from the global stream. Draw every stream position; the gap
-        // clip culls the rest, so a resizing gap reveals more or less of the
-        // stream without ever moving it.
-        var trail = 34
-        var count = Math.ceil(width / root.cometSpacing) + 2
-        var first = root.cometOffset - root.cometSpacing
-        for (var k = 0; k < count; k++) {
-          var head = first + k * root.cometSpacing
-          if (head + 8 < x1 || head - trail > x2) continue
-
-          ctx.globalAlpha = 1
-          var comet = ctx.createLinearGradient(head - trail, 0, head + 6, 0)
-          comet.addColorStop(0.00, rgba(0.00))
-          comet.addColorStop(0.55, rgba(0.22))
-          comet.addColorStop(0.90, rgba(0.72))
-          comet.addColorStop(1.00, rgba(0.85))
-          ctx.fillStyle = comet
-          ctx.fillRect(head - trail, cy - 1.5, trail + 6, 3)
-
-          // Bloom plus a white core at the head. The core is what makes the
-          // pulse read at a glance; the bloom supplies the neon spill.
-          ctx.globalAlpha = 0.22
-          ctx.fillStyle = rgba(1)
-          ctx.beginPath()
-          ctx.arc(head, cy, 6.5, 0, Math.PI * 2)
-          ctx.fill()
-          ctx.globalAlpha = 0.92
-          ctx.fillStyle = "#ffffff"
-          ctx.beginPath()
-          ctx.arc(head, cy, 1.7, 0, Math.PI * 2)
-          ctx.fill()
+      // Rail that fades into both islands, so it has no hard endpoints to
+      // fight the rounded rims.
+      Rectangle {
+        y: gap.cy - 0.5
+        width: parent.width
+        height: 1
+        gradient: Gradient {
+          orientation: Gradient.Horizontal
+          GradientStop { position: 0.00; color: root.tint(0) }
+          GradientStop { position: 0.22; color: root.tint(0.26) }
+          GradientStop { position: 0.50; color: root.tint(0.38) }
+          GradientStop { position: 0.78; color: root.tint(0.26) }
+          GradientStop { position: 1.00; color: root.tint(0) }
         }
+      }
 
-        ctx.restore()
+      // The global stream, shifted into this gap's coordinates.
+      Item {
+        x: root.cometOffset - root.cometSpacing - gap.x
+        y: gap.cy
+
+        Repeater {
+          model: Math.ceil(root.width / root.cometSpacing) + 2
+
+          // Comet head at x = 0: a 34 px tail, a bloom and a white core.
+          Item {
+            required property int index
+
+            x: index * root.cometSpacing
+
+            Rectangle {
+              x: -34
+              y: -1.5
+              width: 40
+              height: 3
+              gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.00; color: root.tint(0) }
+                GradientStop { position: 0.55; color: root.tint(0.22) }
+                GradientStop { position: 0.90; color: root.tint(0.72) }
+                GradientStop { position: 1.00; color: root.tint(0.85) }
+              }
+            }
+            Rectangle {
+              x: -6.5
+              y: -6.5
+              width: 13
+              height: 13
+              radius: 6.5
+              antialiasing: true
+              color: root.accent
+              opacity: 0.22
+            }
+            Rectangle {
+              x: -1.7
+              y: -1.7
+              width: 3.4
+              height: 3.4
+              radius: 1.7
+              antialiasing: true
+              color: "#ffffff"
+              opacity: 0.92
+            }
+          }
+        }
       }
     }
   }
