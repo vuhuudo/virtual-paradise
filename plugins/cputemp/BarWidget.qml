@@ -10,10 +10,10 @@ BarWidget {
   // Palette loaded by the island bar from theme-switcher.sh; fallbacks keep
   // the component usable when it is mounted outside the bar.
   readonly property color accentColor: root.bar && root.bar.accentColor !== undefined ? root.bar.accentColor : Color.accent
-  readonly property color greenColor: root.bar && root.bar.greenColor !== undefined ? root.bar.greenColor : "#00ff88"
-  readonly property color warmColor: root.bar && root.bar.warmColor !== undefined ? root.bar.warmColor : "#ffe066"
-  readonly property color pinkColor: root.bar && root.bar.pinkColor !== undefined ? root.bar.pinkColor : "#ffb7d5"
-  readonly property color hotColor: root.bar && root.bar.hotColor !== undefined ? root.bar.hotColor : "#ff0055"
+  readonly property color greenColor: root.bar && root.bar.greenColor !== undefined ? root.bar.greenColor : "#00ff44"
+  readonly property color warmColor: root.bar && root.bar.warmColor !== undefined ? root.bar.warmColor : "#fff033"
+  readonly property color pinkColor: root.bar && root.bar.pinkColor !== undefined ? root.bar.pinkColor : "#ff5cea"
+  readonly property color hotColor: root.bar && root.bar.hotColor !== undefined ? root.bar.hotColor : "#ff002a"
 
   property string cpuTemp: "--°C"
   property bool coolerActive: false
@@ -137,7 +137,7 @@ BarWidget {
       height: 28
       radius: 14
       color: root.isOverheating
-        ? Qt.rgba(1.0, 0.0, 0.33, 0.32) // Neon Red Warning glow
+        ? Qt.rgba(1.0, 0.0, 0.165, 0.32) // Neon Red Warning glow
         : (root.isWarm
           ? Qt.rgba(root.warmColor.r, root.warmColor.g, root.warmColor.b, 0.24) // Amber warning glow
           : (root.coolerActive

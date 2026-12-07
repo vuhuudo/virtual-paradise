@@ -2,28 +2,28 @@
 # Translucent Frosted Glass with Neon Miku Cyan, Hacker Green, and Sakura Blossom highlights
 
 [bar]
-background       = "#0f081d"
+background       = "#0c0914"
 background-alpha = 0.78
 text             = "#eafbfa"
-active           = "#00ffdd"
+active           = "#00ffee"
 scale-with-font  = true
 size-horizontal  = 40
 size-vertical    = 34
 
 [hyprland]
-active-border            = "rgba(00ffddee) rgba(00ffddee) rgba(00ff88cc) rgba(ffb7d5ee) rgba(ffb7d5ee) 45deg"
-active-border-foreground = "rgb(00ffdd) rgb(00ffdd) rgb(00ff88) rgb(ffb7d5) rgb(ffb7d5) 45deg"
+active-border            = "rgba(00ffeeee) rgba(00ffeeee) rgba(00ff44cc) rgba(ff5ceaee) rgba(ff5ceaee) 45deg"
+active-border-foreground = "rgb(00ffee) rgb(00ffee) rgb(00ff44) rgb(ff5cea) rgb(ff5cea) 45deg"
 
 [controls]
 normal-color        = "#5a3e85"
 normal-fill-alpha   = 0.08
-normal-border       = "#00ffdd"
+normal-border       = "#00ffee"
 normal-border-width = 0
 normal-border-alpha = 0.0
 
-hover-cursor-color        = "#00ffdd"
+hover-cursor-color        = "#00ffee"
 hover-cursor-fill-alpha   = 0.18
-hover-cursor-border       = "#00ff88"
+hover-cursor-border       = "#00ff44"
 hover-cursor-border-width = 1
 hover-cursor-border-alpha = 0.65
 
@@ -35,7 +35,7 @@ focus-border-alpha = 0.88
 
 selected-color        = "#ffffff"
 selected-fill-alpha   = 0.25
-selected-border       = "#00ffdd"
+selected-border       = "#00ffee"
 selected-border-width = "0 0 2 0"
 selected-border-alpha = 0.95
 
@@ -73,7 +73,7 @@ icon          = 14
 icon-large    = 19
 
 [popups]
-background       = "#0f081d"
+background       = "#0c0914"
 background-alpha = 0.84
 text             = "#eafbfa"
 border           = "hyprland.active-border"
@@ -81,26 +81,26 @@ border-alpha     = 0.90
 border-width     = 2
 
 [tooltip]
-background       = "#0f081d"
+background       = "#0c0914"
 background-alpha = 0.90
 text             = "#ffffff"
 border           = "hyprland.active-border"
 border-alpha     = 0.90
 
 [notifications]
-background       = "#0f081d"
+background       = "#0c0914"
 background-alpha = 0.86
 text             = "#eafbfa"
-text-error       = "#ff0055"
+text-error       = "#ff002a"
 border           = "hyprland.active-border"
-border-error     = "#ff0055"
+border-error     = "#ff002a"
 border-alpha     = 0.90
 border-width     = 2
-countdown        = "#00ff88"
-countdown-error  = "#ff0055"
+countdown        = "#00ff44"
+countdown-error  = "#ff002a"
 
 [launcher]
-background                = "#0f081d"
+background                = "#0c0914"
 background-alpha          = 0.94
 text                      = "#eafbfa"
 border                    = "hyprland.active-border"
@@ -108,7 +108,7 @@ border-alpha              = 0.90
 border-width              = 2
 scrim                     = "#06030c"
 scrim-alpha               = 0.0
-selected-background       = "#00ffdd"
+selected-background       = "#00ffee"
 selected-background-alpha = 0.20
 selected-text             = "#ffffff"
 selected-border           = "hyprland.active-border-foreground"
@@ -116,7 +116,7 @@ selected-border-alpha     = 0.90
 selected-border-width     = 1
 
 [menu]
-background                = "#0f081d"
+background                = "#0c0914"
 background-alpha          = 0.86
 text                      = "#eafbfa"
 border                    = "hyprland.active-border"
@@ -124,7 +124,7 @@ border-alpha              = 0.90
 border-width              = 2
 scrim                     = "#06030c"
 scrim-alpha               = 0.0
-selected-background       = "#00ffdd"
+selected-background       = "#00ffee"
 selected-background-alpha = 0.20
 selected-text             = "#ffffff"
 selected-border           = "hyprland.active-border-foreground"
@@ -132,28 +132,28 @@ selected-border-alpha     = 0.90
 selected-border-width     = 1
 
 [polkit]
-background       = "#0f081d"
+background       = "#0c0914"
 background-alpha = 0.96
 text             = "#eafbfa"
-text-error       = "#ff0055"
+text-error       = "#ff002a"
 border           = "hyprland.active-border"
-border-error     = "#ff0055"
+border-error     = "#ff002a"
 border-alpha     = 0.95
 scrim            = "#06030c"
 scrim-alpha      = 0.0
-accent           = "#00ffdd"
+accent           = "#00ffee"
 
 [lock]
-background       = "#0f081d"
+background       = "#0c0914"
 background-alpha = 0.85
 text             = "#ffffff"
 placeholder      = "#5a3e85"
-text-error       = "#ff0055"
+text-error       = "#ff002a"
 border           = "hyprland.active-border"
 border-active    = "hyprland.active-border"
-border-error     = "#ff0055"
+border-error     = "#ff002a"
 border-alpha     = 0.95
-selection        = "#00ffdd"
+selection        = "#00ffee"
 selection-alpha  = 0.40
 
 [image-picker]

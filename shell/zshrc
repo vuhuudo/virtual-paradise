@@ -58,11 +58,11 @@ export TERM=xterm-256color
 # ow/tw/st: other-writable & sticky directories (magenta)
 # di: directory (cyan) | ln: symlink (sakura) | ex: executable (green)
 # fi: regular file (default foreground)
-export LS_COLORS="ow=01;30;45:tw=01;30;45:st=01;30;45:di=01;38;2;0;255;221:ln=01;38;2;255;183;213:ex=01;38;2;0;255;136:fi=0"
+export LS_COLORS="ow=01;30;45:tw=01;30;45:st=01;30;45:di=01;38;2;0;255;238:ln=01;38;2;255;92;234:ex=01;38;2;0;255;68:fi=0"
 
 # eza reads EZA_COLORS instead of LS_COLORS. Hex is supported, so use the
 # exact palette: cyan dirs, sakura links, green executables, yellow specials.
-export EZA_COLORS="di=#00ffdd:ln=#ffb7d5:ex=#00ff88:fi=#eafbfa:uu=#ff2bd6:un=#ff2bd6:gu=#ff2bd6:gn=#ff2bd6:ur=#ffe066:uw=#ffe066:ux=#ffe066:tr=#ffe066:tw=#ffe066:tx=#ffe066:sn=#ffe066:nb=#00ffdd:nk=#00ff88:nm=#ffb7d5:ng=#5a3e85:nt=#eafbfa:da=#5a3e85:ga=#5a3e85:gm=#00ff88:gd=#ffb7d5:gv=#00ffdd:gt=#eafbfa:xx=#5a3e85:cc=#ff0055"
+export EZA_COLORS="di=#00ffee:ln=#ff5cea:ex=#00ff44:fi=#eafbfa:uu=#ff2bd6:un=#ff2bd6:gu=#ff2bd6:gn=#ff2bd6:ur=#fff033:uw=#fff033:ux=#fff033:tr=#fff033:tw=#fff033:tx=#fff033:sn=#fff033:nb=#00ffee:nk=#00ff44:nm=#ff5cea:ng=#5a3e85:nt=#eafbfa:da=#5a3e85:ga=#5a3e85:gm=#00ff44:gd=#ff5cea:gv=#00ffee:gt=#eafbfa:xx=#5a3e85:cc=#ff002a"
 
 # Set default system editor for git and terminal sessions
 # When editor is invoked (e.g. git commit), terminal waits for editor close
@@ -110,21 +110,21 @@ if [[ -z "$_ZSHRC_INITIALIZED" ]]; then
 
   # Dynamic Syntax Highlighting color configuration
   typeset -A ZSH_HIGHLIGHT_STYLES
-  ZSH_HIGHLIGHT_STYLES[command]='fg=#00ff88,bold'               # Valid command: Hacker Green
-  ZSH_HIGHLIGHT_STYLES[unknown-token]='fg=#ff0055,bold'          # Unknown / invalid command: Neon Warning Red
-  ZSH_HIGHLIGHT_STYLES[alias]='fg=#00ffdd,bold'                  # Command Alias: Miku Cyan
-  ZSH_HIGHLIGHT_STYLES[builtin]='fg=#ffb7d5,bold'                # Shell builtin command: Sakura Pink
-  ZSH_HIGHLIGHT_STYLES[function]='fg=#00ffdd,bold'               # Shell function: Miku Cyan
+  ZSH_HIGHLIGHT_STYLES[command]='fg=#00ff44,bold'               # Valid command: Hacker Green
+  ZSH_HIGHLIGHT_STYLES[unknown-token]='fg=#ff002a,bold'          # Unknown / invalid command: Neon Warning Red
+  ZSH_HIGHLIGHT_STYLES[alias]='fg=#00ffee,bold'                  # Command Alias: Miku Cyan
+  ZSH_HIGHLIGHT_STYLES[builtin]='fg=#ff5cea,bold'                # Shell builtin command: Sakura Pink
+  ZSH_HIGHLIGHT_STYLES[function]='fg=#00ffee,bold'               # Shell function: Miku Cyan
   ZSH_HIGHLIGHT_STYLES[commandseparator]='fg=#5a3e85'            # Command separators (&&, ;, |): Muted Slate
-  ZSH_HIGHLIGHT_STYLES[path]='fg=#00ffdd,underline'              # File / directory paths: Underlined Cyan
-  ZSH_HIGHLIGHT_STYLES[path_prefix]='fg=#00ffdd'
-  ZSH_HIGHLIGHT_STYLES[single-quoted-argument]='fg=#ffe066'      # Single-quoted string: Cyber Yellow
-  ZSH_HIGHLIGHT_STYLES[double-quoted-argument]='fg=#ffe066'      # Double-quoted string: Cyber Yellow
-  ZSH_HIGHLIGHT_STYLES[dollar-double-quoted-argument]='fg=#ffb7d5' # Environment variables ($VAR): Sakura Pink
-  ZSH_HIGHLIGHT_STYLES[back-quoted-argument]='fg=#ffb7d5'        # Back-quoted command substitution: Sakura Pink
+  ZSH_HIGHLIGHT_STYLES[path]='fg=#00ffee,underline'              # File / directory paths: Underlined Cyan
+  ZSH_HIGHLIGHT_STYLES[path_prefix]='fg=#00ffee'
+  ZSH_HIGHLIGHT_STYLES[single-quoted-argument]='fg=#fff033'      # Single-quoted string: Cyber Yellow
+  ZSH_HIGHLIGHT_STYLES[double-quoted-argument]='fg=#fff033'      # Double-quoted string: Cyber Yellow
+  ZSH_HIGHLIGHT_STYLES[dollar-double-quoted-argument]='fg=#ff5cea' # Environment variables ($VAR): Sakura Pink
+  ZSH_HIGHLIGHT_STYLES[back-quoted-argument]='fg=#ff5cea'        # Back-quoted command substitution: Sakura Pink
   ZSH_HIGHLIGHT_STYLES[single-hyphen-option]='fg=#39c5bb'        # Short options / flags (-a, -f): Cyan Blue
   ZSH_HIGHLIGHT_STYLES[double-hyphen-option]='fg=#39c5bb'        # Long options / flags (--help): Cyan Blue
-  ZSH_HIGHLIGHT_STYLES[cursor]='bg=#00ffdd'
+  ZSH_HIGHLIGHT_STYLES[cursor]='bg=#00ffee'
 
   # Autosuggestion styling
   ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE="fg=#5a3e85"
@@ -188,9 +188,9 @@ zstyle ':completion:*:warnings' format '%F{red}No matches found for:%f %d'
 
 # FZF (Fuzzy Finder) Cyberpunk Neon Palette Configuration:
 # Matches active Virtual☆Paradise colorway with rounded borders and glowing highlights
-# Border: Miku Cyan (#00ffdd), Match: Hacker Green (#00ff88), Pointer: Pink (#ffb7d5)
+# Border: Miku Cyan (#00ffee), Match: Hacker Green (#00ff44), Pointer: Pink (#ff5cea)
 if (( $+commands[fzf] )); then
-  export FZF_DEFAULT_OPTS='--height 40% --layout=reverse --border --color="fg:#eafbfa,bg:-1,hl:#00ffdd,fg+:#00ff88,bg+:#0e141d,hl+:#00ff88,info:#5a3e85,prompt:#00ffdd,pointer:#00ff88,marker:#ffb7d5,spinner:#ffe066,header:#5a3e85,border:#00ffdd"'
+  export FZF_DEFAULT_OPTS='--height 40% --layout=reverse --border --color="fg:#eafbfa,bg:-1,hl:#00ffee,fg+:#00ff44,bg+:#0e141d,hl+:#00ff44,info:#5a3e85,prompt:#00ffee,pointer:#00ff44,marker:#ff5cea,spinner:#fff033,header:#5a3e85,border:#00ffee"'
 fi
 
 # =========================================================================
@@ -596,9 +596,9 @@ function f() {
     --info="inline-right"     # Inline-right match count display
     --pointer="󰅂"             # Clean Nerd Font directional pointer (nf-md-chevron_right)
     --marker="󰄲"              # Nerd Font multi-selection marker (nf-md-checkbox_marked)
-    --color="fg:#eafbfa,bg:-1,hl:#00ff88,fg+:#00ffdd,bg+:#180e2e,hl+:#00ff88"  # High contrast TrueColor palette
-    --color="info:#5a3e85,prompt:#00ffdd,pointer:#00ffdd,marker:#ffb7d5,spinner:#00ff88,header:#ffb7d5"  # Neon pointers & headers
-    --color="border:#00ffdd,label:#00ffdd"  # Miku Cyan border & title labels
+    --color="fg:#eafbfa,bg:-1,hl:#00ff44,fg+:#00ffee,bg+:#180e2e,hl+:#00ff44"  # High contrast TrueColor palette
+    --color="info:#5a3e85,prompt:#00ffee,pointer:#00ffee,marker:#ff5cea,spinner:#00ff44,header:#ff5cea"  # Neon pointers & headers
+    --color="border:#00ffee,label:#00ffee"  # Miku Cyan border & title labels
   )
 
   # Helper to open files in default editor (micro falling back to nano)
@@ -681,7 +681,7 @@ function f() {
   # Sub-function: Universal Omnisearch & Explorer (Directories, Files & Live Code Search)
   _f_mode_omnisearch() {
     if [[ -z "$fd_cmd" ]]; then
-      print -P "%F{#ff0055}󰅚 [ERROR]%f 'fd' / 'fd-find' is required for search."
+      print -P "%F{#ff002a}󰅚 [ERROR]%f 'fd' / 'fd-find' is required for search."
       return 1
     fi
     local current_dir="$(realpath "${1:-.}")"
@@ -875,11 +875,11 @@ function f() {
           sig_name="SIGKILL (Force Kill)"
         fi
         
-        print -P "%F{#ffb7d5}󰀪 [WARN]%f Are you sure you want to send %F{#00ffdd}$sig_name%f to PID %F{#00ff88}$pid%f? (y/N)"
+        print -P "%F{#ff5cea}󰀪 [WARN]%f Are you sure you want to send %F{#00ffee}$sig_name%f to PID %F{#00ff44}$pid%f? (y/N)"
         read -q "confirm?"
         echo ""
         if [[ "$confirm" == "y" || "$confirm" == "Y" ]]; then
-          kill -$sig "$pid" && print -P "%F{#00ff88}󰄬 [OK]%f Process PID $pid terminated successfully." || print -P "%F{#ff0055}󰅚 [ERROR]%f Failed to terminate process PID $pid."
+          kill -$sig "$pid" && print -P "%F{#00ff44}󰄬 [OK]%f Process PID $pid terminated successfully." || print -P "%F{#ff002a}󰅚 [ERROR]%f Failed to terminate process PID $pid."
         fi
       fi
     fi
@@ -897,12 +897,12 @@ function f() {
       _f_mode_process
       ;;
     --help|help)
-      print -P "%F{#00ffdd}󰍉  Ultimate Interactive Action Hub (f)%f"
+      print -P "%F{#00ffee}󰍉  Ultimate Interactive Action Hub (f)%f"
       print -P "Usage: %F{#eafbfa}f [mode] [path]%f"
       print -P "Available Modes:"
-      print -P "  %F{#00ffdd}-e, search, cd, open%f  Explorer: Directories, Files & Text Search"
-      print -P "  %F{#00ffdd}-h, h, history%f       Search & insert command from deduplicated history"
-      print -P "  %F{#00ffdd}-p, p, process%f       Manage & terminate active processes ([Enter]/[Ctrl-X])"
+      print -P "  %F{#00ffee}-e, search, cd, open%f  Explorer: Directories, Files & Text Search"
+      print -P "  %F{#00ffee}-h, h, history%f       Search & insert command from deduplicated history"
+      print -P "  %F{#00ffee}-p, p, process%f       Manage & terminate active processes ([Enter]/[Ctrl-X])"
       print -P "If called without arguments, an interactive FZF menu is displayed."
       ;;
     *)
@@ -912,7 +912,7 @@ function f() {
       fi
 
       if ! (( $+commands[fzf] )); then
-        print -P "%F{#ff0055}󰅚 [ERROR]%f 'fzf' is not installed on this system!"
+        print -P "%F{#ff002a}󰅚 [ERROR]%f 'fzf' is not installed on this system!"
         return 1
       fi
       
@@ -1043,12 +1043,12 @@ _update_omarchy_theme_palette() {
   # virtual-paradise. Previously this theme took a hardcoded branch with its own
   # copy of the palette, so editing colors.toml never reached the prompt and the
   # two copies silently drifted apart.
-  THEME_ACCENT="$(_theme_color accent '#00ffdd')"
-  THEME_BG="$(_theme_color background '#0f081d')"
+  THEME_ACCENT="$(_theme_color accent '#00ffee')"
+  THEME_BG="$(_theme_color background '#0c0914')"
   THEME_FG="$(_theme_color foreground '#eafbfa')"
-  THEME_GREEN="$(_theme_color green '#00ff88')"
+  THEME_GREEN="$(_theme_color green '#00ff44')"
   THEME_CYAN="$(_theme_color cyan '#39c5bb')"
-  THEME_MAGENTA="$(_theme_color magenta '#ffb7d5')"
+  THEME_MAGENTA="$(_theme_color magenta '#ff5cea')"
 
   THEME_PILL_START="$(_theme_color color5 "$THEME_MAGENTA")"
   THEME_PILL_END="$(_theme_color accent "$THEME_ACCENT")"
@@ -1059,12 +1059,12 @@ _update_omarchy_theme_palette() {
 
   # Unreachable for a well-formed palette, but never leave a token empty or the
   # prompt renders unstyled gradient blocks.
-  [[ -z "$THEME_ACCENT" ]] && THEME_ACCENT="#00ffdd"
-  [[ -z "$THEME_BG" ]] && THEME_BG="#0f081d"
+  [[ -z "$THEME_ACCENT" ]] && THEME_ACCENT="#00ffee"
+  [[ -z "$THEME_BG" ]] && THEME_BG="#0c0914"
   [[ -z "$THEME_FG" ]] && THEME_FG="#eafbfa"
-  [[ -z "$THEME_GREEN" ]] && THEME_GREEN="#00ff88"
+  [[ -z "$THEME_GREEN" ]] && THEME_GREEN="#00ff44"
   [[ -z "$THEME_CYAN" ]] && THEME_CYAN="#39c5bb"
-  [[ -z "$THEME_MAGENTA" ]] && THEME_MAGENTA="#ffb7d5"
+  [[ -z "$THEME_MAGENTA" ]] && THEME_MAGENTA="#ff5cea"
 
   C_ACCENT="%F{${THEME_ACCENT}}"
   C_DATA="%F{${THEME_FG}}"
@@ -1085,7 +1085,7 @@ _update_omarchy_theme_palette() {
 
 _update_omarchy_theme_palette
 
-C_ALERT="%F{#ff0055}"     # Neon Warning Red: Errors, root alerts, critical warnings
+C_ALERT="%F{#ff002a}"     # Neon Warning Red: Errors, root alerts, critical warnings
 C_DIM="%F{#5a3e85}"       # Muted Slate: Subtle frame borders and separators
 C_RESET="%f%k"            # Reset ANSI foreground and background colors
 
@@ -1105,17 +1105,17 @@ C_TF="%F{#7B42BC}"        # Official Terraform Purple
 
 # --- POWERLINE / PILL SEGMENT COLORS (FOR OH MY POSH STYLE) ---
 BG_OS="#1e1e2e"
-FG_OS="#00FFDD"
+FG_OS="#00FFEE"
 
 BG_USER="#2c2e3e"
 FG_USER="#FFCCFF"
 BG_ROOT="#FF6070"
 FG_ROOT="#11111b"
 BG_SSH="#3e4451"
-FG_SSH="#00FFDD"
+FG_SSH="#00FFEE"
 
 BG_DIR="#45475a"
-FG_DIR="#00FFDD"
+FG_DIR="#00FFEE"
 
 BG_GIT_CLEAN="#a6e3a1"
 FG_GIT_CLEAN="#11111b"
@@ -1549,9 +1549,9 @@ ${C_DIM}${L_BOT} ${_CACHE_BOTTOM_STATUS}${_CACHE_ARROW_COLOR}${I_ARROW} ${C_RESE
 }
 
 # Generate powerline pill capsule with interpolated gradient
-# $1: Start background hex (e.g. #00ffdd)
-# $2: End background hex (e.g. #00ff88)
-# $3: Foreground text hex (e.g. #0f081d)
+# $1: Start background hex (e.g. #00ffee)
+# $2: End background hex (e.g. #00ff44)
+# $3: Foreground text hex (e.g. #0c0914)
 # $4: Content string inside capsule
 ZSH_HUD_L_CAP=""
 ZSH_HUD_R_CAP=""
@@ -1610,7 +1610,7 @@ function zsh_make_pill() {
 }
 
 # Helper to interpolate between two hex colors
-# $1: start color (Hex, e.g. #00FFDD or 00FFDD)
+# $1: start color (Hex, e.g. #00FFEE or 00FFEE)
 # $2: end color (Hex, e.g. #FFCCFF or FFCCFF)
 # $3: current step (1-based index)
 # $4: total steps
@@ -1643,7 +1643,7 @@ function zsh_interpolate_color() {
 }
 
 # Helper to generate pill capsule with background gradient
-# $1: start bg color (Hex, e.g. #00FFDD)
+# $1: start bg color (Hex, e.g. #00FFEE)
 # $2: end bg color (Hex, e.g. #FFCCFF)
 # $3: text color (Hex, e.g. #11111b)
 # $4: content text
@@ -1701,11 +1701,11 @@ function zsh_user_info() {
   if [[ "$ZSH_PROMPT_STYLE" == "powerline" ]]; then
     local expanded_name="${(%)name}"
     if [[ $UID -eq 0 ]]; then
-      zsh_make_gradient_pill "#ff0055" "#ff1744" "#ffffff" "${icon} ${expanded_name}"
+      zsh_make_gradient_pill "#ff002a" "#ff1744" "#ffffff" "${icon} ${expanded_name}"
     elif [[ -n $SSH_CONNECTION ]]; then
       zsh_make_gradient_pill "#8b5cf6" "#06b6d4" "#ffffff" "${icon} ${expanded_name}"
     else
-      zsh_make_gradient_pill "${THEME_PILL_START:-#ffb7d5}" "${THEME_PILL_END:-#00ffdd}" "${THEME_PILL_TEXT:-#0f081d}" "${icon} ${expanded_name}"
+      zsh_make_gradient_pill "${THEME_PILL_START:-#ff5cea}" "${THEME_PILL_END:-#00ffee}" "${THEME_PILL_TEXT:-#0c0914}" "${icon} ${expanded_name}"
     fi
   else
     # Classic style
@@ -1734,9 +1734,9 @@ function zsh_dir_info() {
     local path_str="%(3~|.../%2c|%~)"
     local expanded_path="${(%)path_str}"
     if [[ ! -w . ]]; then
-      zsh_make_gradient_pill "#ff0055" "#ff79a8" "#ffffff" "${I_DIR} ${expanded_path}${lock_str}"
+      zsh_make_gradient_pill "#ff002a" "#ff79a8" "#ffffff" "${I_DIR} ${expanded_path}${lock_str}"
     else
-      zsh_make_gradient_pill "${THEME_DIR_START:-#00ff88}" "${THEME_DIR_END:-#00ffdd}" "${THEME_DIR_TEXT:-#0f081d}" "${I_DIR} ${expanded_path}${lock_str}"
+      zsh_make_gradient_pill "${THEME_DIR_START:-#00ff44}" "${THEME_DIR_END:-#00ffee}" "${THEME_DIR_TEXT:-#0c0914}" "${I_DIR} ${expanded_path}${lock_str}"
     fi
   else
     # Classic style
@@ -1795,7 +1795,7 @@ function zsh_git_status() {
     [[ $staged -gt 0 ]] && git_details+="%F{#8CC84B}+${staged}%f"        # +: Staged files counter (green)
     [[ $unstaged -gt 0 ]] && git_details+="${git_details:+ }%F{#FFD43B}!${unstaged}%f" # !: Modified files counter (yellow)
     [[ $untracked -gt 0 ]] && git_details+="${git_details:+ }%F{#FF6070}?${untracked}%f" # ?: Untracked files counter (red)
-    [[ $ahead -gt 0 ]] && git_details+="${git_details:+ }%F{#00FFDD}⇡${ahead}%f"    # ⇡: Ahead commits counter (cyan)
+    [[ $ahead -gt 0 ]] && git_details+="${git_details:+ }%F{#00FFEE}⇡${ahead}%f"    # ⇡: Ahead commits counter (cyan)
     [[ $behind -gt 0 ]] && git_details+="${git_details:+ }%F{#FF6070}⇣${behind}%f"  # ⇣: Behind commits counter (red)
   fi
   
@@ -2575,7 +2575,7 @@ function zsh_top_line() {
   local left_line
   local os_seg=""
   if [[ "$ZSH_PROMPT_STYLE" == "powerline" ]]; then
-    local os_bg_start="#00FFDD"
+    local os_bg_start="#00FFEE"
     local os_bg_end="#00ADD8"
     local os_fg="#11111b"
     

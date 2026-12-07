@@ -15,7 +15,7 @@ import qs.Commons
 Item {
   id: root
 
-  readonly property color accent: Color.accent !== undefined ? Color.accent : "#00ffdd"
+  readonly property color accent: Color.accent !== undefined ? Color.accent : "#00ffee"
   readonly property string windowPublishScript: (Quickshell.env("HOME") || "")
     + "/.local/bin/vp_window_track.py"
   readonly property string windowSocket: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp")

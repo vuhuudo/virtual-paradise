@@ -35,11 +35,11 @@ hl.config({
     -- window ever reads as "no glow" next to a neon edge.
     col = {
       active_border = {
-        colors = band("rgba(00ffdddd)", "rgba(00ff88cc)", "rgba(ffb7d5dd)"),
+        colors = band("rgba(00ffeedd)", "rgba(00ff44cc)", "rgba(ff5ceadd)"),
         angle = 135,
       },
       inactive_border = {
-        colors = band("rgba(00ffdd3c)", "rgba(00ff8830)", "rgba(ffb7d53c)"),
+        colors = band("rgba(00ffee3c)", "rgba(00ff4430)", "rgba(ff5cea3c)"),
         angle = 135,
       },
     },
@@ -92,11 +92,11 @@ hl.config({
       range = 30,               -- Wide enough to read as a glow, not an edge
       render_power = 4,
       color = {
-        colors = band("rgba(00ffddbb)", "rgba(00ff8899)", "rgba(ffb7d5bb)"),
+        colors = band("rgba(00ffeebb)", "rgba(00ff4499)", "rgba(ff5ceabb)"),
         angle = 135,
       },
       color_inactive = {
-        colors = band("rgba(00ffdd1a)", "rgba(00ff8814)", "rgba(ffb7d51a)"),
+        colors = band("rgba(00ffee1a)", "rgba(00ff4414)", "rgba(ff5cea1a)"),
         angle = 135,
       },
       offset = "0 4",           -- Slightly deeper offset
@@ -125,8 +125,8 @@ hl.config({
       text_color = "rgb(eafbfa)",
       text_color_inactive = "rgba(eafbfa80)",
       col = {
-        active = "rgba(00ffdd66)",
-        inactive = "rgba(0f081d99)",
+        active = "rgba(00ffee66)",
+        inactive = "rgba(0c091499)",
       },
       gradients = true,
       gradient_rounding = 8,
@@ -255,11 +255,11 @@ hl.layer_rule({ match = { namespace = "^(omarchy-bar|omarchy-menu|omarchy-notifi
 --  10. URGENT & ERROR WINDOWS (Blazing Neon Red Warning Border & Glow on Error)
 -- ==============================================================================
 local urgentBorderGradient = {
-  colors = { "rgba(ff0055ff)", "rgba(ff1744ff)", "rgba(ff003cff)", "rgba(ff00ffff)" },
+  colors = { "rgba(ff002aff)", "rgba(ff1744ff)", "rgba(ff003cff)", "rgba(ff00ffff)" },
   angle = 45,
 }
 local urgentInactiveGradient = {
-  colors = { "rgba(ff0055bb)", "rgba(ff174499)" },
+  colors = { "rgba(ff002abb)", "rgba(ff174499)" },
   angle = 45,
 }
 
@@ -301,7 +301,7 @@ o.window({ class = "dialog" }, {
 -- Active windows get a subtle neon glow effect through enhanced border rendering
 -- The multi-stop gradient creates a flowing cyberpunk aesthetic
 local activeBorderGradient = {
-  colors = band("rgba(00ffdddd)", "rgba(00ff88cc)", "rgba(ffb7d5dd)"),
+  colors = band("rgba(00ffeedd)", "rgba(00ff44cc)", "rgba(ff5ceadd)"),
   angle = 135,
 }
 

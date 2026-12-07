@@ -913,7 +913,7 @@ if want tc7; then
   check "installer backed up the yazi theme" \
     "$([[ -f "$C/yazi/theme.toml.paradise.bak" ]] && echo 0 || echo 1)"
   check "installer replaced the yazi theme" \
-    "$(grep -q '#00ffdd' "$C/yazi/theme.toml" 2>/dev/null && echo 0 || echo 1)"
+    "$(grep -q '#00ffee' "$C/yazi/theme.toml" 2>/dev/null && echo 0 || echo 1)"
   check "installer added the bat theme" \
     "$([[ -f "$C/bat/themes/VirtualParadise.tmTheme" ]] && echo 0 || echo 1)"
   check "installer sourced the tmux theme" \
@@ -1524,7 +1524,7 @@ PY
   check "palette wallpaper generates a valid still" "$tint_rc"
 
   check "the shipped selection is the same 30% accent tint" \
-    "$(grep -q '^selection = "#0b5257"' "$REPO_DIR/theme/colors.toml" \
+    "$(grep -q '^selection = "#085355"' "$REPO_DIR/theme/colors.toml" \
       && grep -q '^SELECTION_MIX=30$' "$REPO_DIR/bin/theme-switcher.sh" && echo 0 || echo 1)"
   check "the 4.5 login/boot artwork tints are gone" \
     "$([[ ! -e "$REPO_DIR/bin/vp-login-art.sh" && ! -e "$REPO_DIR/bin/vp-plymouth-art.sh" ]] && echo 0 || echo 1)"
@@ -1566,19 +1566,19 @@ PY
 
   # A second switch must start from the original palette, not from the one the
   # first switch wrote.
-  run_switcher neon
+  run_switcher catppuccin
   check "a second switch starts from the original palette" \
-    "$(grep -q '^accent = "#00ffff"' "$theme/colors.toml" && echo 0 || echo 1)"
+    "$(grep -q '^accent = "#89b4fa"' "$theme/colors.toml" && echo 0 || echo 1)"
   check "the terminal config followed the second switch" \
-    "$(grep -q '^palette = 4=#00ffff' "$theme/ghostty.conf" && echo 0 || echo 1)"
+    "$(grep -q '^palette = 4=#89b4fa' "$theme/ghostty.conf" && echo 0 || echo 1)"
 
   run_switcher reset
   check "reset restores the original colors.toml" \
-    "$(grep -q '^accent = "#00ffdd"' "$theme/colors.toml" && echo 0 || echo 1)"
+    "$(grep -q '^accent = "#00ffee"' "$theme/colors.toml" && echo 0 || echo 1)"
   check "reset restores the original terminal config" \
-    "$(grep -q '^palette = 4=#00ffdd' "$theme/ghostty.conf" && echo 0 || echo 1)"
+    "$(grep -q '^palette = 4=#00ffee' "$theme/ghostty.conf" && echo 0 || echo 1)"
   check "reset restores the original GTK stylesheet" \
-    "$(grep -q '@define-color blue #00ffdd' "$theme/config/gtk.css" && echo 0 || echo 1)"
+    "$(grep -q '@define-color blue #00ffee' "$theme/config/gtk.css" && echo 0 || echo 1)"
 
   # The effects have to speak the Lua config language.
   check "the effects script writes through hyprctl eval" \
@@ -1596,13 +1596,13 @@ printf '%s\n' "$*" >>"$HYPRCTL_LOG"
 STUB
   chmod +x "$root/bin/hyprctl"
   HYPRCTL_LOG="$root/hyprctl.log" PATH="$root/bin:$PATH" \
-    bash -c '. "$1/bin/effects.sh"; restore_active_border "ee00ffdd cc00ff88 eeffb7d5 45deg"' \
+    bash -c '. "$1/bin/effects.sh"; restore_active_border "ee00ffee cc00ff44 eeff5cea 45deg"' \
     _ "$REPO_DIR" >/dev/null 2>&1
   check "the border gradient is restored with the right channel order" \
-    "$(grep -q 'rgba(00ffddee)' "$root/hyprctl.log" 2>/dev/null && echo 0 || echo 1)" \
+    "$(grep -q 'rgba(00ffeeee)' "$root/hyprctl.log" 2>/dev/null && echo 0 || echo 1)" \
     "$(cat "$root/hyprctl.log" 2>/dev/null)"
   check "every gradient stop is restored" \
-    "$(grep -q 'rgba(ffb7d5ee)' "$root/hyprctl.log" 2>/dev/null && echo 0 || echo 1)"
+    "$(grep -q 'rgba(ff5ceaee)' "$root/hyprctl.log" 2>/dev/null && echo 0 || echo 1)"
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1947,15 +1947,15 @@ if want tc16; then
   # border, so the glow reads as the border's light instead of a flat halo
   # that drowns the gradient.
   check "the active shadow carries the border's three-stop gradient" \
-    "$(grep -q 'rgba(00ffddbb)' "$REPO_DIR/hypr/looknfeel.lua" \
-      && grep -q 'rgba(ffb7d5bb)' "$REPO_DIR/hypr/looknfeel.lua" && echo 0 || echo 1)"
+    "$(grep -q 'rgba(00ffeebb)' "$REPO_DIR/hypr/looknfeel.lua" \
+      && grep -q 'rgba(ff5ceabb)' "$REPO_DIR/hypr/looknfeel.lua" && echo 0 || echo 1)"
   # Every window carries the palette, not just the focused one: inactive
   # windows keep the same three stops at a low alpha, on both the border
   # and the shadow. A flat grey inactive border read as "some windows
   # glow, some do not".
   check "inactive windows keep the dim three-stop gradient" \
-    "$(grep -q 'rgba(00ffdd3c)' "$REPO_DIR/hypr/looknfeel.lua" \
-      && grep -q 'rgba(00ffdd1a)' "$REPO_DIR/hypr/looknfeel.lua" && echo 0 || echo 1)"
+    "$(grep -q 'rgba(00ffee3c)' "$REPO_DIR/hypr/looknfeel.lua" \
+      && grep -q 'rgba(00ffee1a)' "$REPO_DIR/hypr/looknfeel.lua" && echo 0 || echo 1)"
   # The focused border cycles its colours: borderangle spins the gradient a
   # full turn every three seconds, linearly, forever.
   check "the focused border cycles its colours rainbow-style" \
@@ -2048,7 +2048,7 @@ if want tc16; then
   check "the corpse carries its own neon gradient border" \
     "$(grep -q 'anchors { top: parent.top; left: parent.left; right: parent.right }' "$REPO_DIR/plugins/window-death/WindowDeath.qml" \
       && grep -q 'anchors { bottom: parent.bottom; left: parent.left; right: parent.right }' "$REPO_DIR/plugins/window-death/WindowDeath.qml" \
-      && grep -q 'GradientStop { position: 1.0; color: "#ffb7d5" }' "$REPO_DIR/plugins/window-death/WindowDeath.qml" \
+      && grep -q 'GradientStop { position: 1.0; color: "#ff5cea" }' "$REPO_DIR/plugins/window-death/WindowDeath.qml" \
       && echo 0 || echo 1)"
   # The warm overlay is found through its PID file and /proc, not pgrep: a
   # pgrep per close cost ~30 ms and matched unrelated shells.
@@ -2098,7 +2098,7 @@ if want tc16; then
   root="$(new_sandbox tc16)"
   mkdir -p "$root/home/.local/state/omarchy/current/theme"
   printf 'virtual-paradise' >"$root/home/.local/state/omarchy/current/theme.name"
-  printf 'accent = "#00ffdd"\n' >"$root/home/.local/state/omarchy/current/theme/colors.toml"
+  printf 'accent = "#00ffee"\n' >"$root/home/.local/state/omarchy/current/theme/colors.toml"
 
   banner_out="$root/banner.out"
   HOME="$root/home" XDG_CACHE_HOME="$root/cache" \
@@ -3603,10 +3603,10 @@ if want tc31; then
   done
 
   check "the splash roles mirror the desktop roles" \
-    "$(grep -q '^splash_background = "#0f081d"' "$REPO_DIR/theme/colors.toml" \
+    "$(grep -q '^splash_background = "#0c0914"' "$REPO_DIR/theme/colors.toml" \
       && grep -q '^splash_foreground = "#eafbfa"' "$REPO_DIR/theme/colors.toml" \
-      && grep -q '^splash_accent = "#00ffdd"' "$REPO_DIR/theme/colors.toml" \
-      && grep -q '^splash_error = "#ff0055"' "$REPO_DIR/theme/colors.toml" && echo 0 || echo 1)"
+      && grep -q '^splash_accent = "#00ffee"' "$REPO_DIR/theme/colors.toml" \
+      && grep -q '^splash_error = "#ff002a"' "$REPO_DIR/theme/colors.toml" && echo 0 || echo 1)"
 
   # Detection: a 4.6 tree has the writer and the greeter; an older tree must
   # fall back to SDDM/Plymouth rather than calling a missing command.
@@ -3631,14 +3631,14 @@ if want tc31; then
         splash_background) echo "#001122" ;;
         splash_foreground) echo "#ddeeff" ;;
         splash_accent) echo "#12ab34" ;;
-        splash_error) echo "#ff0055" ;;
+        splash_error) echo "#ff002a" ;;
         *) return 1 ;;
       esac
     }
     . "$1/lib/step-boot.sh"
     native_splash_expected "$1/theme/colors.toml"
   ' _ "$REPO_DIR" 2>/dev/null)"
-  expected_splash=$'background=#001122\nforeground=#ddeeff\naccent=#12ab34\nerror=#ff0055'
+  expected_splash=$'background=#001122\nforeground=#ddeeff\naccent=#12ab34\nerror=#ff002a'
   check "native_splash_expected resolves all four keys" \
     "$([[ $colors_out == "$expected_splash" ]] && echo 0 || echo 1)" "$colors_out"
 
@@ -3668,9 +3668,9 @@ if want tc31; then
       CURRENT_USER="test"
       omarchy-theme-color() {
         case "$3" in
-          splash_background) echo "#0f081d" ;;
+          splash_background) echo "#0c0914" ;;
           splash_foreground) echo "#eafbfa" ;;
-          splash_accent) echo "#00ffdd" ;;
+          splash_accent) echo "#00ffee" ;;
           splash_error) echo "#ff00ff" ;;
           *) return 1 ;;
         esac
@@ -3678,10 +3678,10 @@ if want tc31; then
       omarchy-theme-set-splash() {
         case "$mode" in
           match|failmatch)
-            printf 'background=#0f081d\nforeground=#eafbfa\naccent=#00ffdd\nerror=#ff00ff\n' >"$file"
+            printf 'background=#0c0914\nforeground=#eafbfa\naccent=#00ffee\nerror=#ff00ff\n' >"$file"
             ;;
           wrong)
-            printf 'background=#000000\nforeground=#eafbfa\naccent=#00ffdd\nerror=#ff00ff\n' >"$file"
+            printf 'background=#000000\nforeground=#eafbfa\naccent=#00ffee\nerror=#ff00ff\n' >"$file"
             ;;
         esac
         [[ $mode == failmatch ]] && return 1

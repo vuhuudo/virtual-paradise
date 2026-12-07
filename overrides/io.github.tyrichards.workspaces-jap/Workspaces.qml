@@ -49,7 +49,7 @@ BarWidget {
     height: root.vertical ? column.implicitHeight + outerPadding * 2 : 28
     radius: 14
     color: Qt.rgba(1.0, 1.0, 1.0, 0.04)
-    border.color: Qt.rgba(0.0, 1.0, 0.867, 0.28)
+    border.color: Qt.rgba(0.0, 1.0, 0.933, 0.28)
     border.width: 1
 
     Column {
@@ -109,7 +109,7 @@ BarWidget {
               : (wsBtn.tooltipHovered
                 ? (root.bar ? root.bar.barForeground : Color.foreground)
                 : (wsBtn.occupied
-                  ? "#00ff88"
+                  ? "#00ff44"
                   : Qt.darker(root.bar ? root.bar.barForeground : Color.foreground, 1.8)))
             font.family: root.bar ? root.bar.fontFamily : Style.font.family
             font.pixelSize: wsBtn.focused ? Style.font.body : Style.font.caption

@@ -12,7 +12,7 @@
   "display": {
     "separator": ": ",
     "color": {
-      "separator": "#00ffdd"
+      "separator": "#00ffee"
     },
     "showErrors": false,
     "brightColor": true,
@@ -43,28 +43,28 @@
     {
       "type": "host",
       "key": "\uf109 PC",
-      "keyColor": "#00ffdd",
+      "keyColor": "#00ffee",
       "outputColor": "#eafbfa",
       "format": "{name} ({version})"
     },
     {
       "type": "cpu",
       "key": "\u2502 \u251c\uf4bc",
-      "keyColor": "#00ffdd",
+      "keyColor": "#00ffee",
       "outputColor": "#eafbfa",
       "format": "{name} ({cores-logical}) @ {freq-max}"
     },
     {
       "type": "gpu",
       "key": "\u2502 \u251c\ue266",
-      "keyColor": "#00ffdd",
+      "keyColor": "#00ffee",
       "outputColor": "#eafbfa",
       "format": "{name}"
     },
     {
       "type": "display",
       "key": "\u2502 \u251c\udb84\udd04",
-      "keyColor": "#00ffdd",
+      "keyColor": "#00ffee",
       "outputColor": "#eafbfa",
       "compactType": "original-with-refresh-rate",
       "preciseRefreshRate": false
@@ -72,7 +72,7 @@
     {
       "type": "disk",
       "key": "\u2502 \u251c\udb80\udeca",
-      "keyColor": "#00ffdd",
+      "keyColor": "#00ffee",
       "outputColor": "#eafbfa",
       "folders": "/",
       "format": "{size-percentage-bar} {size-used} / {size-total} ({size-percentage})"
@@ -80,19 +80,19 @@
     {
       "type": "memory",
       "key": "\u2502 \u251c\uefc5",
-      "keyColor": "#00ffdd",
+      "keyColor": "#00ffee",
       "outputColor": "#eafbfa"
     },
     {
       "type": "swap",
       "key": "\u2502 \u251c\udb81\udce1",
-      "keyColor": "#00ffdd",
+      "keyColor": "#00ffee",
       "outputColor": "#eafbfa"
     },
     {
       "type": "battery",
       "key": "\u2514 \u2514\uf240",
-      "keyColor": "#00ffdd",
+      "keyColor": "#00ffee",
       "outputColor": "#eafbfa"
     },
     {
@@ -107,59 +107,59 @@
     {
       "type": "command",
       "key": "\ue900 OS",
-      "keyColor": "#00ff88",
+      "keyColor": "#00ff44",
       "outputColor": "#eafbfa",
       "text": "version=$(omarchy-version 2>/dev/null || echo \"4.0\") && echo \"Omarchy $version (x86_64)\""
     },
     {
       "type": "command",
       "key": "\u2502 \u251c\udb81\udd2b",
-      "keyColor": "#00ff88",
+      "keyColor": "#00ff44",
       "outputColor": "#eafbfa",
       "text": "channel=$(omarchy-version-channel 2>/dev/null || echo \"stable\"); echo \"$channel\""
     },
     {
       "type": "kernel",
       "key": "\u2502 \u251c\uf013",
-      "keyColor": "#00ff88",
+      "keyColor": "#00ff44",
       "outputColor": "#eafbfa"
     },
     {
       "type": "wm",
       "key": "\u2502 \u251c\uf488",
-      "keyColor": "#00ff88",
+      "keyColor": "#00ff44",
       "outputColor": "#eafbfa"
     },
     {
       "type": "terminal",
       "key": "\u2502 \u251c\uf489",
-      "keyColor": "#00ff88",
+      "keyColor": "#00ff44",
       "outputColor": "#eafbfa"
     },
     {
       "type": "packages",
       "key": "\u2502 \u251c\udb80\udfd6",
-      "keyColor": "#00ff88",
+      "keyColor": "#00ff44",
       "outputColor": "#eafbfa"
     },
     {
       "type": "command",
       "key": "\u2502 \u251c\uf108",
-      "keyColor": "#00ff88",
+      "keyColor": "#00ff44",
       "outputColor": "#eafbfa",
       "text": "sh_name=\"${SHELL##*/}\"; sh_ver=$(\"$SHELL\" --version 2>/dev/null | head -n1 | grep -oE '[0-9]+(\\.[0-9]+)+' | head -n1); echo \"$sh_name ${sh_ver:-}\""
     },
     {
       "type": "command",
       "key": "\u2502 \u251c\udb83\ude0c",
-      "keyColor": "#00ff88",
+      "keyColor": "#00ff44",
       "outputColor": "#eafbfa",
-      "text": "echo -e \"Virtual\u2606Paradise \u001b[38;2;0;245;212m\u25cf\u001b[38;2;0;255;136m\u25cf\u001b[38;2;255;183;213m\u25cf\u001b[38;2;255;0;85m\u25cf\u001b[38;2;139;92;246m\u25cf\u001b[38;2;6;182;212m\u25cf\u001b[38;2;255;212;59m\u25cf\u001b[38;2;234;251;250m\u25cf\""
+      "text": "echo -e \"Virtual\u2606Paradise \u001b[38;2;0;245;212m\u25cf\u001b[38;2;0;255;68m\u25cf\u001b[38;2;255;92;234m\u25cf\u001b[38;2;255;0;42m\u25cf\u001b[38;2;139;92;246m\u25cf\u001b[38;2;6;182;212m\u25cf\u001b[38;2;255;212;59m\u25cf\u001b[38;2;234;251;250m\u25cf\""
     },
     {
       "type": "terminalfont",
       "key": "\u2514 \u2514\uf031",
-      "keyColor": "#00ff88",
+      "keyColor": "#00ff44",
       "outputColor": "#eafbfa"
     },
     {
@@ -174,48 +174,48 @@
     {
       "type": "command",
       "key": "\udb82\udd28 Wi-Fi",
-      "keyColor": "#ffb7d5",
+      "keyColor": "#ff5cea",
       "outputColor": "#eafbfa",
       "text": "w=$(nmcli -t -f active,ssid,signal dev wifi list --rescan no 2>/dev/null | awk -F: '$1==\"yes\"{print $2 \" (\" $3 \"%)\"}'); echo \"${w:-Connected}\""
     },
     {
       "type": "localip",
       "key": "\u2502 \u251c\uf1eb",
-      "keyColor": "#ffb7d5",
+      "keyColor": "#ff5cea",
       "outputColor": "#eafbfa",
       "compact": true
     },
     {
       "type": "publicip",
       "key": "\u2502 \u251c\uf0ac",
-      "keyColor": "#ffb7d5",
+      "keyColor": "#ff5cea",
       "outputColor": "#eafbfa",
       "timeout": 2000
     },
     {
       "type": "media",
       "key": "\u2502 \u251c\udb80\udf86",
-      "keyColor": "#ffb7d5",
+      "keyColor": "#ff5cea",
       "outputColor": "#eafbfa",
       "format": "{combined} ({status})"
     },
     {
       "type": "command",
       "key": "\u2502 \u251c\udb86\udd9f",
-      "keyColor": "#ffb7d5",
+      "keyColor": "#ff5cea",
       "outputColor": "#eafbfa",
       "text": "echo \"$(( ($(date +%s) - $(stat -c %W / 2>/dev/null || stat -c %Y /)) / 86400 )) days (Installed)\""
     },
     {
       "type": "uptime",
       "key": "\u2502 \u251c\udb86\uded0",
-      "keyColor": "#ffb7d5",
+      "keyColor": "#ff5cea",
       "outputColor": "#eafbfa"
     },
     {
       "type": "datetime",
       "key": "\u2514 \u2514\uf017",
-      "keyColor": "#ffb7d5",
+      "keyColor": "#ff5cea",
       "outputColor": "#eafbfa",
       "format": "{hour-pretty}:{minute-pretty}:{second-pretty}  \u00b7  {day-pretty}/{month-pretty}/{year}"
     },

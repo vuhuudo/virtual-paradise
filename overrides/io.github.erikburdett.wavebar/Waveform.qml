@@ -10,7 +10,7 @@ Item {
   property bool active: false
   property bool live: false
   property int frameSerial: 0
-  property color foreground: "#00ffdd"
+  property color foreground: "#00ffee"
   property real gap: 1.5
   property real minimumBarHeight: 3
 
@@ -40,12 +40,12 @@ Item {
 
   // Reusable theme gradients to avoid 108 redundant GradientStop instances
   readonly property Gradient activeGradient: Gradient {
-    GradientStop { position: 0.00; color: "#ffb7d5" }
-    GradientStop { position: 0.40; color: "#ffb7d5" }
-    GradientStop { position: 0.48; color: "#00ff88" }
-    GradientStop { position: 0.52; color: "#00ff88" }
-    GradientStop { position: 0.60; color: "#00ffdd" }
-    GradientStop { position: 1.00; color: "#00ffdd" }
+    GradientStop { position: 0.00; color: "#ff5cea" }
+    GradientStop { position: 0.40; color: "#ff5cea" }
+    GradientStop { position: 0.48; color: "#00ff44" }
+    GradientStop { position: 0.52; color: "#00ff44" }
+    GradientStop { position: 0.60; color: "#00ffee" }
+    GradientStop { position: 1.00; color: "#00ffee" }
   }
 
   readonly property Gradient idleGradient: Gradient {

@@ -18,8 +18,8 @@ fi
 
 # Apply Neon Red border & suppress shadow for clear warning visibility
 hyprctl eval "
-  local d1 = hl.dsp.window.set_prop({ window = 'address:$addr', prop = 'active_border_color', value = 'rgba(ff0055ff) rgba(ff1744ff) rgba(ff003cff) 45deg' })
-  local d2 = hl.dsp.window.set_prop({ window = 'address:$addr', prop = 'inactive_border_color', value = 'rgba(ff0055bb) rgba(ff174499) 45deg' })
+  local d1 = hl.dsp.window.set_prop({ window = 'address:$addr', prop = 'active_border_color', value = 'rgba(ff002aff) rgba(ff1744ff) rgba(ff003cff) 45deg' })
+  local d2 = hl.dsp.window.set_prop({ window = 'address:$addr', prop = 'inactive_border_color', value = 'rgba(ff002abb) rgba(ff174499) 45deg' })
   local d3 = hl.dsp.window.set_prop({ window = 'address:$addr', prop = 'no_shadow', value = 'true' })
   hl.dispatch(d1)
   hl.dispatch(d2)

@@ -64,10 +64,10 @@ Item {
 
   readonly property color accentColor: palette && palette.accent ? palette.accent : Color.accent
   readonly property color secondaryColor: palette && palette.secondary ? palette.secondary : Color.accent
-  readonly property color greenColor: palette && palette.tertiary ? palette.tertiary : "#00ff88"
-  readonly property color warmColor: palette && palette.warm ? palette.warm : "#ffe066"
-  readonly property color pinkColor: palette && palette.pink ? palette.pink : "#ffb7d5"
-  readonly property color hotColor: palette && palette.hot ? palette.hot : "#ff0055"
+  readonly property color greenColor: palette && palette.tertiary ? palette.tertiary : "#00ff44"
+  readonly property color warmColor: palette && palette.warm ? palette.warm : "#fff033"
+  readonly property color pinkColor: palette && palette.pink ? palette.pink : "#ff5cea"
+  readonly property color hotColor: palette && palette.hot ? palette.hot : "#ff002a"
   readonly property color paletteForeground: palette && palette.foreground ? palette.foreground : Color.foreground
   property var fallbackBarConfig: ({
     position: "top",

@@ -12,8 +12,8 @@ return {
 			transparent = false,
 			colors = {
 				-- Background colors
-				bg = "#0f081d",
-				bg_dark = "#0f081d",
+				bg = "#0c0914",
+				bg_dark = "#0c0914",
 				bg_highlight = "#0e141d",
 
 				-- Foreground colors
@@ -22,13 +22,13 @@ return {
 				comment = "#5a3e85",
 
 				-- Accent colors
-				red = "#ff0055",
-				orange = "#ffe066",
-				yellow = "#ffe066",
-				green = "#00ff88",
-				cyan = "#00ffdd",
+				red = "#ff002a",
+				orange = "#fff033",
+				yellow = "#fff033",
+				green = "#00ff44",
+				cyan = "#00ffee",
 				blue = "#39c5bb",
-				purple = "#ffb7d5",
+				purple = "#ff5cea",
 				magenta = "#ff79a8",
 			},
 			on_highlights = function(hl, c)

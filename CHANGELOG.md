@@ -130,6 +130,12 @@ clean up what 1.x left behind.
   with its smoothing rescaled so the bars rise and fall at the same speed; the
   per-bar height animation is gone, and the idle wave stands still when
   nothing is playing.
+- **One Default palette.** Cyberpunk and Neon were near-duplicates; they are
+  now one palette, **Default**, blended 50/50: accent `#00ffee`, tertiary
+  `#00ff44`, warm `#fff033`, pink `#ff5cea`, urgent `#ff002a`, background
+  `#0c0914` (secondary `#ff00ff` unchanged; selection `#085355`). Every
+  shipped file carries it, so `reset` and `default` give the same result.
+  `theme-switcher.sh cyberpunk|neon` are gone; use `default`.
 - **One home for the tool themes.** Yazi, Bat, tmux, GTK and fastfetch's
   `config.jsonc` are installed by the theme-set hook only (activation runs
   it); the installer no longer carries a second copy of that logic.

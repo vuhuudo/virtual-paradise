@@ -89,8 +89,8 @@ fi
 #  close at once.
 # ---------------------------------------------------------------------------
 hyprctl eval "
-  local d1 = hl.dsp.window.set_prop({ window = 'address:$ADDR', prop = 'active_border_color', value = 'rgba(7a1fd0ff) rgba(ff2bd6ff) rgba(ffb7d5ff) 45deg' })
-  local d2 = hl.dsp.window.set_prop({ window = 'address:$ADDR', prop = 'inactive_border_color', value = 'rgba(7a1fd0bb) rgba(ffb7d599) 45deg' })
+  local d1 = hl.dsp.window.set_prop({ window = 'address:$ADDR', prop = 'active_border_color', value = 'rgba(7a1fd0ff) rgba(ff2bd6ff) rgba(ff5ceaff) 45deg' })
+  local d2 = hl.dsp.window.set_prop({ window = 'address:$ADDR', prop = 'inactive_border_color', value = 'rgba(7a1fd0bb) rgba(ff5cea99) 45deg' })
   hl.dispatch(d1)
   hl.dispatch(d2)
 " &>/dev/null || true

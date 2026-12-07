@@ -24,9 +24,9 @@ BarWidget {
   id: root
   moduleName: "io.github.woogy7.vitals"
 
-  readonly property color accent: "#00ffdd"
-  readonly property color live: "#00ff88"
-  readonly property color ringColor: root.opened ? "#ffb7d5" : root.accent
+  readonly property color accent: "#00ffee"
+  readonly property color live: "#00ff44"
+  readonly property color ringColor: root.opened ? "#ff5cea" : root.accent
 
   // --- CPU: /proc/stat deltas, no subprocess ---
   property real cpuPercent: -1
@@ -78,8 +78,8 @@ BarWidget {
   // Usage tiers: normal keeps the widget's base colour, busy turns amber and
   // saturated turns red, so a glance at the number reads the load.
   function usageColor(value, base) {
-    if (value >= 85) return "#ff0055"
-    if (value >= 65) return "#ffe066"
+    if (value >= 85) return "#ff002a"
+    if (value >= 65) return "#fff033"
     return base
   }
 
@@ -197,8 +197,8 @@ BarWidget {
       height: 28
       radius: 14
       color: button.tooltipHovered || root.opened
-        ? Qt.rgba(0.0, 1.0, 0.867, 0.18)
-        : Qt.rgba(0.0, 1.0, 0.867, 0.08)
+        ? Qt.rgba(0.0, 1.0, 0.933, 0.18)
+        : Qt.rgba(0.0, 1.0, 0.933, 0.08)
       border.color: root.ringColor
       border.width: 1.6
       scale: button.tooltipHovered ? 1.05 : 1
@@ -255,7 +255,7 @@ BarWidget {
           text: panelLoader.item ? panelLoader.item.icon : "󰍛"
           font.family: root.bar ? root.bar.fontFamily : Style.font.family
           font.pixelSize: Style.font.icon
-          color: root.opened ? "#ffb7d5" : (button.tooltipHovered ? "#ffffff" : root.accent)
+          color: root.opened ? "#ff5cea" : (button.tooltipHovered ? "#ffffff" : root.accent)
           scale: button.tooltipHovered ? 1.12 : 1.0
 
           Behavior on color { ColorAnimation { duration: 160 } }

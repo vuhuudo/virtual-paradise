@@ -150,10 +150,10 @@ else
         HAVE_SUDO=1
         SUDO_CMD="sudo"
       else
-        echo -e "\033[38;2;255;0;85m❌ Sudo authentication failed. Aborting.\033[0m"; exit 1;
+        echo -e "\033[38;2;255;0;42m❌ Sudo authentication failed. Aborting.\033[0m"; exit 1;
       fi
     elif [[ $IS_HOOK -eq 0 ]]; then
-      echo -e "\033[38;2;255;183;213mℹ️ Sudo credentials not cached in non-interactive session; running in user-space mode.\033[0m"
+      echo -e "\033[38;2;255;92;234mℹ️ Sudo credentials not cached in non-interactive session; running in user-space mode.\033[0m"
     fi
     if [[ $HAVE_SUDO -eq 1 && $IS_HOOK -eq 0 ]]; then
       # Keep the sudo timestamp alive until the install completes. `$!` must be

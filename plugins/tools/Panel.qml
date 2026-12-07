@@ -24,7 +24,7 @@ Panel {
   property bool verifyRunning: false
   property bool variantSwitching: false
   property string verifyText: ""
-  property string currentVariant: "cyberpunk"
+  property string currentVariant: "default"
   property var shellConfig: ({})
 
   readonly property string home: Quickshell.env("HOME")
@@ -35,8 +35,7 @@ Panel {
   // Accent palettes mirrored from Omarchy's own themes plus Dracula and Rose
   // Pine Moon. The switcher and this list must stay in sync.
   readonly property var variants: [
-    { id: "cyberpunk", label: "Cyberpunk" },
-    { id: "neon", label: "Neon" },
+    { id: "default", label: "Default" },
     { id: "monochrome", label: "Mono" },
     { id: "catppuccin", label: "Catppuccin" },
     { id: "tokyo-night", label: "Tokyo" },
@@ -54,13 +53,13 @@ Panel {
   // recolors on the next frame) and debounces the theme text files.
   property string selectedRole: "accent"
   property var roleColors: ({
-    accent: "#00ffdd",
+    accent: "#00ffee",
     secondary: "#ff00ff",
-    tertiary: "#00ff88",
-    warm: "#ffe066",
-    pink: "#ffb7d5",
-    hot: "#ff0055",
-    background: "#0f081d",
+    tertiary: "#00ff44",
+    warm: "#fff033",
+    pink: "#ff5cea",
+    hot: "#ff002a",
+    background: "#0c0914",
     foreground: "#eafbfa"
   })
   property bool paletteDirty: false
@@ -85,13 +84,13 @@ Panel {
   property string themeStatus: ""
   property string themeAction: ""
   readonly property var defaultRoleColors: ({
-    accent: "#00ffdd",
+    accent: "#00ffee",
     secondary: "#ff00ff",
-    tertiary: "#00ff88",
-    warm: "#ffe066",
-    pink: "#ffb7d5",
-    hot: "#ff0055",
-    background: "#0f081d",
+    tertiary: "#00ff44",
+    warm: "#fff033",
+    pink: "#ff5cea",
+    hot: "#ff002a",
+    background: "#0c0914",
     foreground: "#eafbfa"
   })
   readonly property var roles: [
@@ -109,7 +108,7 @@ Panel {
   readonly property bool canRedo: root.paletteHistoryIndex >= 0
     && root.paletteHistoryIndex < root.paletteHistory.length - 1
   readonly property color alertColor: (root.bar && root.bar.hotColor !== undefined)
-    ? root.bar.hotColor : "#ff0055"
+    ? root.bar.hotColor : "#ff002a"
   readonly property real paletteContrast: root.contrastRatio(
     root.roleColor("foreground"), root.roleColor("background"))
   readonly property bool contrastLow: root.paletteContrast < 4.5
@@ -147,7 +146,7 @@ Panel {
   }
 
   function roleColor(role) {
-    return root.roleColors[role] || root.defaultRoleColors[role] || "#00ffdd"
+    return root.roleColors[role] || root.defaultRoleColors[role] || "#00ffee"
   }
 
   function hslHex(h, s, l) {
@@ -930,8 +929,8 @@ Panel {
     watchChanges: true
     printErrors: false
     onFileChanged: reload()
-    onLoaded: root.currentVariant = String(text()).trim() || "cyberpunk"
-    onLoadFailed: root.currentVariant = "cyberpunk"
+    onLoaded: root.currentVariant = String(text()).trim() || "default"
+    onLoadFailed: root.currentVariant = "default"
   }
 
   KeyboardPanel {
@@ -998,7 +997,7 @@ Panel {
           width: parent.width
           height: Math.max(Style.space(38), toolRow.implicitHeight + Style.space(4))
           radius: Style.cornerRadius
-          color: toolHover.hovered ? Qt.rgba(0, 1, 0.867, 0.10) : "transparent"
+          color: toolHover.hovered ? Qt.rgba(0, 1, 0.933, 0.10) : "transparent"
 
           Row {
             id: toolRow

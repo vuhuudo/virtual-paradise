@@ -78,54 +78,54 @@ bindings = [
 
 # --- Colors -------------------------------------------------------------------
 [colors.primary]
-background = "#0f081d"
+background = "#0c0914"
 foreground = "#eafbfa"
 bright_foreground = "#ffffff"
 dim_foreground = "#9684c0"
 
 [colors.cursor]
-text = "#0f081d"
-cursor = "#00ffdd"
+text = "#0c0914"
+cursor = "#00ffee"
 
 [colors.vi_mode_cursor]
-text = "#0f081d"
-cursor = "#00ffdd"
+text = "#0c0914"
+cursor = "#00ffee"
 
 [colors.search.matches]
-foreground = "#0f081d"
-background = "#00ff88"
+foreground = "#0c0914"
+background = "#00ff44"
 
 [colors.search.focused_match]
-foreground = "#0f081d"
-background = "#ffb7d5"
+foreground = "#0c0914"
+background = "#ff5cea"
 
 [colors.footer_bar]
-foreground = "#0f081d"
-background = "#00ffdd"
+foreground = "#0c0914"
+background = "#00ffee"
 
 [colors.hints.start]
-foreground = "#0f081d"
-background = "#ffe066"
+foreground = "#0c0914"
+background = "#fff033"
 
 [colors.hints.end]
-foreground = "#0f081d"
+foreground = "#0c0914"
 background = "#ff00ff"
 
 [colors.line_indicator]
-foreground = "#0f081d"
-background = "#00ffdd"
+foreground = "#0c0914"
+background = "#00ffee"
 
 [colors.selection]
-text = "#0f081d"
-background = "#00ffdd"
+text = "#0c0914"
+background = "#00ffee"
 
 [colors.normal]
-black   = "#0f081d"
+black   = "#0c0914"
 red     = "#ff00ff"
-green   = "#00ff88"
-yellow  = "#ffe066"
-blue    = "#00ffdd"
-magenta = "#ffb7d5"
+green   = "#00ff44"
+yellow  = "#fff033"
+blue    = "#00ffee"
+magenta = "#ff5cea"
 cyan    = "#39c5bb"
 white   = "#eafbfa"
 
@@ -153,4 +153,4 @@ white   = "#c5e8ea"
 [bell]
 animation = "EaseOutExpo"
 duration = 150
-color = "#00ffdd"
+color = "#00ffee"

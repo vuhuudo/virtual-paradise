@@ -215,7 +215,7 @@ ShellRoot {
             orientation: Gradient.Horizontal
             GradientStop { position: 0.0; color: "#7a1fd0" }
             GradientStop { position: 0.5; color: "#ff2bd6" }
-            GradientStop { position: 1.0; color: "#ffb7d5" }
+            GradientStop { position: 1.0; color: "#ff5cea" }
           }
         }
 
@@ -231,7 +231,7 @@ ShellRoot {
           id: bar2
           width: parent.width * 0.8
           height: 4
-          color: "#00ffdd"
+          color: "#00ffee"
           opacity: 0
         }
         Rectangle {

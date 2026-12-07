@@ -147,7 +147,7 @@ Item {
 
   Rectangle {
     anchors.fill: parent
-    color: "#0f081d"
+    color: "#0c0914"
 
     // 100% Unblurred, Sharp, Vivid 1080p Animated GIF (Sleeping Miku).
     // Loaded only while the lock screen is actually showing: at startup the
@@ -191,7 +191,7 @@ Item {
         id: timeDisplay
         anchors.horizontalCenter: parent.horizontalCenter
         text: Qt.formatDateTime(new Date(), "hh:mm")
-        color: "#00ffdd"
+        color: "#00ffee"
         font.family: Style.font.family
         font.pixelSize: Math.round(Style.font.heading * 2.4) | 0
         font.bold: true
@@ -208,7 +208,7 @@ Item {
         id: dateDisplay
         anchors.horizontalCenter: parent.horizontalCenter
         text: Qt.formatDateTime(new Date(), "dddd, MMMM d, yyyy")
-        color: "#ffb7d5"
+        color: "#ff5cea"
         font.family: Style.font.family
         font.pixelSize: Math.round(Style.font.base * 1.15) | 0
         font.bold: true
@@ -271,7 +271,7 @@ Item {
           echoMode: TextInput.Password
           passwordCharacter: "\u25CF"
           passwordMaskDelay: 0
-          color: "#00ff88"
+          color: "#00ff44"
           selectionColor: Color.lock.selection
           selectedTextColor: "#eafbfa"
           font.family: Style.font.family
@@ -280,7 +280,7 @@ Item {
           cursorVisible: activeFocus && root.showPasswordCursor && text.length > 0
           cursorDelegate: Rectangle {
             width: 2
-            color: "#00ffdd"
+            color: "#00ffee"
             visible: passwordInput.cursorVisible
           }
 
@@ -312,7 +312,7 @@ Item {
           anchors.fill: passwordInput
           text: root.authenticatingPassword ? "Checking…" : (root.failureMessage.length > 0 ? root.failureMessage : root.placeholderText)
           visible: passwordInput.text.length === 0
-          color: root.authenticatingPassword ? "#00ffdd" : (root.failureMessage.length > 0 ? Color.lock.textError : "#5a3e85")
+          color: root.authenticatingPassword ? "#00ffee" : (root.failureMessage.length > 0 ? Color.lock.textError : "#5a3e85")
           font.family: Style.font.family
           font.pixelSize: root.fieldFontSize
           font.italic: !root.authenticatingPassword && root.failureMessage.length > 0
@@ -329,7 +329,7 @@ Item {
           anchors.verticalCenter: parent.verticalCenter
           visible: root.fingerprintConfigured
           text: "󰈷"
-          color: "#00ffdd"
+          color: "#00ffee"
           font.family: Style.font.family
           font.pixelSize: Math.round(root.fieldFontSize * 1.1) | 0
           horizontalAlignment: Text.AlignHCenter

@@ -288,7 +288,7 @@ Item {
             orientation: Gradient.Horizontal
             GradientStop { position: 0.0; color: "#7a1fd0" }
             GradientStop { position: 0.5; color: "#ff2bd6" }
-            GradientStop { position: 1.0; color: "#ffb7d5" }
+            GradientStop { position: 1.0; color: "#ff5cea" }
           }
         }
 
@@ -302,7 +302,7 @@ Item {
             orientation: Gradient.Horizontal
             GradientStop { position: 0.0; color: "#7a1fd0" }
             GradientStop { position: 0.5; color: "#ff2bd6" }
-            GradientStop { position: 1.0; color: "#ffb7d5" }
+            GradientStop { position: 1.0; color: "#ff5cea" }
           }
         }
         Rectangle {
@@ -310,7 +310,7 @@ Item {
           height: 3
           gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: "#ffb7d5" }
+            GradientStop { position: 0.0; color: "#ff5cea" }
             GradientStop { position: 0.5; color: "#ff2bd6" }
             GradientStop { position: 1.0; color: "#7a1fd0" }
           }
@@ -321,14 +321,14 @@ Item {
           gradient: Gradient {
             GradientStop { position: 0.0; color: "#7a1fd0" }
             GradientStop { position: 0.5; color: "#ff2bd6" }
-            GradientStop { position: 1.0; color: "#ffb7d5" }
+            GradientStop { position: 1.0; color: "#ff5cea" }
           }
         }
         Rectangle {
           anchors { top: parent.top; bottom: parent.bottom; right: parent.right }
           width: 3
           gradient: Gradient {
-            GradientStop { position: 0.0; color: "#ffb7d5" }
+            GradientStop { position: 0.0; color: "#ff5cea" }
             GradientStop { position: 0.5; color: "#ff2bd6" }
             GradientStop { position: 1.0; color: "#7a1fd0" }
           }
@@ -346,7 +346,7 @@ Item {
           id: bar2
           width: parent.width * 0.8
           height: 4
-          color: "#00ffdd"
+          color: "#00ffee"
           opacity: 0
         }
         Rectangle {

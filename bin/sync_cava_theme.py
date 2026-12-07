@@ -28,9 +28,9 @@ def main():
                 if m:
                     colors[m.group(1)] = m.group(2)
 
-    accent = colors.get("accent", "#00ffdd")
-    green = colors.get("green", colors.get("tertiary", "#00ff88"))
-    magenta = colors.get("magenta", colors.get("pink", "#ffb7d5"))
+    accent = colors.get("accent", "#00ffee")
+    green = colors.get("green", colors.get("tertiary", "#00ff44"))
+    magenta = colors.get("magenta", colors.get("pink", "#ff5cea"))
     c1 = c2 = c3 = accent
     c4 = c5 = green
     c6 = c7 = c8 = magenta

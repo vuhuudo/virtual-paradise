@@ -21,7 +21,7 @@
 # Rainbow animated border (cycles through theme colors)
 # Usage: effects.sh rainbow
 rainbow_border() {
-  local colors=("rgba(ff0055ff)" "rgba(ff00ffff)" "rgba(00ffddff)" "rgba(00ff88ff)" "rgba(ffe066ff)" "rgba(ffb7d5ff)")
+  local colors=("rgba(ff002aff)" "rgba(ff00ffff)" "rgba(00ffeeff)" "rgba(00ff44ff)" "rgba(fff033ff)" "rgba(ff5ceaff)")
   local index=0
 
   while true; do
@@ -47,7 +47,7 @@ glow_effect() {
     # Convert to hex (50-100 range = 0.2-0.4 opacity)
     local hex
     hex=$(printf "%02x" $((intensity * 255 / 100)))
-    set_shadow_color "rgba(00ffdd${hex})"
+    set_shadow_color "rgba(00ffee${hex})"
 
     sleep 0.1
   done
@@ -144,7 +144,7 @@ set_shadow_color() {
 # Restore the border gradient that was active before an effect ran.
 # restore_active_border <gradient string from hyprctl getoption>
 #
-# Hyprland reports a gradient stop as AARRGGBB ("ee00ffdd" is #00ffdd with an
+# Hyprland reports a gradient stop as AARRGGBB ("ee00ffee" is #00ffee with an
 # ee alpha), while its config syntax wants RRGGBBAA. The first byte therefore
 # has to move to the end, or the restored border comes back with its red and
 # blue channels swapped.

@@ -4,7 +4,7 @@
 # ==============================================================================
 #  Usage:
 #    theme-switcher.sh              # Interactive menu
-#    theme-switcher.sh cyberpunk    # Restore the default neon palette
+#    theme-switcher.sh default      # The theme's own palette
 #    theme-switcher.sh catppuccin   # Match Omarchy's Catppuccin palette
 #    theme-switcher.sh custom 5e8eed [secondary tertiary warm pink hot background text]
 #                                    # Full custom palette (hex, no '#')
@@ -25,10 +25,10 @@ mkdir -p "$STATE_DIR"
 # Accent palettes. Each entry is
 #   accent:secondary:tertiary:warm:pink:background:hot
 # and mirrors the matching Omarchy theme (or the well-known web palette for
-# Dracula/Rose Pine Moon). Cyberpunk is the theme's own identity.
+# Dracula/Rose Pine Moon). Default is the theme's own palette: the old
+# Cyberpunk and Neon palettes blended 50/50, which every shipped file carries.
 declare -A VARIANTS=(
-  ["cyberpunk"]="00ffdd:ff00ff:00ff88:ffe066:ffb7d5:0f081d:ff0055"
-  ["neon"]="00ffff:ff00ff:00ff00:ffff00:ff00ff:0a0a0a:ff0000"
+  ["default"]="00ffee:ff00ff:00ff44:fff033:ff5cea:0c0914:ff002a"
   ["monochrome"]="ffffff:cccccc:888888:eeeeee:dddddd:000000:ff5555"
   ["catppuccin"]="89b4fa:f5c2e7:a6e3a1:f9e2af:f5c2e7:1e1e2e:f38ba8"
   ["tokyo-night"]="7aa2f7:bb9af7:9ece6a:e0af68:bb9af7:1a1b26:f7768e"
@@ -43,7 +43,7 @@ declare -A VARIANTS=(
 
 # Which colors.toml keys follow which variant colour. The semantic roles at
 # the bottom of colors.toml are included, otherwise the ANSI colours change
-# but the GTK/terminal/shell roles keep the cyberpunk palette.
+# but the GTK/terminal/shell roles keep the default palette.
 ACCENT_KEYS="accent active_border_color active_tab_background cursor selection_background color4 color6 color12 color14 blue cyan bright_blue"
 # `selection` sits under foreground text, so it follows the variant as a mix
 # (SELECTION_MIX percent accent over the background) instead of the accent.
@@ -64,7 +64,7 @@ get_current_variant() {
   if [[ -f "$CURRENT_VARIANT_FILE" ]]; then
     cat "$CURRENT_VARIANT_FILE"
   else
-    echo "cyberpunk"
+    echo "default"
   fi
 }
 
@@ -363,8 +363,8 @@ reset_variant_locked() {
   rm -rf "$ORIGINAL_DIR"
   rm -f "$CURRENT_VARIANT_FILE" "$STATE_DIR/theme-variant-map"
   local a b c d e f g
-  IFS=':' read -r a b c d e f g <<<"${VARIANTS[cyberpunk]}"
-  write_palette cyberpunk "$a" "$b" "$c" "$d" "$e" "$f" "$g"
+  IFS=':' read -r a b c d e f g <<<"${VARIANTS[default]}"
+  write_palette default "$a" "$b" "$c" "$d" "$e" "$f" "$g"
   apply_theme || true
   echo "✓ Original palette restored."
 }
@@ -520,7 +520,7 @@ wallpaper_variant_locked() {
   pink="$(hue_shift "$accent" 330)"
   hot="$(hue_shift "$accent" 180)"
   background="$(toml_value "$(pristine_colors_file)" background)"
-  [[ -n $background ]] || background="0f081d"
+  [[ -n $background ]] || background="0c0914"
   foreground="$(toml_value "$(pristine_colors_file)" foreground)"
   [[ -n $foreground ]] || foreground="eafbfa"
 
@@ -576,7 +576,7 @@ apply_custom_locked() {
   [[ -n $pink ]] || pink="$(hue_shift "$accent" 330)"
   [[ -n $hot ]] || hot="$(hue_shift "$accent" 180)"
   [[ -n $background ]] || background="$(toml_value "$(pristine_colors_file)" background)"
-  [[ -n $background ]] || background="0f081d"
+  [[ -n $background ]] || background="0c0914"
   [[ -n $foreground ]] || foreground="$(toml_value "$(pristine_colors_file)" foreground)"
   [[ -n $foreground ]] || foreground="eafbfa"
 
@@ -631,7 +631,7 @@ case "${1:-}" in
     echo "Examples:"
     echo "  $0              # Interactive menu"
     echo "  $0 list         # List available variants"
-    echo "  $0 cyberpunk    # Switch to cyberpunk"
+    echo "  $0 default      # The theme's own palette"
     echo "  $0 wallpaper    # Palette from the current wallpaper"
     echo "  $0 reset        # Restore the original palette"
     exit 1

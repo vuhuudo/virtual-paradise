@@ -30,7 +30,7 @@ def get_theme_colors():
             pass
 
     if active == "virtual-paradise" or not active:
-        return (0, 245, 212), (0, 255, 136), (255, 183, 213)
+        return (0, 245, 212), (0, 255, 68), (255, 92, 234)
 
     colors_file = os.path.expanduser("~/.local/state/omarchy/current/theme/colors.toml")
     colors = {}

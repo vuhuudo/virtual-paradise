@@ -13,7 +13,7 @@ import qs.Commons
 Item {
   id: root
 
-  property color glowColor: Color.accent !== undefined ? Color.accent : "#00ffdd"
+  property color glowColor: Color.accent !== undefined ? Color.accent : "#00ffee"
   property int generation: 0
 
   readonly property string eventSocket: {
@@ -30,7 +30,7 @@ Item {
       onRead: function (line) {
         var text = String(line)
         if (text.indexOf("workspace>>") === 0) {
-          root.glowColor = "#00ffdd"
+          root.glowColor = "#00ffee"
           root.generation++
         } else if (text.indexOf("openlayer>>omarchy-notifications") === 0) {
           root.glowColor = "#ff2bd6"

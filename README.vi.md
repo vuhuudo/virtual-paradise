@@ -103,8 +103,9 @@ Mở **Tools** trên thanh bar → biểu tượng **bánh răng**. Từ đây c
   **Copy JSON** để dán vào clipboard. Theme lưu tại
   `~/.local/state/virtual-paradise/themes/`; CLI tương ứng là
   `vp-theme.sh save|list|load|export|import|delete`.
-- **Palette có sẵn**: Cyberpunk, Catppuccin, Tokyo Night, Gruvbox, Nord,
-  Everforest, Kanagawa, Rosé Pine, Hackerman, Dracula, Mono, Neon. Mỗi palette
+- **Palette có sẵn**: Default (Cyberpunk và Neon cũ trộn 50/50), Catppuccin,
+  Tokyo Night, Gruvbox, Nord, Everforest, Kanagawa, Rosé Pine, Hackerman,
+  Dracula, Mono. Mỗi palette
   đổi màu chrome, terminal, GTK, widget trên bar và cả splash greetd. Màu
   vùng chọn (`selection`) luôn là 30% accent pha trên nền để chữ trên đó vẫn
   dễ đọc.

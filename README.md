@@ -13,9 +13,9 @@
 
 [![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=arch-linux&logoColor=white)](https://archlinux.org)
 [![Omarchy 4.6+](https://img.shields.io/badge/Omarchy-4.6%2B-8A2BE2?style=flat-square)](https://omarchy.org)
-[![Hyprland](https://img.shields.io/badge/Hyprland-Wayland-00ffdd?style=flat-square)](https://hyprland.org)
-[![Tests](https://img.shields.io/badge/tests-589%20passed-00ff88?style=flat-square)](tests/)
-[![License](https://img.shields.io/badge/license-MIT-ffe066?style=flat-square)](LICENSE)
+[![Hyprland](https://img.shields.io/badge/Hyprland-Wayland-00ffee?style=flat-square)](https://hyprland.org)
+[![Tests](https://img.shields.io/badge/tests-589%20passed-00ff44?style=flat-square)](tests/)
+[![License](https://img.shields.io/badge/license-MIT-fff033?style=flat-square)](LICENSE)
 [![Version](https://img.shields.io/badge/version-2.0.0-ff00ff?style=flat-square)](VERSION)
 
 *A complete desktop experience: floating island bar, animated wallpapers, a greetd login splash in the theme palette, and every widget restyled in Miku cyan.*
@@ -88,7 +88,7 @@ so the QML surfaces pick up the new accent immediately. `theme-switcher.sh
 wallpaper` derives the accent and its two companions from the current
 background image instead of a fixed variant.
 It is a terminal tool, not bound to a key. One opt-in timer is installed but
-left disabled: `paradise-variant-by-time.timer` switches cyberpunk in the
+left disabled: `paradise-variant-by-time.timer` switches to default in the
 morning and tokyo-night in the evening. Enable it with
 `systemctl --user enable --now paradise-variant-by-time.timer`.
 
@@ -367,14 +367,14 @@ backgrounds" note is expected: the wallpaper lives outside the theme
 directory.)
 
 Key colors:
-- `accent` — Miku cyan (`#00ffdd`)
-- `background` — Deep purple (`#0f081d`)
+- `accent` — Miku cyan (`#00ffee`)
+- `background` — Deep purple (`#0c0914`)
 - `foreground` — Soft white (`#eafbfa`)
-- `selection` — Deep cyan tint (`#0b5257`), 30% accent over the background, so text on it stays readable
+- `selection` — Deep cyan tint (`#085355`), 30% accent over the background, so text on it stays readable
 - `dark_foreground` — Dim lavender (`#7a62a8`) for comments and metadata
 - `red` — Neon magenta (`#ff00ff`)
-- `green` — Hacker green (`#00ff88`)
-- `yellow` — Cyber yellow (`#ffe066`)
+- `green` — Hacker green (`#00ff44`)
+- `yellow` — Cyber yellow (`#fff033`)
 
 ### Adding Wallpapers
 
@@ -500,8 +500,9 @@ live:
   **Copy JSON** puts it on the clipboard. Themes
   live under `~/.local/state/virtual-paradise/themes/`; the CLI equivalent is
   `vp-theme.sh save|list|load|export|import|delete`.
-- **Palettes**: Cyberpunk, Catppuccin, Tokyo Night, Gruvbox, Nord, Everforest,
-  Kanagawa, Rosé Pine, Hackerman, Dracula, Mono, Neon. Each palette recolors
+- **Palettes**: Default (the old Cyberpunk and Neon palettes blended 50/50),
+  Catppuccin, Tokyo Night, Gruvbox, Nord, Everforest, Kanagawa, Rosé Pine,
+  Hackerman, Dracula, Mono. Each palette recolors
   the chrome, terminals, GTK, bar widgets and the greetd login splash; the
   wallpaper stays cyberpunk until you use Tint wallpaper.
 - **Artwork**: build a duotone still from the current wallpaper (a video
@@ -532,7 +533,7 @@ vp-setting.sh get bar.gapEffects
 vp-setting.sh set weather.autoLocation true
 
 # Live custom palette: accent secondary tertiary warm pink hot background text
-vp-palette.sh 00ffdd ff00ff 00ff88 ffe066 ffb7d5 ff0055 0f081d eafbfa
+vp-palette.sh 00ffee ff00ff 00ff44 fff033 ff5cea ff002a 0c0914 eafbfa
 
 # Custom theme history and portable themes
 omarchy-shell doe.tools setRole accent "#b114ff"

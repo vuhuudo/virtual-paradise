@@ -195,7 +195,7 @@ ShellRoot {
         }
         Rectangle {
           anchors.fill: parent
-          color: "#00ffdd"
+          color: "#00ffee"
           opacity: root.sessionStyle ? 0.06 : 0.15
         }
 
@@ -222,7 +222,7 @@ ShellRoot {
           id: slice1
           width: win.width; height: win.height * 0.14; y: win.height * 0.04; clip: true; x: 0
           Image { width: win.width; height: win.height; x: -slice1.x; y: -slice1.y; source: Qt.resolvedUrl(root.baseImage); fillMode: Image.PreserveAspectCrop }
-          Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 2; color: "#00ffdd"; opacity: 0.8 }
+          Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 2; color: "#00ffee"; opacity: 0.8 }
         }
 
         // Slice 2 (Upper middle)
@@ -238,7 +238,7 @@ ShellRoot {
           id: slice3
           width: win.width; height: win.height * 0.16; y: win.height * 0.44; clip: true; x: 0
           Image { width: win.width; height: win.height; x: -slice3.x; y: -slice3.y; source: Qt.resolvedUrl(root.baseImage); fillMode: Image.PreserveAspectCrop }
-          Rectangle { anchors.top: parent.top; width: parent.width; height: 2; color: "#00ffdd"; opacity: 0.8 }
+          Rectangle { anchors.top: parent.top; width: parent.width; height: 2; color: "#00ffee"; opacity: 0.8 }
         }
 
         // Slice 4 (Lower middle)
@@ -273,13 +273,13 @@ ShellRoot {
             id: trioA
             width: win.width * 0.16; height: width
             color: "#05070a"; opacity: 0
-            border.width: 1; border.color: "#00ffdd"
+            border.width: 1; border.color: "#00ffee"
             x: win.width * 0.12; y: win.height * 0.14
 
             Rectangle {
               id: trioACyan
               width: parent.width * 0.58; height: width
-              color: "#00ffdd"
+              color: "#00ffee"
               x: 0; y: 0
               Rectangle {
                 id: trioAPurple
@@ -300,7 +300,7 @@ ShellRoot {
             Rectangle {
               id: trioBCyan
               width: parent.width * 0.58; height: width
-              color: "#00ffdd"
+              color: "#00ffee"
               x: 0; y: 0
               Rectangle {
                 id: trioBPurple
@@ -315,13 +315,13 @@ ShellRoot {
             id: trioC
             width: win.width * 0.075; height: width
             color: "#05070a"; opacity: 0
-            border.width: 1; border.color: "#00ffdd"
+            border.width: 1; border.color: "#00ffee"
             x: win.width * 0.40; y: win.height * 0.78
 
             Rectangle {
               id: trioCCyan
               width: parent.width * 0.58; height: width
-              color: "#00ffdd"
+              color: "#00ffee"
               x: 0; y: 0
               Rectangle {
                 id: trioCPurple
@@ -336,8 +336,8 @@ ShellRoot {
         // Horizontal cuts clean across the whole screen, so the frame reads as
         // violently torn rather than simply slid into a corner.
         Rectangle { id: tearGap1; width: parent.width; height: 16; color: "#05070a"; opacity: 0; y: win.height * 0.32 }
-        Rectangle { id: tearGap2; width: parent.width; height: 34; color: "#0f081d"; opacity: 0; y: win.height * 0.61 }
-        Rectangle { id: tearGap3; width: parent.width; height: 8; color: "#00ffdd"; opacity: 0; y: win.height * 0.47 }
+        Rectangle { id: tearGap2; width: parent.width; height: 34; color: "#0c0914"; opacity: 0; y: win.height * 0.61 }
+        Rectangle { id: tearGap3; width: parent.width; height: 8; color: "#00ffee"; opacity: 0; y: win.height * 0.47 }
         Rectangle { id: tearGap4; width: parent.width; height: 10; color: "#7a2bff"; opacity: 0; y: win.height * 0.72 }
 
         // -------------------------------------------------------------
@@ -359,7 +359,7 @@ ShellRoot {
         // Intense Chromatic Laser Bars
         Rectangle {
           id: cyanBar1
-          width: parent.width; height: 10; y: win.height * 0.25; color: "#00ffdd"; opacity: 0
+          width: parent.width; height: 10; y: win.height * 0.25; color: "#00ffee"; opacity: 0
         }
         Rectangle {
           id: pinkBar1
@@ -377,7 +377,7 @@ ShellRoot {
         Rectangle {
           id: neonLine1
           height: 2; y: win.height * 0.4; width: parent.width
-          color: "#00ffdd"; opacity: 0
+          color: "#00ffee"; opacity: 0
         }
         Rectangle {
           id: neonLine2
@@ -385,7 +385,7 @@ ShellRoot {
           color: "#7a2bff"; opacity: 0
         }
         // Small data fragments: the little bits of signal that survive a tear.
-        Rectangle { id: frag1; width: 48; height: 3; color: "#00ffdd"; opacity: 0 }
+        Rectangle { id: frag1; width: 48; height: 3; color: "#00ffee"; opacity: 0 }
         Rectangle { id: frag2; width: 24; height: 2; color: "#ff2bd6"; opacity: 0 }
         Rectangle { id: frag3; width: 64; height: 4; color: "#7a2bff"; opacity: 0 }
         Rectangle { id: frag4; width: 16; height: 2; color: "#eafbfa"; opacity: 0 }
@@ -560,7 +560,7 @@ ShellRoot {
               purple.x = Math.random() < 0.5 ? 0 : cyan.width - purple.width;
               purple.y = Math.random() < 0.5 ? 0 : cyan.height - purple.height;
               purple.rotation = Math.random() < 0.30 ? 45 : 0;
-              outer.border.color = Math.random() < 0.5 ? "#00ffdd" : "#7a2bff";
+              outer.border.color = Math.random() < 0.5 ? "#00ffee" : "#7a2bff";
             }
 
             trioA.opacity = Math.random() < 0.78 ? (0.62 + Math.random() * 0.20) * pulse : 0;

@@ -59,7 +59,7 @@ BarWidget {
     text: "\uf021"
     slotSize: Style.bar.statusSlot
     fontSize: Style.font.caption
-    foreground: button.tooltipHovered ? "#ffffff" : "#00ffdd"
+    foreground: button.tooltipHovered ? "#ffffff" : "#00ffee"
     scale: button.tooltipHovered ? 1.15 : 1.0
     tooltipText: "System Updates: Pending Updates Available\nClick to Launch Omarchy Update"
 
