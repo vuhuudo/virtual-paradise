@@ -13,6 +13,15 @@ cursor = "#00ffdd"
 foreground = "#eafbfa"
 background = "#0f081d"
 
+# Omarchy 4.6 greetd splash / login screen. `omarchy-theme-set-splash` resolves
+# these into /var/lib/omarchy/login/colors (and the boot credential); a missing
+# key falls back to the desktop role named after it. They mirror the roles
+# below on purpose, so the variant switcher keeps the login screen in palette.
+splash_background = "#0f081d"
+splash_foreground = "#eafbfa"
+splash_accent = "#00ffdd"
+splash_error = "#ff0055"
+
 # Selection colors
 selection_foreground = "#0f081d"
 selection_background = "#00ffdd"

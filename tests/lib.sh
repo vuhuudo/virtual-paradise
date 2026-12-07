@@ -12,6 +12,29 @@ TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$TESTS_DIR/.." && pwd)"
 SANDBOX="$(mktemp -d "${TMPDIR:-/tmp}/vp-tests.XXXXXX")"
 
+# Omarchy's splash writer always targets /var/lib/omarchy/login (and the
+# shutdown icon beside it), even when HOME is a sandbox. A themed test run
+# would otherwise repaint the live login screen through the passwordless
+# writer. Point the skip-check at a sandbox file, and put a shim for the
+# privileged writer first on PATH: the real omarchy-theme-set-splash calls it
+# by name, so the shim intercepts even a real `omarchy theme refresh`.
+export OMARCHY_SPLASH_COLORS_PATH="$SANDBOX/login-colors"
+mkdir -p "$SANDBOX/bin"
+cat >"$SANDBOX/bin/omarchy-theme-set-splash-colors" <<'SHIM'
+#!/usr/bin/env bash
+printf '[shim] omarchy-theme-set-splash-colors' >>"${SHIM_LOG:-/dev/null}"
+for a in "$@"; do printf ' %s' "$a" >>"${SHIM_LOG:-/dev/null}"; done
+printf '\n' >>"${SHIM_LOG:-/dev/null}"
+if [[ -n ${OMARCHY_SPLASH_COLORS_PATH:-} ]]; then
+  mkdir -p "$(dirname "$OMARCHY_SPLASH_COLORS_PATH")"
+  printf 'background=#%s\nforeground=#%s\naccent=#%s\nerror=#%s\n' \
+    "$1" "$2" "$3" "$4" >"$OMARCHY_SPLASH_COLORS_PATH"
+fi
+exit 0
+SHIM
+chmod +x "$SANDBOX/bin/omarchy-theme-set-splash-colors"
+export PATH="$SANDBOX/bin:$PATH"
+
 PASS=0
 FAIL=0
 FAILED_NAMES=()
@@ -66,7 +89,8 @@ build_shims() {
   # fcitx5 gates CONFIGURE_FCITX_UNIKEY; without the shim that step is skipped
   # on a machine without fcitx5 installed and a test asserting the profile
   # backup would pass locally and fail in CI.
-  for c in sudo pacman paru yay curl jq omarchy omarchy-shell systemctl \
+  for c in sudo pacman paru yay curl jq omarchy omarchy-shell hyprctl \
+           omarchy-theme-set-splash systemctl \
            plymouth-set-default-theme nbfc nbfc_service asusctl nvidia-smi \
            ffmpeg ghc rustc cargo go make cmake gum notify-send fcitx5; do
     cat >"$dir/$c" <<EOF

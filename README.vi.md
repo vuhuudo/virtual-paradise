@@ -2,11 +2,11 @@
 
 [English](README.md) • **Tiếng Việt**
 
-Một theme neon cyberpunk cho **Omarchy / Hyprland**: thanh island nổi, wallpaper động, Plymouth/SDDM, cùng toàn bộ widget được phối lại theo bảng màu Miku cyan.
+Một theme neon cyberpunk cho **Omarchy / Hyprland**: thanh island nổi, wallpaper động, splash đăng nhập greetd trên Omarchy 4.6 (Plymouth/SDDM là đường cũ cho 4.5), cùng toàn bộ widget được phối lại theo bảng màu Miku cyan.
 
 ## Cài đặt
 
-Yêu cầu: Arch Linux + Omarchy 4.5+, Hyprland, Quickshell.
+Yêu cầu: Arch Linux + Omarchy 4.5 hoặc 4.6, Hyprland, Quickshell.
 
 ```bash
 git clone https://github.com/vuhuudo/virtual-paradise.git
@@ -18,11 +18,11 @@ Các chế độ:
 
 | Lệnh | Việc làm |
 |---|---|
-| `./install.sh` | Cài đầy đủ, gồm Plymouth/SDDM (cần sudo) |
+| `./install.sh` | Cài đầy đủ, gồm login/boot theme (cần sudo) |
 | `./install.sh --user-only` | Chỉ cài trong home, không cần sudo |
-| `./install.sh --no-boot` | Bỏ qua Plymouth/SDDM |
-| `./install.sh --sddm-only` | Chỉ cài màn hình đăng nhập |
-| `./install.sh --boot-only` | Chỉ cài boot/login theme |
+| `./install.sh --no-boot` | Bỏ qua login/boot theme |
+| `./install.sh --sddm-only` | Chỉ làm mới màn hình đăng nhập (greetd splash trên 4.6, SDDM trên 4.5) |
+| `./install.sh --boot-only` | Chỉ cài login/boot theme |
 | `./install.sh --hook` | Chỉ áp override + layout (cho script) |
 | `./install.sh diagnose` | Xuất báo cáo chẩn đoán, không ghi gì |
 
@@ -34,7 +34,7 @@ Installer **idempotent**: chạy lại nhiều lần vẫn hội tụ, có backu
 - **Widgets**: clock + lịch + world clock, weather (opt-in), vitals, CPU temp/Cooler Boost, micro, mạng, audio, pin, updates, tray, indicators, Tools.
 - **Hiệu ứng**: viền gradient xoay, glitch death, Matrix, hex spotlight, cursor/edge glow.
 - **Wallpaper động**: 8 video, chuyển bằng `SUPER+ALT+N` / `SUPER+ALT+SHIFT+N`; bật/tắt bằng `SUPER+ALT+W`.
-- **Boot/login**: Plymouth, SDDM và session splash dùng cùng artwork.
+- **Boot/login**: Omarchy 4.6 dùng splash greetd native với palette Miku (`splash_*` trong `colors.toml`); Omarchy 4.5 giữ Plymouth + SDDM với artwork Miku.
 - **An toàn**: override layer ghi lại file đã sửa, backup/restore, manifest chống xoá file người dùng, `shell.json` ghi atomic, khoá flock.
 - **Cập nhật**: plugin pin/verify/rollback, hook sửa bar sau update.
 
@@ -82,13 +82,15 @@ Mở **Tools** trên thanh bar → biểu tượng **bánh răng**. Từ đây c
   JSON. Theme lưu tại `~/.local/state/virtual-paradise/themes/`; CLI tương ứng
   là `vp-theme.sh save|list|load|export|import|delete`.
 - **Palette có sẵn**: Cyberpunk, Catppuccin, Tokyo Night, Gruvbox, Nord,
-  Everforest, Kanagawa, Rosé Pine, Hackerman, Dracula, Mono, Neon.
+  Everforest, Kanagawa, Rosé Pine, Hackerman, Dracula, Mono, Neon. Mỗi palette
+  đổi màu chrome, terminal, GTK, widget trên bar và (trên 4.6) cả splash greetd.
 - **Artwork**: tạo wallpaper duotone từ wallpaper hiện tại (frame video hoặc
   ảnh, fallback `Glitch.jpg`) theo Background/Accent
   (**Tint wallpaper**), hoặc **Restore** wallpaper trước đó. **Tint login
-  art** tùy chọn đổi màu backdrop/still/frame của SDDM và có **Restore login**
-  để quay lại bản gốc; Plymouth vẫn giữ artwork cyberpunk vì cần rebuild
-  initramfs. Cần ImageMagick (installer tự cài).
+  art** tùy chọn đổi màu backdrop/still/frame của SDDM (4.5) và có **Restore
+  login** để quay lại bản gốc; Plymouth vẫn giữ artwork cyberpunk vì cần
+  rebuild initramfs. Trên 4.6 splash greetd tự theo palette của theme và không
+  có artwork riêng để tint. Cần ImageMagick (installer tự cài).
 - **Actions**: bật/tắt wallpaper động, âm thanh UI, terminal/Cava live,
   diagnose, verify pins, repair bar, logs.
 - Bật **Automatic location** cho weather (mặc định tắt vì lý do riêng tư).
@@ -118,7 +120,7 @@ Báo cáo gồm hệ thống, git revision, XDG paths, trạng thái theme/plugi
 ./uninstall.sh
 ```
 
-Uninstaller sẽ khôi phục backup, gỡ Plymouth/SDDM theme, unit systemd và giữ `shell.json` nếu không có bản gốc đáng tin cậy.
+Uninstaller sẽ khôi phục backup, gỡ SDDM/Plymouth theme cũ (và làm mới splash greetd về theme dự phòng trên 4.6), unit systemd và giữ `shell.json` nếu không có bản gốc đáng tin cậy.
 
 ## Kiểm thử
 

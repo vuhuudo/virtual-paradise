@@ -596,7 +596,10 @@ if [[ -f "$REPO_DIR/lib/plymouth.sh" ]]; then
   if run_privileged bash -c \
       '. "$1/lib/plymouth.sh" && { plymouth_theme_remove "/" && plymouth_repair_legacy_theme "/"; }' _ "$REPO_DIR"; then
     printf 'Removed the Virtual Paradise Plymouth theme.\n'
-    printf 'Rebuild the initramfs to drop the splash from the boot image: sudo mkinitcpio -P\n'
+    # Omarchy 4.6 has no Plymouth hook; the message would be noise there.
+    if grep -qs 'plymouth' /etc/mkinitcpio.conf; then
+      printf 'Rebuild the initramfs to drop the splash from the boot image: sudo mkinitcpio -P\n'
+    fi
   else
     printf 'Could not remove the Plymouth theme (needs sudo). If the boot splash still shows Virtual Paradise, run:\n'
     printf '  sudo rm -rf /usr/share/plymouth/themes/virtual-paradise\n'

@@ -40,9 +40,9 @@ for arg in "$@"; do
     -h|--help)
       printf 'Usage: %s [--no-boot] [--boot-only] [--sddm-only] [--user-only|--no-sudo] [--no-autologin] [--force-shell-layout] [--hook]\n' "$0"
       printf '\nInstalls the Virtual☆Paradise theme.\n\n'
-      printf '  --no-boot        skip the Plymouth/SDDM setup (needs sudo)\n'
-      printf '  --boot-only      install only the boot and login themes (needs sudo)\n'
-      printf '  --sddm-only      install only the SDDM login theme (needs sudo)\n'
+      printf '  --no-boot        skip the login/boot theme setup (needs sudo)\n'
+      printf '  --boot-only      install only the login/boot theme (needs sudo)\n'
+      printf '  --sddm-only      refresh only the login theme (greetd splash on 4.6, legacy SDDM on <=4.5)\n'
       printf '  --user-only      install nothing outside your home directory\n'
       printf '  --no-sudo        alias for --user-only\n'
       printf '  --no-autologin   show the login screen instead of logging in automatically\n'
@@ -274,6 +274,18 @@ if [[ $BOOT_ONLY -eq 1 ]]; then
 fi
 
 if [[ $SDDM_ONLY -eq 1 ]]; then
+  if omarchy_has_native_splash; then
+    if [[ $NO_AUTOLOGIN -eq 1 ]]; then
+      disable_autologin || true
+    fi
+    if REFRESH_NATIVE_SPLASH; then
+      echo -e "\n${C_BOLD}${C_GREEN}✨ Omarchy greetd splash refreshed.${C_RESET}\n"
+      exit 0
+    fi
+    echo -e "\n${C_BOLD}${C_PINK}⚠ The greetd splash was not refreshed (see warnings above).${C_RESET}\n"
+    exit 1
+  fi
+
   if INSTALL_SDDM_THEME; then
     if [[ $NO_AUTOLOGIN -eq 1 ]]; then
       disable_autologin || true
@@ -1335,6 +1347,15 @@ if [[ $IS_HOOK -eq 0 ]]; then
 
   if command -v omarchy &>/dev/null; then
     RUN_AS_INSTALL_USER omarchy theme set "$THEME_NAME" 2>/dev/null || true
+
+    # `omarchy theme set` applies the splash in a detached retint batch when it
+    # is not on a terminal. Publish the login/shutdown colors here as well, so
+    # the installer can verify them before it reports success; the writer skips
+    # the privileged write when the batch already got there.
+    if [[ $ENABLE_BOOT -eq 1 && $HAVE_SUDO -eq 1 ]] && omarchy_has_native_splash; then
+      REFRESH_NATIVE_SPLASH "$THEME_DEST/colors.toml" || true
+    fi
+
     RUN_AS_INSTALL_USER omarchy theme bg cache 2>/dev/null || true
     RUN_AS_INSTALL_USER omarchy restart shell 2>/dev/null || true
 

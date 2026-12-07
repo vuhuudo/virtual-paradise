@@ -59,6 +59,15 @@ omarchy_export_env() {
   fi
 }
 
+# Whether this Omarchy has the 4.6 greetd splash: the theme supplies its
+# colors through colors.toml's splash_* keys and `omarchy-theme-set-splash`
+# publishes them. Older releases use the rice's SDDM and Plymouth themes.
+omarchy_has_native_splash() {
+  local root="${OMARCHY_PATH:-$(omarchy_resolve_path)}"
+  [[ -x $root/bin/omarchy-theme-set-splash ]] \
+    && [[ -f $root/default/splash/greeter ]]
+}
+
 # Resolve the graphical session variables of a user.
 #
 # sudo resets them along with OMARCHY_PATH, and without them `hyprctl reload`

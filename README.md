@@ -12,13 +12,13 @@
 ### 🌸 A neon cyberpunk rice for Omarchy
 
 [![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=arch-linux&logoColor=white)](https://archlinux.org)
-[![Omarchy 4.5+](https://img.shields.io/badge/Omarchy-4.5+-8A2BE2?style=flat-square)](https://omarchy.org)
+[![Omarchy 4.6](https://img.shields.io/badge/Omarchy-4.6-8A2BE2?style=flat-square)](https://omarchy.org)
 [![Hyprland](https://img.shields.io/badge/Hyprland-Wayland-00ffdd?style=flat-square)](https://hyprland.org)
-[![Tests](https://img.shields.io/badge/tests-588%20passed-00ff88?style=flat-square)](tests/)
+[![Tests](https://img.shields.io/badge/tests-613%20passed-00ff88?style=flat-square)](tests/)
 [![License](https://img.shields.io/badge/license-MIT-ffe066?style=flat-square)](LICENSE)
 [![Version](https://img.shields.io/badge/version-1.11.4-ff00ff?style=flat-square)](VERSION)
 
-*A complete desktop experience: floating island bar, animated wallpapers, Plymouth boot splash, and every widget restyled in Miku cyan.*
+*A complete desktop experience: floating island bar, animated wallpapers, a greetd login splash in the theme palette, and every widget restyled in Miku cyan.*
 
 **English** • [Tiếng Việt](README.vi.md)
 
@@ -53,7 +53,7 @@ canvas, so no terminal decodes a background texture at all. See
 
 Live video wallpapers with cyberpunk glitch transitions. Cycle through 8 animated backgrounds with `SUPER + ALT + N` / `SUPER + ALT + SHIFT + N`, or toggle between live and static with `SUPER + ALT + W`.
 
-Wallpapers are H.264 MP4 (not GIF) for better performance and smaller file size. Plymouth extracts its animation frames with ffmpeg during install; the SDDM login theme plays the GIF directly.
+Wallpapers are H.264 MP4 (not GIF) for better performance and smaller file size. On Omarchy 4.5 the installer extracts Plymouth animation frames with ffmpeg and the SDDM login theme plays the GIF directly. Omarchy 4.6's greetd splash is Omarchy's own QML: the rice supplies its palette, not a custom animation.
 
 ### 🎨 Complete Theme Coverage
 
@@ -62,7 +62,7 @@ Every surface follows the same neon pastel palette:
 - **Hyprland**: cyberSpring animations, frosted glass blur (windows *and* the shell's bar/menu/popup layers), rotating multi-stop gradient borders and shadows
 - **Terminal**: Ghostty, Alacritty, Foot, Kitty all themed identically, with a hex grid the pointer lights up in a hazy pool of light (the terminal stays plain glass at rest), plus matching Yazi, Bat and tmux themes
 - **GTK**: CSS overrides for Nautilus, dialogs, and Libadwaita apps
-- **Boot**: Plymouth splash with Miku animation, SDDM login theme
+- **Boot/login**: Omarchy 4.6 greetd splash in the Miku palette; on Omarchy 4.5, Plymouth splash with Miku animation and the SDDM login theme
 - **Editors**: Micro, VS Code, btop all follow the palette
 
 ### 🎭 Theme Menu
@@ -75,9 +75,10 @@ restart.
 The repository also ships `theme-switcher.sh` for changing the Virtual☆Paradise
 palette from a terminal (`theme-switcher.sh list` shows the variants,
 `theme-switcher.sh reset` restores the original palette). These are **accent
-variants**: they recolor the theme chrome, terminals, GTK and bar widgets, but
-the wallpaper, Plymouth and SDDM art stay cyberpunk until you use the artwork
-controls. Switching from the settings panel also restarts the shell
+variants**: they recolor the theme chrome, terminals, GTK, bar widgets and the
+Omarchy 4.6 greetd splash, but the wallpaper art and the legacy SDDM/Plymouth
+art stay cyberpunk until you use the artwork controls. Switching from the
+settings panel also restarts the shell
 so the QML surfaces pick up the new accent immediately. `theme-switcher.sh
 wallpaper` derives the accent and its two companions from the current
 background image instead of a fixed variant.
@@ -121,8 +122,8 @@ Idempotent, XDG-compliant, and respects your existing config:
 - Prunes old backups to prevent clutter
 - Detects hardware and installs vendor-specific drivers (MSI, ASUS, Acer, Lenovo)
 - Supports `--user-only` for sudo-free installs
-- Supports `--no-boot` to skip Plymouth/SDDM
-- Supports `--sddm-only` to reinstall just the login theme
+- Supports `--no-boot` to skip the login/boot theme setup
+- Supports `--sddm-only` to reinstall just the login theme (native greetd splash on 4.6, SDDM on 4.5)
 - Preserves a customised `shell.json` unless `--force-shell-layout` is passed
 
 ### 🛡️ Override Layer
@@ -155,13 +156,13 @@ without manual intervention.
 
 ### Requirements
 
-- **Arch Linux** (Omarchy 4.5+)
+- **Arch Linux** (Omarchy 4.5 or 4.6)
 - **Hyprland** (Wayland compositor)
 - **Quickshell** (status bar framework)
 
 Optional:
 - **NVIDIA GPU** (for nvidia-smi in Vitals widget)
-- **Sudo access** (for Plymouth/SDDM, hardware drivers)
+- **Sudo access** (for the login/boot theme and hardware drivers)
 
 ### Quick Install
 
@@ -177,7 +178,7 @@ The installer will:
 3. Install 12+ Omarchy plugins (wavebar, vitals, audio-control, etc.)
 4. Install the floating island bar as a first-party plugin
 5. Apply theme overrides to all plugins
-6. Install the Plymouth splash and the SDDM login theme (if sudo available)
+6. Install the login/boot theme (if sudo available): Omarchy 4.6's greetd splash palette, or the legacy Plymouth splash and SDDM login theme on 4.5
 7. Set up systemd timers for plugin updates and audio watchdog
 8. Restart the shell to apply changes
 
@@ -185,12 +186,12 @@ The installer will:
 
 | Command | Description |
 |---------|-------------|
-| `./install.sh` | Full install with Plymouth/SDDM (requires sudo) |
-| `./install.sh --user-only` | Skip Plymouth/SDDM, no sudo needed |
-| `./install.sh --no-boot` | Skip Plymouth/SDDM even with sudo |
-| `./install.sh --sddm-only` | Install only the SDDM login theme (requires sudo) |
-| `./install.sh --boot-only` | Install only the Plymouth/SDDM boot themes (requires sudo) |
-| `./install.sh --no-autologin` | Show the SDDM login screen instead of auto-login |
+| `./install.sh` | Full install with the login/boot theme (requires sudo) |
+| `./install.sh --user-only` | Skip the login/boot theme, no sudo needed |
+| `./install.sh --no-boot` | Skip the login/boot theme even with sudo |
+| `./install.sh --sddm-only` | Refresh only the login theme (greetd splash on 4.6, SDDM on 4.5; requires sudo) |
+| `./install.sh --boot-only` | Install only the login/boot theme (requires sudo) |
+| `./install.sh --no-autologin` | Show the login screen instead of auto-login |
 | `./install.sh --hook` | Re-apply overrides and the bar layout (for scripts) |
 
 The installer is **idempotent**: run it as many times as you want. It will only update what changed.
@@ -205,8 +206,9 @@ The installer is **idempotent**: run it as many times as you want. It will only 
 | Hyprland | `~/.config/hypr/` | Animations, window rules, keybindings |
 | Terminal | `~/.config/ghostty/`, `~/.config/alacritty/`, etc. | Terminal themes plus the hex spotlight |
 | Tool themes | `~/.config/yazi/`, `~/.config/bat/themes/`, `~/.config/tmux/` | Yazi, Bat and tmux palettes (restored on uninstall) |
-| Plymouth | `/usr/share/plymouth/themes/virtual-paradise/` | Boot splash; selected in `/etc/plymouth/plymouthd.conf` (if sudo) |
-| SDDM | `/usr/share/sddm/themes/virtual-paradise/` | Login theme; selected in `/etc/sddm.conf.d/zz-virtual-paradise-theme.conf` (if sudo) |
+| Greetd splash (4.6) | `~/.config/omarchy/themes/virtual-paradise/colors.toml` → `/var/lib/omarchy/login/colors` | `splash_background`, `splash_foreground`, `splash_accent`, `splash_error`; published by `omarchy-theme-set-splash` (if sudo) |
+| Plymouth (4.5) | `/usr/share/plymouth/themes/virtual-paradise/` | Legacy boot splash; selected in `/etc/plymouth/plymouthd.conf` (if sudo) |
+| SDDM (4.5) | `/usr/share/sddm/themes/virtual-paradise/` | Legacy login theme; selected in `/etc/sddm.conf.d/zz-virtual-paradise-theme.conf` (if sudo) |
 | Systemd | `~/.config/systemd/user/` | Plugin update timer, audio watchdog |
 
 ---
@@ -243,25 +245,33 @@ no longer unbinds or shadows an Omarchy default, including the
 
 ### The Login Screen and the Boot Splash
 
-The SDDM greeter continues the Plymouth splash: the same cyber backdrop, the
-same centred still of the animation and the same neon frame, with a wide neon
-password panel in front of it. Plymouth plays the same artwork while booting
-and while shutting down, and the whole picture fades in, so the handover is a
-transition rather than a cut.
+**Omarchy 4.6** hands the login screen to **greetd** and draws its own splash:
+the Omarchy wordmark, the password panel and the shutdown cover. A theme cannot
+replace that artwork, so Virtual☆Paradise supplies the palette instead.
+`theme/colors.toml` sets `splash_background`, `splash_foreground`,
+`splash_accent` and `splash_error`; `omarchy theme set` publishes them to
+`/var/lib/omarchy/login/colors` (and the boot credential) through
+`omarchy-theme-set-splash`. The panel is deep void black with a Miku cyan
+wordmark, caret and progress line, and the shutdown icon uses the same accent.
+No initramfs rebuild is needed to recolor it. On 4.6 the installer also removes
+the now-unused SDDM/Plymouth files from older rice versions; Omarchy leaves
+them behind, where they would only be stale state.
 
-The same artwork is used for the **session splash**: between the greeter
-handing the screen to the session and the desktop having something to show
-(about three seconds), the glitch curtain - the same one the live wallpaper
-switch plays - runs over the theme's picture and fades out as soon as the
-shell is up, instead of a black screen. The frame stays centred while the
-curtain tears it horizontally across the screen, and three nested signal
-blocks (black, cyan, violet) roam the screen with thin neon scanlines and
-scattered data fragments. Every hop re-rolls the nesting, tilt and edge
-colour, so the blocks read as fresh signal damage instead of one repeating
-cascade.
+**Omarchy 4.5** keeps the rice's own login stack. The SDDM greeter continues
+the Plymouth splash: the same cyber backdrop, the same centred still of the
+animation and the same neon frame, with a wide neon password panel in front of
+it. Plymouth plays the same artwork while booting and while shutting down, and
+the whole picture fades in, so the handover is a transition rather than a cut.
+The SDDM **session splash** runs the glitch curtain between the greeter handing
+the screen to the session and the desktop having something to show, instead of
+a black screen. The frame stays centred while the curtain tears it horizontally
+across the screen, and three nested signal blocks (black, cyan, violet) roam
+the screen with thin neon scanlines and scattered data fragments. Every hop
+re-rolls the nesting, tilt and edge colour, so the blocks read as fresh signal
+damage instead of one repeating cascade.
 
-The password prompt in Plymouth sits *below* the picture, in the bar under the
-neon frame, so it never covers the animation.
+On 4.5 the Plymouth password prompt sits *below* the picture, in the bar under
+the neon frame, so it never covers the animation.
 
 Switching the live wallpaper plays a glitch curtain, and the same curtain is
 available for the way out:
@@ -278,19 +288,19 @@ transition").
 
 Two things are worth knowing:
 
-- **Omarchy logs in automatically**, so the greeter is on screen for less than
-  a second. `./install.sh --sddm-only --no-autologin` (or
-  `sudo ./install.sh --no-autologin`) turns that off so the login screen is
-  really shown; `uninstall.sh` puts the automatic login back. With more than
-  one account the greeter adds a chip per user above the password panel and
-  preselects the last login; picking another account clears the typed
-  password before it can be sent.
-- **The splash only changes after the boot image is rebuilt.** The installer
-  rebuilds it (both `limine-mkinitcpio` and `mkinitcpio -P` are tried, the
-  output is shown and the result is checked), but a machine that boots a
-  unified kernel image from Limine needs the UKI rebuilt - if the installer
-  says the boot image was not updated, run `sudo limine-mkinitcpio` by hand
-  and reboot.
+- **Autologin.** Omarchy 4.6 keeps the login choice in `/etc/greetd/config.toml`;
+  manage it with `omarchy system login <user> [--autologin|--no-autologin]`.
+  The installer's `--no-autologin` calls `omarchy system login --no-autologin`.
+  On 4.5 the same flag disables the SDDM autologin, and `uninstall.sh` puts the
+  original back. With more than one account the 4.5 greeter adds a chip per
+  user above the password panel and preselects the last login; picking another
+  account clears the typed password before it can be sent.
+- **The splash palette.** On 4.6, `omarchy theme set virtual-paradise` (or
+  `omarchy-theme-set-splash`) reapplies it immediately - no reboot and no
+  initramfs rebuild. On 4.5 the splash only changes after the boot image is
+  rebuilt: the installer tries `limine-mkinitcpio` and `mkinitcpio -P`, shows
+  the output and checks the result. If it says the boot image was not updated,
+  run `sudo limine-mkinitcpio` by hand and reboot.
 
 ### Text Size & Display Layout
 
@@ -455,15 +465,17 @@ live:
   `vp-theme.sh save|list|load|export|import|delete`.
 - **Palettes**: Cyberpunk, Catppuccin, Tokyo Night, Gruvbox, Nord, Everforest,
   Kanagawa, Rosé Pine, Hackerman, Dracula, Mono, Neon. Each palette recolors
-  the chrome, terminals, GTK and bar widgets; the artwork stays cyberpunk until
-  you use Tint wallpaper, Tint login art or Tint boot art.
+  the chrome, terminals, GTK, bar widgets and (on 4.6) the greetd splash; the
+  wallpaper and the legacy SDDM/Plymouth art stay cyberpunk until you use Tint
+  wallpaper, Tint login art or Tint boot art.
 - **Artwork**: build a duotone still from the current wallpaper (a video
   frame or an image, falling back to `Glitch.jpg`) using the live
   Background/Accent (**Tint wallpaper**), or restore the wallpaper that was
-  active before. **Tint login art** optionally recolors the SDDM greeter
+  active before. **Tint login art** optionally recolors the 4.5 SDDM greeter
   backdrop/still/frame and keeps a backup for **Restore login**; Plymouth boot
-  artwork stays cyberpunk because changing it needs an initramfs rebuild.
-  Requires ImageMagick, which the installer adds.
+  artwork stays cyberpunk because changing it needs an initramfs rebuild. On
+  4.6 the greetd splash follows the theme palette automatically and has no
+  separate artwork to tint. Requires ImageMagick, which the installer adds.
 - **Actions**: live wallpaper toggle, UI sound toggle, live terminal/Cava
   palette toggle, diagnose, verify pins, repair bar, logs.
 - **Weather**: automatic location consent, with the same privacy default as the
@@ -514,8 +526,9 @@ vp-theme.sh import ~/night-shift.json "Night Shift Copy"
 | VS Code / Chromium | Theme files update live; reload the window or app |
 | btop / fastfetch | Re-read their theme file on next launch |
 
-The installer still owns Plymouth/SDDM. Palette artwork is opt-in through the
-Tint controls because boot art changes need sudo and an initramfs rebuild.
+The installer owns the login/boot theme: the greetd palette on 4.6, the
+SDDM/Plymouth artwork on 4.5. Palette artwork is opt-in through the Tint
+controls because legacy boot art changes need sudo and an initramfs rebuild.
 
 ### Weather Location
 
@@ -536,8 +549,8 @@ A city you set always wins over auto-detection.
 The six theme bar widgets expose a screen-reader name, role and description
 (clock, weather, CPU temperature, microphone, menu, tools), and the panels
 name their fields and buttons. `reducedMotion` above removes cosmetic travel
-without removing the effects, and the SDDM greeter labels the password field
-for the selected account.
+without removing the effects, and the 4.5 SDDM greeter labels the password
+field for the selected account.
 
 ### Memory
 
@@ -632,7 +645,7 @@ The uninstaller will:
 1. Switch to the default Omarchy theme
 2. Remove all Virtual Paradise files
 3. Restore backups of your original configs
-4. Remove the SDDM login theme and restore the previous theme selection (if sudo available)
+4. Remove the legacy SDDM/Plymouth theme and restore the previous selection (if sudo available); on 4.6 the fallback theme refreshes the greetd splash
 5. Disable systemd timers
 6. Leave a snapshot in `~/.local/state/virtual-paradise/uninstall-backup-<timestamp>/`
 
@@ -656,9 +669,9 @@ default.
 
 ### Running Tests
 
-The test suite has thirty test cases and 588 assertions; optional tools
+The test suite has thirty-one test cases and 613 assertions; optional tools
 (`shellcheck`, `qmllint`, `hyprctl`) enable extra checks when present, so the
-exact count varies between machines (588 with `shellcheck` and `qmllint`). It
+exact count varies between machines (613 with `shellcheck` and `qmllint`). It
 runs in a sandbox and never touches your real system.
 
 ```bash
@@ -699,6 +712,7 @@ Test cases:
 - **TC-28**: Fork drift, 4.5 parity (indicators, WallClock, titlebar colour, retired bell) and the documented tree
 - **TC-29**: Motion, privacy, accessibility and multi-user login (shared frame clock, reduced motion, weather consent, screen-reader labels, SDDM account chips)
 - **TC-30**: Settings panel and UI sound (bar options, weather consent, diagnose/verify/repair/logs, `vp-sound.sh toggle`)
+- **TC-31**: Omarchy 4.6 greetd splash (theme `splash_*` roles, native-vs-legacy detection, color publish/verify, `--boot-only`/`--no-autologin`, legacy fallback)
 
 ### Project Structure
 
@@ -721,13 +735,13 @@ virtual-paradise/
 ├── lib/
 │   ├── file-ops.sh            # Backup/restore helpers
 │   ├── install-helpers.sh     # Logging, privilege, sync and backup helpers
-│   ├── omarchy-env.sh         # Omarchy environment resolution
+│   ├── omarchy-env.sh         # Omarchy environment/native-splash detection
 │   ├── plugin-overrides.sh    # Override layer implementation
 │   ├── shell-layout.sh        # Three-way shell.json ownership rules
 │   ├── post-update-hook.sh    # Bar repair and override re-apply after updates
-│   ├── plymouth.sh             # Plymouth theme install/remove/legacy repair
-│   ├── sddm.sh                # SDDM theme install/remove/legacy repair
-│   ├── step-boot.sh           # SDDM/Plymouth/UKI install step
+│   ├── plymouth.sh             # Legacy (4.5) Plymouth theme install/remove
+│   ├── sddm.sh                # Legacy (4.5) SDDM theme install/remove
+│   ├── step-boot.sh           # Greetd splash (4.6) or SDDM/Plymouth/UKI (4.5)
 │   ├── step-plugins.sh        # Plugin sync/enable/override step
 │   ├── step-shell.sh          # Shell rc, window rules and fcitx step
 │   ├── system.sh              # Hardware detection
@@ -735,8 +749,8 @@ virtual-paradise/
 ├── micro/                # Micro editor theme
 ├── overrides/            # Plugin overrides (QML patches)
 ├── plugins/              # Theme plugins (widgets, panels, overlays, services)
-├── plymouth/             # Plymouth boot splash (standalone, self-contained)
-├── sddm/                 # SDDM login theme (standalone, self-contained)
+├── plymouth/             # Legacy (4.5) Plymouth boot splash, standalone
+├── sddm/                 # Legacy (4.5) SDDM login theme, standalone
 ├── shell/                # shell.json template, zshrc
 ├── sounds/               # Login/lock/unlock/notify/error blips
 ├── systemd/              # Systemd unit files

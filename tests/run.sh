@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Virtual Paradise test suite.
+# shellcheck disable=SC2034
 #
 #   ./tests/run.sh            run everything
 #   ./tests/run.sh tc2 tc4    run only the named cases
 #
-# Cases are numbered TC-1..TC-28 and each maps to one numbered section of the
+# Cases are numbered TC-1..TC-31 and each maps to one numbered section of the
 # README's test matrix, so the two cannot drift apart silently.
 
 set -uo pipefail
@@ -1426,8 +1427,14 @@ if want tc12; then
   cp "$REPO_DIR/config/terminal/ghostty.conf" "$theme/ghostty.conf"
   cp "$REPO_DIR/config/gtk.css" "$theme/config/gtk.css"
 
+  # Keep the real session out of this test: with the real `omarchy` on PATH the
+  # switcher would refresh the live theme and talk to the running shell, which
+  # can wait on the live theme lock and makes the test depend on the desktop.
+  mkdir -p "$root/bin"
+  build_shims "$root/bin"
   run_switcher() {
-    HOME="$home" XDG_CONFIG_HOME="$home/.config" \
+    PATH="$root/bin:$PATH" SHIM_LOG="$root/shim.log" \
+      HOME="$home" XDG_CONFIG_HOME="$home/.config" \
       bash "$REPO_DIR/bin/theme-switcher.sh" "$@" >"$root/switch.log" 2>&1
   }
 
@@ -1445,6 +1452,12 @@ if want tc12; then
     "$(grep -q '^green = "#a6e3a1"' "$theme/colors.toml" && echo 0 || echo 1)"
   check "the semantic background role followed the variant" \
     "$(grep -q '^bg = "#1e1e2e"' "$theme/colors.toml" && echo 0 || echo 1)"
+  check "the greetd splash accent followed the variant" \
+    "$(grep -q '^splash_accent = "#89b4fa"' "$theme/colors.toml" && echo 0 || echo 1)"
+  check "the greetd splash background followed the variant" \
+    "$(grep -q '^splash_background = "#1e1e2e"' "$theme/colors.toml" && echo 0 || echo 1)"
+  check "the greetd splash error followed the variant" \
+    "$(grep -q '^splash_error = "#f38ba8"' "$theme/colors.toml" && echo 0 || echo 1)"
 
   listout=$(HOME="$home" XDG_CONFIG_HOME="$home/.config" bash "$REPO_DIR/bin/theme-switcher.sh" list 2>&1)
   check "the switcher lists the Omarchy palettes" \
@@ -1469,6 +1482,11 @@ PY
   check "custom background and text are applied" \
     "$(grep -q '^background = "#0a0b0c"' "$theme/colors.toml" \
       && grep -q '^foreground = "#ddeeff"' "$theme/colors.toml" && echo 0 || echo 1)"
+  check "the greetd splash follows a custom palette" \
+    "$(grep -q '^splash_accent = "#12ab34"' "$theme/colors.toml" \
+      && grep -q '^splash_background = "#0a0b0c"' "$theme/colors.toml" \
+      && grep -q '^splash_foreground = "#ddeeff"' "$theme/colors.toml" \
+      && grep -q '^splash_error = "#667788"' "$theme/colors.toml" && echo 0 || echo 1)"
   python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); raise SystemExit(0 if d.get("name")=="custom" and d.get("accent")=="#12ab34" and d.get("secondary")=="#223344" and d.get("hot")=="#667788" and d.get("background")=="#0a0b0c" and d.get("foreground")=="#ddeeff" else 1)' \
     "$home/.local/state/virtual-paradise/palette.json"
   check "the custom palette records every role" $?
@@ -3702,6 +3720,194 @@ EOF
   calls=$(grep -c 'restart shell' "$restart_root/restart.log" 2>/dev/null || echo 0)
   check "concurrent restarts collapse to one" \
     "$([[ "$calls" == 1 ]] && echo 0 || echo 1)" "calls=$calls"
+fi
+
+# ─────────────────────────────────────────────────────────────────────────────
+# TC-31  Omarchy 4.6 greetd splash: theme colors, live path, safe fallback.
+#
+# 4.6 replaced SDDM/Plymouth with greetd and its own splash. The rice supplies
+# the palette through colors.toml's splash_* keys; Omarchy publishes it with
+# omarchy-theme-set-splash. Omarchy <=4.5 must keep the SDDM/Plymouth path.
+# ─────────────────────────────────────────────────────────────────────────────
+if want tc31; then
+  section "TC-31  Omarchy 4.6 greetd splash"
+
+  root="$(new_sandbox tc31)"
+
+  check "the suite redirects the splash writer into the sandbox" \
+    "$([[ ${OMARCHY_SPLASH_COLORS_PATH:-} == "$SANDBOX/"* \
+      && $(command -v omarchy-theme-set-splash-colors) == "$SANDBOX/bin/omarchy-theme-set-splash-colors" ]] \
+      && echo 0 || echo 1)" \
+    "${OMARCHY_SPLASH_COLORS_PATH:-unset} $(command -v omarchy-theme-set-splash-colors 2>/dev/null || echo missing)"
+
+  splash_keys=(splash_background splash_foreground splash_accent splash_error)
+  for key in "${splash_keys[@]}"; do
+    check "colors.toml defines $key as #rrggbb" \
+      "$(grep -qE "^${key} = \"#[0-9a-f]{6}\"" "$REPO_DIR/theme/colors.toml" && echo 0 || echo 1)"
+  done
+
+  check "the splash roles mirror the desktop roles" \
+    "$(grep -q '^splash_background = "#0f081d"' "$REPO_DIR/theme/colors.toml" \
+      && grep -q '^splash_foreground = "#eafbfa"' "$REPO_DIR/theme/colors.toml" \
+      && grep -q '^splash_accent = "#00ffdd"' "$REPO_DIR/theme/colors.toml" \
+      && grep -q '^splash_error = "#ff0055"' "$REPO_DIR/theme/colors.toml" && echo 0 || echo 1)"
+
+  # Detection: a 4.6 tree has the writer and the greeter; an older tree must
+  # fall back to SDDM/Plymouth rather than calling a missing command.
+  native_root="$root/native-omarchy"
+  mkdir -p "$native_root/bin" "$native_root/default/splash"
+  : >"$native_root/bin/omarchy-theme-set-splash"
+  chmod +x "$native_root/bin/omarchy-theme-set-splash"
+  : >"$native_root/default/splash/greeter"
+
+  detected="$(OMARCHY_PATH="$native_root" bash -c '. "$1/lib/omarchy-env.sh"; omarchy_has_native_splash && echo yes || echo no' _ "$REPO_DIR")"
+  check "a 4.6 Omarchy tree is detected as native splash (got $detected)" \
+    "$([[ $detected == yes ]] && echo 0 || echo 1)"
+  detected="$(OMARCHY_PATH="$root/empty-omarchy" bash -c '. "$1/lib/omarchy-env.sh"; omarchy_has_native_splash && echo yes || echo no' _ "$REPO_DIR")"
+  check "an older Omarchy tree keeps the legacy path (got $detected)" \
+    "$([[ $detected == no ]] && echo 0 || echo 1)"
+
+  # Resolution must match the writer: splash_* first, then the desktop role.
+  colors_out="$(bash -c '
+    RUN_AS_INSTALL_USER() { "$@"; }
+    omarchy-theme-color() {
+      case "$3" in
+        splash_background) echo "#001122" ;;
+        splash_foreground) echo "#ddeeff" ;;
+        splash_accent) echo "#12ab34" ;;
+        splash_error) echo "#ff0055" ;;
+        *) return 1 ;;
+      esac
+    }
+    . "$1/lib/step-boot.sh"
+    native_splash_expected "$1/theme/colors.toml"
+  ' _ "$REPO_DIR" 2>/dev/null)"
+  expected_splash=$'background=#001122\nforeground=#ddeeff\naccent=#12ab34\nerror=#ff0055'
+  check "native_splash_expected resolves all four keys" \
+    "$([[ $colors_out == "$expected_splash" ]] && echo 0 || echo 1)" "$colors_out"
+
+  # The no-argument path (used by --sddm-only) must find the staged theme.
+  # `omarchy theme current` prints "Virtual Paradise", not the directory slug,
+  # so the resolver must read the staged file rather than ask for that name.
+  staged_home="$root/native-home"
+  mkdir -p "$staged_home/.local/state/omarchy/current/theme"
+  cp "$REPO_DIR/theme/colors.toml" "$staged_home/.local/state/omarchy/current/theme/colors.toml"
+  resolved="$(HOME="$staged_home" bash -c '
+    RUN_AS_INSTALL_USER() { "$@"; }
+    omarchy() { echo "unexpected omarchy call: $*" >&2; return 1; }
+    . "$1/lib/step-boot.sh"
+    native_splash_current_colors
+  ' _ "$REPO_DIR" 2>/dev/null)"
+  check "the no-argument splash refresh resolves the staged theme" \
+    "$([[ $resolved == "$staged_home/.local/state/omarchy/current/theme/colors.toml" ]] && echo 0 || echo 1)" "$resolved"
+
+  # The publish: the stub writes the file the way omarchy-theme-set-splash
+  # does. Matching colors pass; a wrong palette fails instead of claiming
+  # success; a boot-credential failure with a correct login copy is tolerated.
+  splash_case() {
+    local mode="$1" file="$2" repo="$REPO_DIR"
+    (
+      RUN_AS_INSTALL_USER() { "$@"; }
+      log_sub() { :; }; log_warn() { :; }
+      CURRENT_USER="test"
+      omarchy-theme-color() {
+        case "$3" in
+          splash_background) echo "#0f081d" ;;
+          splash_foreground) echo "#eafbfa" ;;
+          splash_accent) echo "#00ffdd" ;;
+          splash_error) echo "#ff00ff" ;;
+          *) return 1 ;;
+        esac
+      }
+      omarchy-theme-set-splash() {
+        case "$mode" in
+          match|failmatch)
+            printf 'background=#0f081d\nforeground=#eafbfa\naccent=#00ffdd\nerror=#ff00ff\n' >"$file"
+            ;;
+          wrong)
+            printf 'background=#000000\nforeground=#eafbfa\naccent=#00ffdd\nerror=#ff00ff\n' >"$file"
+            ;;
+        esac
+        [[ $mode == failmatch ]] && return 1
+        return 0
+      }
+      export OMARCHY_SPLASH_COLORS_PATH="$file"
+      . "$repo/lib/step-boot.sh"
+      REFRESH_NATIVE_SPLASH "$repo/theme/colors.toml"
+      echo "rc=$?"
+    ) 2>/dev/null
+  }
+
+  out="$(splash_case match "$root/splash-match")"
+  check "a matching splash copy verifies" \
+    "$([[ $out == "rc=0" ]] && echo 0 || echo 1)" "$out"
+  out="$(splash_case wrong "$root/splash-wrong")"
+  check "a mismatched splash copy fails" \
+    "$([[ $out == "rc=1" ]] && echo 0 || echo 1)" "$out"
+  out="$(splash_case failmatch "$root/splash-failmatch")"
+  check "a boot-credential failure with the login copy applied is tolerated" \
+    "$([[ $out == "rc=0" ]] && echo 0 || echo 1)" "$out"
+
+  # The native install step must not run the legacy installers or rebuild the
+  # initramfs (the 4.6 splash has no initramfs hook).
+  boot_case() {
+    local boot_only="$1" no_autologin="$2" log="$3" repo="$REPO_DIR" native="$native_root"
+    (
+      export OMARCHY_PATH="$native"
+      RUN_AS_INSTALL_USER() { "$@"; }
+      run_privileged() { "$@"; }
+      log_step() { :; }; log_sub() { :; }; log_warn() { :; }
+      omarchy() { printf '%s\n' "$*" >>"$log"; }
+      . "$repo/lib/omarchy-env.sh"
+      . "$repo/lib/step-boot.sh"
+      INSTALL_SDDM_THEME() { echo sddm >>"$log"; return 0; }
+      INSTALL_PLYMOUTH_THEME() { echo plymouth >>"$log"; return 0; }
+      limine-mkinitcpio() { echo limine >>"$log"; }
+      mkinitcpio() { echo mkinitcpio >>"$log"; }
+      REFRESH_NATIVE_SPLASH() { echo refresh >>"$log"; return 0; }
+      REMOVE_LEGACY_BOOT_THEMES() { :; }
+      ENABLE_BOOT=1
+      BOOT_ONLY="$boot_only"
+      NO_AUTOLOGIN="$no_autologin"
+      TOTAL_STEPS=10
+      CONFIG_DIR="$native/config"
+      THEME_NAME=virtual-paradise
+      THEME_DEST="$native/config/omarchy/themes/virtual-paradise"
+      mkdir -p "$THEME_DEST"
+      cp "$repo/theme/colors.toml" "$THEME_DEST/colors.toml"
+      INSTALL_BOOT_ANIMATIONS
+      echo "rc=$?"
+    )
+  }
+
+  log="$root/boot-only.log"
+  out="$(boot_case 1 0 "$log")"
+  check "--boot-only uses the native splash and succeeds" \
+    "$([[ $out == "rc=0" ]] && echo 0 || echo 1)" "$out"
+  check "--boot-only refreshes the native splash once" \
+    "$(grep -qx 'refresh' "$log" 2>/dev/null && echo 0 || echo 1)"
+  check "--boot-only never calls SDDM, Plymouth or mkinitcpio" \
+    "$([[ -s $log ]] && ! grep -qE '^(sddm|plymouth|limine|mkinitcpio)$' "$log" \
+      && echo 0 || echo 1)" "$(cat "$log" 2>/dev/null)"
+
+  log="$root/full-install.log"
+  out="$(boot_case 0 0 "$log")"
+  check "the full install defers the splash write to after theme activation" \
+    "$([[ $out == "rc=0" && ! -s $log ]] && echo 0 || echo 1)" "$out $(cat "$log" 2>/dev/null)"
+  check "install.sh refreshes the splash after 'omarchy theme set'" \
+    "$(grep -q 'REFRESH_NATIVE_SPLASH "\$THEME_DEST/colors.toml"' "$REPO_DIR/install.sh" && echo 0 || echo 1)"
+
+  log="$root/no-autologin.log"
+  out="$(boot_case 1 1 "$log")"
+  check "--no-autologin uses 'omarchy system login --no-autologin'" \
+    "$(grep -qx 'system login --no-autologin' "$log" 2>/dev/null && echo 0 || echo 1)" "$(cat "$log" 2>/dev/null)"
+  check "the native --no-autologin run still refreshes the splash" \
+    "$(grep -qx 'refresh' "$log" 2>/dev/null && echo 0 || echo 1)"
+
+  check "the installer keeps the SDDM/Plymouth path for older releases" \
+    "$(grep -q 'if omarchy_has_native_splash; then' "$REPO_DIR/lib/step-boot.sh" \
+      && grep -q 'INSTALL_SDDM_THEME' "$REPO_DIR/lib/step-boot.sh" \
+      && grep -q 'INSTALL_PLYMOUTH_THEME' "$REPO_DIR/lib/step-boot.sh" && echo 0 || echo 1)"
 fi
 
 summary

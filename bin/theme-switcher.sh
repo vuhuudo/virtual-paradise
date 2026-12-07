@@ -49,7 +49,7 @@ SECONDARY_KEYS="color1"
 TERTIARY_KEYS="color2 color10 green bright_green"
 WARM_KEYS="color3 color11 yellow bright_yellow"
 PINK_KEYS="color5 color13 magenta bright_magenta"
-HOT_KEYS="red color9 bright_red"
+HOT_KEYS="red color9 bright_red splash_error warning warning_red neon_warning"
 BACKGROUND_KEYS="background color0 selection_foreground bg dark_bg darker_bg lighter_bg"
 FOREGROUND_KEYS="foreground fg light_fg soft_fg bright_fg"
 

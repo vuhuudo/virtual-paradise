@@ -13,6 +13,15 @@ Conventional Commits.
   background in the live wallpaper playlist, without replacing the existing
   seven. Cycle to it with `SUPER + ALT + N`, or pass its path to
   `toggle_live_wallpaper.sh start` to switch directly.
+- **Omarchy 4.6 greetd splash support.** The theme now ships
+  `splash_background`, `splash_foreground`, `splash_accent` and
+  `splash_error`. `omarchy theme set` publishes them through
+  `omarchy-theme-set-splash` to `/var/lib/omarchy/login/colors` (and the boot
+  credential), so the login screen and shutdown icon follow the Miku palette.
+  The installer detects 4.6, removes stale SDDM/Plymouth assets, routes
+  `--boot-only`, `--sddm-only` and `--no-autologin` through the native path,
+  and verifies the published colors. Variant switching keeps the splash in
+  palette on 4.6; 4.5 and older keep the legacy SDDM/Plymouth path.
 
 ### Fixed
 - **Island bar loads on Quickshell 0.3.2.** Removed the `ScreenMoveRemap`
