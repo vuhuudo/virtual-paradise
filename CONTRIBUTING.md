@@ -12,7 +12,9 @@ The suite runs the installer and uninstaller against a throwaway `HOME` with a
 `systemctl` or `pacman`. Anything that reaches the live session has to be in
 that shim list too (`tests/lib.sh`): an unshimmed `omarchy-restart-shell` once
 quit the developer's real shell mid-run. Add new session commands there before
-a test can reach them. If it fails, the failure names the case; run just that
+a test can reach them. `jq` is deliberately *not* shimmed: the omarchy package
+depends on it, the code uses it without a fallback, and the suite runs the
+real one. If it fails, the failure names the case; run just that
 one while iterating:
 
 ```bash

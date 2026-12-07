@@ -175,9 +175,16 @@ fi
 rm -f "$HOME/.local/state/virtual-paradise/shell-layout.applied.json"
 snapshot "$CONFIG_DIR/omarchy/themes/$THEME_NAME"
 rm -rf "$CONFIG_DIR/omarchy/themes/$THEME_NAME"
-# The wallpapers were moved out of the theme directory so Omarchy does not
-# copy ~160 MB of video on every theme switch. Remove them from both places.
-rm -rf "$CONFIG_DIR/omarchy/backgrounds/$THEME_NAME"
+# Only the wallpapers the installer placed (its .vp-files manifest): the
+# README invites users to keep their own in this directory too.
+wallpapers="$CONFIG_DIR/omarchy/backgrounds/$THEME_NAME"
+if [[ -f "$wallpapers/.vp-files" ]]; then
+  while IFS= read -r wallpaper; do
+    [[ -n $wallpaper ]] && rm -f "$wallpapers/$wallpaper"
+  done <"$wallpapers/.vp-files"
+  rm -f "$wallpapers/.vp-files"
+fi
+rmdir "$wallpapers" 2>/dev/null || true
 rm -f "$CONFIG_DIR/omarchy/hooks/theme-set.d/virtual-paradise.sh"
 rm -f "$CONFIG_DIR/omarchy/hooks/post-update.d/virtual-paradise.sh"
 
@@ -215,7 +222,8 @@ rm -f "$HOME/.local/state/virtual-paradise/overrides.state" \
       "$HOME/.local/state/virtual-paradise/current_variant" \
       "$HOME/.local/state/virtual-paradise/current_live_wallpaper" \
       "$HOME/.local/state/virtual-paradise/cooler_boost" \
-      "$HOME/.local/state/virtual-paradise/theme-variant-map"
+      "$HOME/.local/state/virtual-paradise/theme-variant-map" \
+      "$HOME/.local/state/virtual-paradise/zshrc.installed"
 rm -f /tmp/cooler_boost_state 2>/dev/null || true
 rm -rf "$HOME/.local/state/virtual-paradise/plugin-backups" \
        "$HOME/.local/state/virtual-paradise/theme-variant-orig"

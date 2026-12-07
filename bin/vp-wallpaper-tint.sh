@@ -116,9 +116,6 @@ fi
 if [[ -z $source || ! -f $source ]]; then
   source="$HOME/.config/omarchy/themes/virtual-paradise/preview.jpg"
 fi
-if [[ ! -f $source ]]; then
-  source="$HOME/.local/share/virtual-paradise/backgrounds/Glitch.jpg"
-fi
 [[ -f $source ]] || {
   echo "Could not find a wallpaper frame to tint." >&2
   exit 1

@@ -226,7 +226,7 @@ jobs:
           # and TC-2's diff -q fail for reasons that have nothing to do with the
           # theme.
           pacman -S --noconfirm \
-            zsh bash python systemd shellcheck foot lua rsync diffutils
+            zsh bash python systemd shellcheck foot lua rsync diffutils jq
 
       - name: Run test suite
         run: |

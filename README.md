@@ -14,7 +14,7 @@
 [![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=arch-linux&logoColor=white)](https://archlinux.org)
 [![Omarchy 4.6+](https://img.shields.io/badge/Omarchy-4.6%2B-8A2BE2?style=flat-square)](https://omarchy.org)
 [![Hyprland](https://img.shields.io/badge/Hyprland-Wayland-00ffdd?style=flat-square)](https://hyprland.org)
-[![Tests](https://img.shields.io/badge/tests-581%20passed-00ff88?style=flat-square)](tests/)
+[![Tests](https://img.shields.io/badge/tests-589%20passed-00ff88?style=flat-square)](tests/)
 [![License](https://img.shields.io/badge/license-MIT-ffe066?style=flat-square)](LICENSE)
 [![Version](https://img.shields.io/badge/version-2.0.0-ff00ff?style=flat-square)](VERSION)
 
@@ -125,7 +125,8 @@ Idempotent, XDG-compliant, and respects your existing config:
 - Detects hardware and installs vendor-specific fan control (MSI, ASUS, Acer, Lenovo, ...)
 - Supports `--user-only` for sudo-free installs (an installed island bar is kept as it is)
 - Supports `--no-boot` to skip the login splash setup, `--boot-only` to refresh only that
-- Preserves a customised `shell.json` unless `--force-shell-layout` is passed
+- Preserves a customised `shell.json` unless `--force-shell-layout` is passed, and a `~/.zshrc` you edited since the last install
+- A `sudo` run hands back ownership of only the files it wrote
 - Cleans up after older releases: retired plugins, scripts and the Omarchy 4.5 SDDM/Plymouth themes of Virtual☆Paradise 1.x
 
 ### 🛡️ Override Layer
@@ -443,11 +444,11 @@ shimmer, the ramp-sampled bloom and the scale pop. It is opt-in; set it to
 the hover chrome, so the bar can be made completely still with one key.
 
 `reducedMotion` keeps the same colours and chrome but stops cosmetic travel:
-the rim gradient and the two gap canvases become still, and the hover pulse
-and pop are skipped. The two gap effects also share one 16 ms frame clock
-instead of running a timer each, so an idle bar wakes the shell once per frame
-rather than twice. `VP_REDUCED_MOTION=1` in the shell's environment does the
-same when a key cannot be added.
+the rim spin, the hex drift, the gap comets and the rim spark stand still, and
+the hover pulse and pop are skipped. All of that ambient motion runs on one
+30 Hz clock in the bar (it ran at the display rate before), and a hidden bar
+does not tick at all. `VP_REDUCED_MOTION=1` in the shell's environment does
+the same when a key cannot be added.
 
 The shipped layout keeps the islands balanced: indicators only take space
 while one is active, the active-window label is capped at 180px, and the right
@@ -663,7 +664,7 @@ systemctl --user disable paradise-audio-watchdog.timer
 
 The uninstaller will:
 1. Switch to a stock Omarchy theme (which also recolors the greetd splash)
-2. Remove all Virtual☆Paradise files, plugins, hooks and its menu rows
+2. Remove all Virtual☆Paradise files, plugins, hooks and its menu rows (wallpapers you added to `~/.config/omarchy/backgrounds/virtual-paradise/` stay)
 3. Restore backups of your original configs
 4. Remove the SDDM/Plymouth themes an older 1.x release left behind (if sudo is available)
 5. Disable the systemd timers
@@ -689,9 +690,9 @@ default.
 
 ### Running Tests
 
-The test suite has thirty-two test cases and 581 assertions; optional
+The test suite has thirty-two test cases and 589 assertions; optional
 tools (`shellcheck`, `qmllint`, `luac`, `hyprctl`) enable extra checks when
-present, so the exact count varies between machines (581 with all of
+present, so the exact count varies between machines (589 with all of
 them on an Omarchy 4.6 machine). It runs in a sandbox HOME with shims for
 every command that could reach the live session, and never touches your real
 system.
@@ -706,8 +707,8 @@ system.
 Test cases:
 - **TC-1**: Static analysis (shellcheck, bash -n, Lua/Python/JSON/TOML validation, qmllint)
 - **TC-2**: Override layer (entry point resolution, state tracking, idempotent patches)
-- **TC-3**: Installer idempotency (no drift on repeated runs)
-- **TC-4**: Uninstaller (restores backups, removes files)
+- **TC-3**: Installer idempotency (no drift on repeated runs, an edited `~/.zshrc` survives)
+- **TC-4**: Uninstaller (restores backups, removes its files, keeps your own wallpapers)
 - **TC-5**: XDG compliance (respects `XDG_CONFIG_HOME`)
 - **TC-6**: shell-default.json (never fakes pristine snapshot)
 - **TC-7**: User config restoration (zshrc, ghostty, fcitx5, micro)
@@ -715,14 +716,14 @@ Test cases:
 - **TC-9**: One wallpaper (original encode, no switcher left behind)
 - **TC-10**: Omarchy menu rows (marker block, 4.6 JSONC parsing, user rows kept, uninstall)
 - **TC-11**: Legacy login/boot cleanup (1.x SDDM/Plymouth leftovers removed, foreign files kept)
-- **TC-12**: Theme variants (every palette-carrying file stays in sync, readable selection, reset)
+- **TC-12**: Theme variants (every palette-carrying file stays in sync, no chained colour replacement, readable selection, reset)
 - **TC-13**: Responsive typography and display layout (no pinned font size, no monitor rules)
 - **TC-14**: Omarchy environment (the installer works with a reset environment)
 - **TC-15**: Hyprland config permissions (the compositor can read every file)
 - **TC-16**: Boot and login performance (no wallpapers in the theme, cached banner)
 - **TC-17**: Shell layout ownership (custom `shell.json` survives a round-trip)
 - **TC-18**: Post-update repair hook (bar repair, host fallback, no layout rewrite)
-- **TC-19**: Stability guards (no tray patch, unit conditions, plugin fallback)
+- **TC-19**: Stability guards (no tray patch, unit conditions, plugin fallback, audio watchdog spares a live daemon)
 - **TC-20**: Hover glow (effect ships, follows the toggle, hides while dragging)
 - **TC-21**: Island chrome and gap effects (hex underlay, glass fill, comet stream)
 - **TC-22**: Rotating gradient chrome (bar rim, bloom and menu border share one spin)

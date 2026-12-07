@@ -62,6 +62,13 @@ while IFS=$'\t' read -r path state; do
   if [[ $state == "ok" ]]; then
     continue
   fi
+  # Nothing listens on it: a socket left by a daemon that crashed or was
+  # killed, often under an older build id. Not a reason to kill the live one.
+  if [[ $state == "ConnectionRefusedError" || $state == "FileNotFoundError" ]]; then
+    printf 'watchdog: removing stale socket %s\n' "$(basename "$path")" >&2
+    rm -f "$path"
+    continue
+  fi
   bad=1
   printf 'watchdog: %s -> %s\n' "$(basename "$path")" "$state" >&2
 done <<<"$report"

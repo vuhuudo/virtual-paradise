@@ -88,6 +88,23 @@ clean up what 1.x left behind.
   `light_foreground`, `bright_foreground`) and trailing newlines, so
   `omarchy-theme-color` reads the final border key and generated configs use
   the rice palette.
+- **Picking a palette could produce the wrong colours.** `theme-switcher.sh`
+  replaced each old colour with its own `sed` pass, so a new colour equal to
+  another role's old one was replaced again (accent `ff00ff` with secondary
+  `123456` came out `123456`). Both passes now run in one `sed` through
+  placeholders.
+- **Uninstall deleted your own wallpapers.** It removed the whole
+  `backgrounds/virtual-paradise` directory; now only the files in the
+  installer's manifest go.
+- **`sudo ./install.sh` took over all of `~/.local`**, including rootless
+  Podman/Distrobox storage owned by mapped sub-UIDs. It hands back only the
+  theme's own directories.
+- **Re-installing overwrote an edited `~/.zshrc`.** It is replaced only while
+  it still matches what the last install wrote.
+- **The audio watchdog killed a healthy daemon** whenever a socket from a
+  crashed older build was left behind; such a socket is now just removed.
+- **The theme hook rebuilt bat's cache (~0.7 s) on every theme switch**; it now
+  rebuilds only when the bat theme file changes.
 - **Test suite touched the live session.** `omarchy-restart-shell`,
   `gsettings`, `pkill` and `quickshell` were not shimmed: a hook test quit the
   developer's real shell. They are shimmed now.
@@ -113,7 +130,13 @@ clean up what 1.x left behind.
   with its smoothing rescaled so the bars rise and fall at the same speed; the
   per-bar height animation is gone, and the idle wave stands still when
   nothing is playing.
-- **Leaner installer.** `install.sh` is 938 lines instead of 1,393: orphaned
+- **One home for the tool themes.** Yazi, Bat, tmux, GTK and fastfetch's
+  `config.jsonc` are installed by the theme-set hook only (activation runs
+  it); the installer no longer carries a second copy of that logic.
+- **jq without fallbacks.** The omarchy package depends on jq, so the python3
+  and sed fallbacks around it are gone, and the test suite runs the real jq.
+- `bin/curtain_transition.qml` (the old live-wallpaper curtain) is removed.
+- **Leaner installer.** `install.sh` is ~940 lines instead of 1,393: orphaned
   comments from functions moved to `lib/`, an add-then-remove of an
   autostart line, and repeated backup blocks are gone. The plugin step
   defines the external plugins once, reads `omarchy plugin list` once per
@@ -138,10 +161,8 @@ clean up what 1.x left behind.
   ~800 tokens into every session), static-analysis, second-opinion and the
   full 14-skill Qt plugin are removed. `--no-agent` skips the step,
   `--agent-only` runs only it; `lib/step-agent.sh` holds the list.
-- **Hatsune Miku live wallpaper.** Added `Miku_hatsune.mp4` as an eighth
-  background in the live wallpaper playlist, without replacing the existing
-  seven. Cycle to it with `SUPER + ALT + N`, or pass its path to
-  `toggle_live_wallpaper.sh start` to switch directly.
+- **Hatsune Miku live wallpaper.** `Miku_hatsune.mp4` (2560×1438, 60 fps) is
+  the theme's wallpaper, played by Omarchy's own background engine.
 - **Omarchy 4.6 greetd splash support.** The theme now ships
   `splash_background`, `splash_foreground`, `splash_accent` and
   `splash_error`. `omarchy theme set` publishes them through

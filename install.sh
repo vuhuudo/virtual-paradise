@@ -540,7 +540,7 @@ rm -f \
   "$LOCAL_BIN"/{format-docx-vn.py,format-docx,vn-docx,logout_splash.qml,memory_detail_notify.sh} \
   "$LOCAL_BIN"/{toggle_btop.sh,vp-effects.sh,ambient_glitch.qml,scanline_overlay.qml} \
   "$LOCAL_BIN"/{vp_death_daemon.sh,vp_death_daemon.qml,vp-login-art.sh,vp-plymouth-art.sh} \
-  "$LOCAL_BIN"/toggle_live_wallpaper.sh \
+  "$LOCAL_BIN"/toggle_live_wallpaper.sh "$LOCAL_BIN"/curtain_transition.qml \
   2>/dev/null || true
 
 if [[ -d "$REPO_DIR/bin" ]]; then
@@ -604,9 +604,12 @@ if [[ -f "$REPO_DIR/bin/update-plugins.sh" ]]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 7. Component themes (Cava, btop, fastfetch, Micro, Yazi, Bat, tmux, GTK, Qt)
+# 7. Component themes (Cava, btop, fastfetch logos, Micro, Qt, sounds)
 # ------------------------------------------------------------------------------
-log_step "7" "$TOTAL_STEPS" "Installing Cava, Btop, Fastfetch, Micro, Yazi, Bat & tmux theme profiles..."
+# Yazi, Bat, tmux, GTK and fastfetch's config.jsonc follow the active theme, so
+# the theme-set hook installs them (and restores them when the theme is left);
+# activation at the end of this run triggers it.
+log_step "7" "$TOTAL_STEPS" "Installing Cava, Btop, Fastfetch, Micro & Qt theme profiles..."
 
 # Copy a config the user may already have, keeping their original once as
 # <file>.paradise.bak so uninstall.sh can put it back.
@@ -625,53 +628,14 @@ install_with_backup() {
 [[ -f "$REPO_DIR/theme/btop.theme" ]] \
   && cp "$REPO_DIR/theme/btop.theme" "$CONFIG_DIR/btop/themes/virtual-paradise.theme"
 
-# fastfetch only reads config.jsonc; virtual-paradise.jsonc is the source the
-# theme hook re-applies on every switch.
-if [[ -d "$REPO_DIR/fastfetch" ]]; then
-  cp -R "$REPO_DIR/fastfetch"/. "$CONFIG_DIR/fastfetch/"
-  install_with_backup "$CONFIG_DIR/fastfetch/virtual-paradise.jsonc" "$CONFIG_DIR/fastfetch/config.jsonc"
-fi
+# fastfetch's logos and virtual-paradise.jsonc, which the theme hook turns into
+# config.jsonc.
+[[ -d "$REPO_DIR/fastfetch" ]] && cp -R "$REPO_DIR/fastfetch"/. "$CONFIG_DIR/fastfetch/"
 
 install_with_backup "$REPO_DIR/micro/settings.json" "$CONFIG_DIR/micro/settings.json"
 [[ -d "$REPO_DIR/micro/colorschemes" ]] \
   && cp -R "$REPO_DIR/micro/colorschemes"/. "$CONFIG_DIR/micro/colorschemes/"
 
-install_with_backup "$REPO_DIR/config/yazi/theme.toml" "$CONFIG_DIR/yazi/theme.toml"
-
-# Bat: the theme file is additive; the cache rebuild is what makes bat see it.
-if [[ -d "$REPO_DIR/config/bat/themes" ]]; then
-  mkdir -p "$CONFIG_DIR/bat/themes"
-  cp -R "$REPO_DIR/config/bat/themes"/. "$CONFIG_DIR/bat/themes/" 2>/dev/null || true
-  command -v bat >/dev/null 2>&1 && RUN_AS_INSTALL_USER bat cache --build >/dev/null 2>&1 || true
-fi
-
-# tmux: install the palette and source it from the user's tmux.conf behind a
-# marker, so uninstall can strip it again. Omarchy's own tmux.conf keeps its
-# ANSI colours; this only adds the status bar palette.
-if [[ -f "$REPO_DIR/config/tmux/paradise.conf" ]]; then
-  mkdir -p "$CONFIG_DIR/tmux"
-  cp "$REPO_DIR/config/tmux/paradise.conf" "$CONFIG_DIR/tmux/paradise.conf"
-  if [[ -f "$CONFIG_DIR/tmux/tmux.conf" ]] \
-    && ! grep -q 'Virtual☆Paradise tmux theme' "$CONFIG_DIR/tmux/tmux.conf"; then
-    [[ -f "$CONFIG_DIR/tmux/tmux.conf.paradise.bak" ]] \
-      || cp "$CONFIG_DIR/tmux/tmux.conf" "$CONFIG_DIR/tmux/tmux.conf.paradise.bak" 2>/dev/null || true
-    printf '\n# Virtual☆Paradise tmux theme (managed by install.sh; remove this block to opt out)\nsource-file %s\n' \
-      "$CONFIG_DIR/tmux/paradise.conf" >> "$CONFIG_DIR/tmux/tmux.conf"
-  fi
-fi
-
-# GTK 3/4 (Nautilus, dialogs, libadwaita). The pre-theme CSS is kept as
-# gtk.css.bak_default for the theme hook and the uninstaller.
-if [[ -f "$REPO_DIR/config/gtk.css" ]]; then
-  for gtk_dir in gtk-4.0 gtk-3.0; do
-    mkdir -p "$CONFIG_DIR/$gtk_dir"
-    if [[ -f "$CONFIG_DIR/$gtk_dir/gtk.css" && ! -f "$CONFIG_DIR/$gtk_dir/gtk.css.bak_default" ]]; then
-      cp "$CONFIG_DIR/$gtk_dir/gtk.css" "$CONFIG_DIR/$gtk_dir/gtk.css.bak_default" 2>/dev/null || true
-    fi
-    cp "$REPO_DIR/config/gtk.css" "$CONFIG_DIR/$gtk_dir/gtk.css"
-  done
-  unset gtk_dir
-fi
 # The Tela icon set is applied by the theme hook: Omarchy 4.6 resets GNOME's
 # icon theme to Adwaita on every theme switch, and the hook runs after that.
 
@@ -686,7 +650,7 @@ if [[ -d "$REPO_DIR/sounds" ]]; then
   mkdir -p "$HOME/.local/share/sounds/virtual-paradise"
   cp "$REPO_DIR/sounds"/*.oga "$HOME/.local/share/sounds/virtual-paradise/" 2>/dev/null || true
 fi
-log_sub "Component themes installed (Cava, Btop, Fastfetch, Micro, Yazi, Bat, tmux, GTK/Nautilus, Qt)"
+log_sub "Component themes installed (Cava, Btop, Fastfetch, Micro, Qt)"
 
 # ------------------------------------------------------------------------------
 # 8. The Omarchy theme, wallpapers, hooks & systemd units
@@ -837,11 +801,19 @@ if [[ ! -d "$HOME/.oh-my-zsh/custom/plugins/zsh-completions" ]]; then
   git clone --depth=1 https://github.com/zsh-users/zsh-completions.git "$HOME/.oh-my-zsh/custom/plugins/zsh-completions" >/dev/null 2>&1 || true
 fi
 
-# 10.2 The rice's zshrc
+# 10.2 The rice's zshrc. Same rule as shell.json: a ~/.zshrc edited since the
+# last install is the user's and is kept, not overwritten.
+zshrc_installed="$VP_HOME_STATE/zshrc.installed"
+zshrc_ours=0
 if [[ -f "$REPO_DIR/shell/zshrc" ]]; then
-  [[ -f "$HOME/.zshrc" ]] && cp "$HOME/.zshrc" "$HOME/.zshrc.bak.$BACKUP_TIMESTAMP" 2>/dev/null || true
-  cp "$REPO_DIR/shell/zshrc" "$HOME/.zshrc"
-  log_sub "Synchronized ~/.zshrc"
+  if [[ -f "$HOME/.zshrc" && -f $zshrc_installed ]] && ! cmp -s "$HOME/.zshrc" "$zshrc_installed"; then
+    log_warn "$HOME/.zshrc was edited since the last install; keeping it. The theme's version is $REPO_DIR/shell/zshrc."
+  else
+    [[ -f "$HOME/.zshrc" ]] && cp "$HOME/.zshrc" "$HOME/.zshrc.bak.$BACKUP_TIMESTAMP" 2>/dev/null || true
+    cp "$REPO_DIR/shell/zshrc" "$HOME/.zshrc"
+    zshrc_ours=1
+    log_sub "Synchronized ~/.zshrc"
+  fi
 fi
 
 # Backups are timestamped per run, so repeated installs pile up. The OLDEST
@@ -909,6 +881,8 @@ fi
 
 configure_shell_file "$HOME/.bashrc"
 configure_shell_file "$HOME/.zshrc"
+# Remember what this run installed, so the next run can tell a user's edit.
+(( zshrc_ours == 1 )) && cp "$HOME/.zshrc" "$zshrc_installed" 2>/dev/null || true
 
 if command -v zsh &>/dev/null && [[ -f "$HOME/.zshrc" ]]; then
   zsh -c "zcompile ~/.zshrc" 2>/dev/null || true

@@ -29,7 +29,7 @@ Các chế độ:
 | `./install.sh --hook` | Chỉ áp override + layout (cho script) |
 | `./install.sh diagnose` | Xuất báo cáo chẩn đoán, không ghi gì |
 
-Installer **idempotent**: chạy lại nhiều lần vẫn hội tụ, có backup và gỡ sạch được. Khi nâng cấp từ 1.x, installer tự dọn: plugin đã nghỉ hưu (hyprmoncfg, notification bell), script cũ trong `~/.local/bin`, và theme SDDM/Plymouth mà bản 1.x cài trên Omarchy 4.5.
+Installer **idempotent**: chạy lại nhiều lần vẫn hội tụ, có backup và gỡ sạch được. `~/.zshrc` bạn đã sửa sau lần cài trước được giữ nguyên, và uninstall không xoá wallpaper bạn tự thêm. Khi nâng cấp từ 1.x, installer tự dọn: plugin đã nghỉ hưu (hyprmoncfg, notification bell), script cũ trong `~/.local/bin`, và theme SDDM/Plymouth mà bản 1.x cài trên Omarchy 4.5.
 
 ## Tính năng chính
 
@@ -66,7 +66,6 @@ Uninstaller để nguyên Claude Code và skill của bạn.
 | Phím | Việc |
 |---|---|
 | `SUPER + ALT + Q` | Rice layout (fastfetch, btop, momoisay, Cava, Matrix) |
-| `SUPER + ALT + SHIFT + N` | Wallpaper động trước |
 | `SUPER + ALT + C` | Bật/tắt Cooler Boost |
 | `SUPER + SHIFT + K` | Cast màn hình |
 | `SUPER + Q` / `SUPER + W` | Đóng cửa sổ kiểu glitch death |

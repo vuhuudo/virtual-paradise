@@ -28,6 +28,9 @@ stack and everything that existed only for it goes.
       formatter, Copilot/VS Code defaults.
 - [x] Fix the cursor-server race, the growing Bluetooth patch, the
       `--user-only` bar swap and the test suite reaching the live shell.
+- [x] Audit pass: chained palette replacement, uninstall keeping user
+      wallpapers, scoped `sudo` chown, edited `~/.zshrc` kept, audio watchdog
+      stale sockets, one home for tool themes, jq without fallbacks.
 - [x] Version 2.0.0.
 
 ### Next

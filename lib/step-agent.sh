@@ -220,7 +220,6 @@ vp_agent_reach_sync() {
 INSTALL_AGENT_TOOLKIT() {
   log_step "11" "$TOTAL_STEPS" "Installing Claude Code and the agent skills..."
   vp_claude_ensure_cli || return 0
-  command -v jq >/dev/null 2>&1 || { log_warn "jq is missing; skipping the agent skills."; return 0; }
   vp_claude_plugins_sync
   vp_claude_qt_skills_sync || true
   vp_claude_mcp_sync

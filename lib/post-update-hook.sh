@@ -60,86 +60,20 @@ notify_once() {
 clear_notice() { rm -f "$STATE/$1" 2>/dev/null || true; }
 
 # ---------------------------------------------------------------------------
-# Minimal JSON readers. The hook must work even when jq was removed by an
-# update; python3 is the fallback, and the last resort is a targeted sed match.
+# Minimal JSON readers. jq is a dependency of the omarchy package itself, so an
+# update cannot remove it without removing Omarchy.
 # ---------------------------------------------------------------------------
 json_entrypoint() {
-  local manifest="$1" kind="$2"
-  if command -v jq >/dev/null 2>&1; then
-    local out
-    out="$(jq -r --arg k "$kind" '(.entryPoints // {})[$k] // empty' "$manifest" 2>/dev/null)" || out=""
-    if [[ -n $out ]]; then
-      printf '%s\n' "$out"
-      return 0
-    fi
-  fi
-  if command -v python3 >/dev/null 2>&1; then
-    python3 - "$manifest" "$kind" <<'PY' 2>/dev/null
-import json, sys
-try:
-    with open(sys.argv[1]) as fh:
-        entry = (json.load(fh).get("entryPoints") or {}).get(sys.argv[2])
-except Exception:
-    entry = None
-if entry:
-    print(entry)
-PY
-    return 0
-  fi
-  sed -n "s/.*\"${kind}\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p" "$manifest" 2>/dev/null | head -n1
-  return 0
+  jq -r --arg k "$2" '(.entryPoints // {})[$k] // empty' "$1" 2>/dev/null || true
 }
 
 json_id() {
-  local manifest="$1"
-  if command -v jq >/dev/null 2>&1; then
-    local out
-    out="$(jq -r '.id // empty' "$manifest" 2>/dev/null)" || out=""
-    if [[ -n $out ]]; then
-      printf '%s\n' "$out"
-      return 0
-    fi
-  fi
-  if command -v python3 >/dev/null 2>&1; then
-    python3 - "$manifest" <<'PY' 2>/dev/null
-import json, sys
-try:
-    with open(sys.argv[1]) as fh:
-        print(json.load(fh).get("id") or "")
-except Exception:
-    pass
-PY
-    return 0
-  fi
-  sed -n 's/.*"id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$manifest" 2>/dev/null | head -n1
-  return 0
+  jq -r '.id // empty' "$1" 2>/dev/null || true
 }
 
 selected_bar_id() {
   [[ -f $SHELL_JSON ]] || return 1
-  if command -v jq >/dev/null 2>&1; then
-    local out
-    out="$(jq -r '.bar.id // empty' "$SHELL_JSON" 2>/dev/null)" || out=""
-    if [[ -n $out ]]; then
-      printf '%s\n' "$out"
-      return 0
-    fi
-  fi
-  if command -v python3 >/dev/null 2>&1; then
-    python3 - "$SHELL_JSON" <<'PY' 2>/dev/null
-import json, sys
-try:
-    with open(sys.argv[1]) as fh:
-        bar = json.load(fh).get("bar") or {}
-        print(bar.get("id") or "")
-except Exception:
-    pass
-PY
-    return 0
-  fi
-  # The bar id is the first top-level id in the layout Omarchy writes.
-  sed -n 's/.*"id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$SHELL_JSON" 2>/dev/null | head -n1
-  return 0
+  jq -r '.bar.id // empty' "$SHELL_JSON" 2>/dev/null || true
 }
 
 bar_healthy() {

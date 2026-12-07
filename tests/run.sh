@@ -506,6 +506,13 @@ if want tc3; then
   check "zshrc backups are capped (got $nbak, cap is 6)" \
     "$([[ $nbak -le 6 ]] && echo 0 || echo 1)"
 
+  # A ~/.zshrc the user edited after an install survives later installs.
+  printf 'export VP_USER_EDIT=1\n' >>"$root/home/.zshrc"
+  run_installer "$root" >/dev/null 2>&1
+  run_installer "$root" >/dev/null 2>&1
+  check "a user's edit to ~/.zshrc survives two re-installs" \
+    "$(grep -q '^export VP_USER_EDIT=1$' "$root/home/.zshrc" && echo 0 || echo 1)"
+
   # A reinstall must keep files the user added to the managed directories and
   # still prune theme files that are no longer shipped.
   bg="$root/home/.config/omarchy/backgrounds/virtual-paradise"
@@ -628,10 +635,16 @@ if want tc4; then
   root="$(new_sandbox tc4)"
   build_shims "$root/bin"
   run_installer "$root" >/dev/null 2>&1
+  walls="$root/home/.config/omarchy/backgrounds/virtual-paradise"
+  printf 'mine\n' >"$walls/my-own.mp4"
 
   run_uninstaller "$root"; check "uninstall exits 0" $? "$(strip_ansi "$root/uninstall.log" | tail -3)"
 
   C="$root/home/.config/omarchy"
+  check "uninstall removes the theme's wallpapers" \
+    "$([[ ! -e "$walls/Miku_hatsune.mp4" && ! -e "$walls/.vp-files" ]] && echo 0 || echo 1)"
+  check "uninstall keeps a wallpaper the user added" \
+    "$([[ -f "$walls/my-own.mp4" ]] && echo 0 || echo 1)"
 
   # A sandbox has no /usr/share/omarchy/config/omarchy/shell.json to snapshot,
   # so the honest invariant is: uninstall must either restore a real pristine
@@ -882,6 +895,11 @@ if want tc7; then
 
   run_installer "$root" >/dev/null 2>&1
   check "install exits 0" $?
+  # Activation runs the theme-set hook, which installs Yazi, Bat, tmux and GTK.
+  # `omarchy` is a shim here, so run the installed hook the way Omarchy would.
+  ( PATH="$root/bin:$PATH" HOME="$H" XDG_CONFIG_HOME="$C" XDG_STATE_HOME="$H/.local/state" \
+      XDG_DATA_HOME="$H/.local/share" SHIM_LOG="$root/shim.log" \
+      bash "$C/omarchy/hooks/theme-set.d/virtual-paradise.sh" virtual-paradise >/dev/null 2>&1 )
 
   # Sanity: the installer really did take over these files.
   ! grep -q 'ORIGINAL_ZSHRC' "$H/.zshrc"
@@ -1345,6 +1363,14 @@ raise SystemExit(0 if d.get("accent") == "#89b4fa" and d.get("tertiary") == "#a6
 PY
   check "the QML palette follows the variant" $?
 
+  # The accent takes the old secondary's colour: a replacement chain used to
+  # rewrite it a second time, into the new secondary.
+  run_switcher custom ff00ff 123456
+  check "a colour that was another role's old colour is not replaced twice" \
+    "$(grep -q '^accent = "#ff00ff"' "$theme/colors.toml" \
+      && grep -q '^color1 = "#123456"' "$theme/colors.toml" && echo 0 || echo 1)" \
+    "$(grep -E '^(accent|color1) =' "$theme/colors.toml" | tr '\n' ' ')"
+
   run_switcher custom 12ab34 223344 334455 445566 556677 667788 0a0b0c ddeeff
   check "a custom accent is applied" \
     "$(grep -q '^accent = "#12ab34"' "$theme/colors.toml" && echo 0 || echo 1)"
@@ -1775,6 +1801,11 @@ fi
 # ─────────────────────────────────────────────────────────────────────────────
 if want tc15; then
   section "TC-15  Hyprland config permissions"
+
+  # A sudo run hands back only what it wrote: all of ~/.local would take over
+  # rootless container storage owned by mapped sub-UIDs.
+  check "a sudo run never chowns all of ~/.local" \
+    "$(grep -A4 'chown -R' "$REPO_DIR/lib/install-helpers.sh" | grep -qE '"\$HOME/\.local"( |$)' && echo 1 || echo 0)"
 
   root="$(new_sandbox tc15)"
   build_shims "$root/bin"
@@ -2443,6 +2474,30 @@ if want tc19; then
   check "the audio watchdog treats stale-socket cleanup as success" \
     "$(grep -q 'exit 0' < <(grep -A4 'no daemon process found' "$REPO_DIR/bin/audio-backend-watchdog.sh") \
       && echo 0 || echo 1)"
+
+  # A socket nobody listens on (left by a crashed daemon of an older build)
+  # must be removed without killing the daemon that is running now.
+  wd="$(new_sandbox tc19-watchdog)"
+  wd_plugin="$wd/cfg/omarchy/plugins/ssupt.audio-control"
+  mkdir -p "$wd_plugin/bin" "$wd/run/omarchy-audio-control"
+  printf '#!/bin/sh\n' >"$wd_plugin/bin/omarchy-audio-service"
+  chmod +x "$wd_plugin/bin/omarchy-audio-service"
+  python3 -c 'import socket,sys; s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.close()' \
+    "$wd/run/omarchy-audio-control/backend-oldbuild.sock"
+  # The watchdog matches the exact command line, so the stand-in daemon is a
+  # `cat` (no arguments of its own) renamed to it, kept alive by a pipe.
+  ( sleep 10 | bash -c 'exec -a "$1 --plugin-daemon" cat' _ "$wd_plugin/bin/omarchy-audio-service" ) &
+  wd_group=$!
+  sleep 0.5
+  wd_daemon="$(pgrep -f "^$wd_plugin/bin/omarchy-audio-service --plugin-daemon$" | head -n 1)"
+  XDG_CONFIG_HOME="$wd/cfg" XDG_RUNTIME_DIR="$wd/run" \
+    bash "$REPO_DIR/bin/audio-backend-watchdog.sh" >/dev/null 2>&1
+  check "the watchdog removes a stale socket" \
+    "$([[ ! -e "$wd/run/omarchy-audio-control/backend-oldbuild.sock" ]] && echo 0 || echo 1)"
+  check "a stale socket does not get the live daemon killed" \
+    "$([[ -n $wd_daemon ]] && kill -0 "$wd_daemon" 2>/dev/null && echo 0 || echo 1)"
+  [[ -n $wd_daemon ]] && kill "$wd_daemon" 2>/dev/null
+  wait "$wd_group" 2>/dev/null
 
   # Theme-hook fallback: the replacement plugin is not installed, so the stock
   # audio widget must stay enabled. The old hook disabled it unconditionally,

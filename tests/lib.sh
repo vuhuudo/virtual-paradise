@@ -94,7 +94,7 @@ build_shims() {
   # unshimmed copy once quit the developer's real shell mid-run (and the
   # replacement, started with the sandbox HOME, never came up). gsettings,
   # pkill and quickshell would likewise change or kill the real desktop.
-  for c in sudo pacman paru yay curl jq omarchy omarchy-shell hyprctl \
+  for c in sudo pacman paru yay curl omarchy omarchy-shell hyprctl \
            omarchy-theme-set-splash omarchy-restart-shell systemctl \
            gsettings pkill quickshell claude uv omarchy-agent-account-home \
            nbfc nbfc_service asusctl nvidia-smi \

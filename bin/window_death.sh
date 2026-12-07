@@ -30,16 +30,8 @@ set -euo pipefail
 command -v hyprctl &>/dev/null || exit 0
 
 # One IPC for everything: address, geometry and the foreign-toplevel id.
-# jq is ~20 ms faster than python here and this is the latency budget.
-if command -v jq &>/dev/null; then
-  read -r ADDR X Y W H SID <<< "$(hyprctl activewindow -j 2>/dev/null \
-    | jq -r '[.address // "", .at[0], .at[1], .size[0], .size[1], (.stableId // "")] | @tsv' 2>/dev/null)" || true
-else
-  read -r ADDR X Y W H SID <<< "$(hyprctl activewindow -j 2>/dev/null \
-    | python3 -c 'import json,sys
-w = json.load(sys.stdin)
-print(w.get("address") or "", w["at"][0], w["at"][1], w["size"][0], w["size"][1], w.get("stableId") or "", sep="\t")' 2>/dev/null)" || true
-fi
+read -r ADDR X Y W H SID <<< "$(hyprctl activewindow -j 2>/dev/null \
+  | jq -r '[.address // "", .at[0], .at[1], .size[0], .size[1], (.stableId // "")] | @tsv' 2>/dev/null)" || true
 if [[ -z "${ADDR:-}" || "$ADDR" == "0x0" || -z "${W:-}" || "${W:-0}" -le 0 ]]; then
   exit 0
 fi

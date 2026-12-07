@@ -62,37 +62,10 @@ po_plugin_dir() { printf '%s/%s\n' "$(po_plugins_dir)" "$1"; }
 po_backup_root() { printf '%s/overrides-backup\n' "$PARADISE_STATE_DIR"; }
 po_backup_path() { printf '%s/%s/%s\n' "$(po_backup_root)" "$1" "$2"; }
 
-# Read one entryPoint from a manifest without assuming a JSON tool is installed.
-# jq is the fast path; python3 is the reliable fallback; a line-oriented sed
-# extraction keeps the override layer working on a minimal system where neither
-# is present. Empty output means "not found", not an error.
+# Read one entryPoint from a manifest. Empty output means "not found", not an
+# error. jq is always present: the omarchy package itself depends on it.
 po_json_entrypoint() {
-  local manifest="$1" kind="$2"
-  if command -v jq >/dev/null 2>&1; then
-    local out
-    out="$(jq -r --arg k "$kind" '(.entryPoints // {})[$k] // empty' "$manifest" 2>/dev/null)" || out=""
-    if [[ -n $out ]]; then
-      printf '%s\n' "$out"
-      return 0
-    fi
-  fi
-  if command -v python3 >/dev/null 2>&1; then
-    python3 - "$manifest" "$kind" <<'PY' 2>/dev/null
-import json, sys
-try:
-    with open(sys.argv[1]) as fh:
-        entry = (json.load(fh).get("entryPoints") or {}).get(sys.argv[2])
-except Exception:
-    entry = None
-if entry:
-    print(entry)
-PY
-    return 0
-  fi
-  # Last resort: manifests are JSON but entryPoint values are simple strings, so
-  # a targeted match is safe and avoids a hard dependency on jq/python3.
-  sed -n "s/.*\"${kind}\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p" "$manifest" 2>/dev/null | head -n1
-  return 0
+  jq -r --arg k "$2" '(.entryPoints // {})[$k] // empty' "$1" 2>/dev/null || true
 }
 
 # Resolve a plugin manifest entryPoint to a path relative to the plugin dir.

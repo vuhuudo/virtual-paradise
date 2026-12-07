@@ -51,9 +51,7 @@ _load_plugin_state() {
 _plugin_state_of() {
   local id="$1"
   _load_plugin_state
-  if [[ -z $_PLUGIN_STATE ]] || ! command -v jq >/dev/null 2>&1; then
-    return 2
-  fi
+  [[ -n $_PLUGIN_STATE ]] || return 2
   if printf '%s' "$_PLUGIN_STATE" | jq -e --arg id "$id" \
     'any(.[]; .id == $id and .enabled == true)' >/dev/null 2>&1; then
     return 0
@@ -64,31 +62,11 @@ _plugin_state_of() {
 # Is a plugin installed at all? This is the difference between "enable the
 # replacement" and "fall back to the stock widget"; the old hook disabled the
 # stock plugin unconditionally, so a failed external install left the bar with
-# no widget at all. Unknown state is treated as installed to preserve the old
-# behaviour on a system without jq/python3.
+# no widget at all. Unknown state (no shell to ask) is treated as installed.
 _plugin_installed() {
-  local id="$1"
   _load_plugin_state
   [[ -z $_PLUGIN_STATE ]] && return 0
-  if command -v jq >/dev/null 2>&1; then
-    printf '%s' "$_PLUGIN_STATE" | jq -e --arg id "$id" \
-      'any(.[]; .id == $id)' >/dev/null 2>&1
-    return $?
-  fi
-  if command -v python3 >/dev/null 2>&1; then
-    printf '%s' "$_PLUGIN_STATE" | python3 -c '
-import json, sys
-try:
-    data = json.load(sys.stdin)
-except Exception:
-    sys.exit(1)
-if not isinstance(data, list):
-    sys.exit(1)
-sys.exit(0 if any(isinstance(p, dict) and p.get("id") == sys.argv[1] for p in data) else 1)
-' "$id" >/dev/null 2>&1
-    return $?
-  fi
-  grep -qF "\"$id\"" <<<"$_PLUGIN_STATE"
+  jq -e --arg id "$1" 'any(.[]; .id == $id)' <<<"$_PLUGIN_STATE" >/dev/null 2>&1
 }
 
 # Enable a plugin, suppressing errors. A plugin that is already enabled is
@@ -334,9 +312,11 @@ if [[ "$THEME_NAME" == "virtual-paradise" ]]; then
     fi
     cp "$_vp_tools/yazi/theme.toml" "$CFG/yazi/theme.toml" 2>/dev/null || true
   fi
-  if [[ -d "$_vp_tools/bat/themes" ]]; then
+  # The cache rebuild takes ~0.7 s, so it only runs when the theme changed.
+  if [[ -f "$_vp_tools/bat/themes/VirtualParadise.tmTheme" ]] \
+    && ! cmp -s "$_vp_tools/bat/themes/VirtualParadise.tmTheme" "$CFG/bat/themes/VirtualParadise.tmTheme"; then
     mkdir -p "$CFG/bat/themes"
-    cp "$_vp_tools/bat/themes"/*.tmTheme "$CFG/bat/themes/" 2>/dev/null || true
+    cp "$_vp_tools/bat/themes/VirtualParadise.tmTheme" "$CFG/bat/themes/" 2>/dev/null || true
     command -v bat >/dev/null 2>&1 && bat cache --build >/dev/null 2>&1 || true
   fi
   if [[ -f "$_vp_tools/tmux/paradise.conf" ]]; then
@@ -446,8 +426,10 @@ else
   else
     rm -f "$CFG/yazi/theme.toml" 2>/dev/null || true
   fi
-  rm -f "$CFG/bat/themes/VirtualParadise.tmTheme" 2>/dev/null || true
-  command -v bat >/dev/null 2>&1 && bat cache --build >/dev/null 2>&1 || true
+  if [[ -f "$CFG/bat/themes/VirtualParadise.tmTheme" ]]; then
+    rm -f "$CFG/bat/themes/VirtualParadise.tmTheme"
+    command -v bat >/dev/null 2>&1 && bat cache --build >/dev/null 2>&1 || true
+  fi
   if [[ -f "$CFG/tmux/tmux.conf.paradise.bak" ]]; then
     cp "$CFG/tmux/tmux.conf.paradise.bak" "$CFG/tmux/tmux.conf" 2>/dev/null || true
     rm -f "$CFG/tmux/tmux.conf.paradise.bak" 2>/dev/null || true

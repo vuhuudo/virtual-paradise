@@ -165,6 +165,17 @@ apply_to_theme_files() {
 
   [[ ${#map_pairs[@]} -gt 0 ]] || return 0
 
+  # Two passes in one sed: every old colour becomes a placeholder first, so a
+  # new colour that equals another role's old one is never replaced again.
+  local index
+  local -a script=()
+  for ((index = 0; index < ${#map_pairs[@]}; index += 2)); do
+    script+=(-e "s/${map_pairs[$index]}/@@vp$index@@/g")
+  done
+  for ((index = 0; index < ${#map_pairs[@]}; index += 2)); do
+    script+=(-e "s/@@vp$index@@/${map_pairs[$((index + 1))]}/g")
+  done
+
   while IFS= read -r file; do
     relative="${file#$THEME_DIR/}"
     backup="$ORIGINAL_DIR/$relative"
@@ -178,12 +189,7 @@ apply_to_theme_files() {
       cp "$backup" "$file"
     fi
 
-    local index
-    for ((index = 0; index < ${#map_pairs[@]}; index += 2)); do
-      old="${map_pairs[$index]}"
-      new="${map_pairs[$((index + 1))]}"
-      sed -i "s/${old}/${new}/g" "$file"
-    done
+    sed -i "${script[@]}" "$file"
   done < <(variant_files)
 }
 

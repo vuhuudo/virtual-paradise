@@ -8,12 +8,7 @@ CURRENT_THEME="$(cat "$HOME/.local/state/omarchy/current/theme.name" 2>/dev/null
 
 addr=""
 if command -v hyprctl >/dev/null 2>&1; then
-  if command -v jq >/dev/null 2>&1; then
-    addr=$(hyprctl activewindow -j 2>/dev/null | jq -r '.address // empty')
-  fi
-  if [[ -z "$addr" ]]; then
-    addr=$(hyprctl activewindow 2>/dev/null | awk '/Window / { print $2 }' | tr -d ':')
-  fi
+  addr=$(hyprctl activewindow -j 2>/dev/null | jq -r '.address // empty')
 fi
 
 [[ -z "$addr" ]] && exit 0
