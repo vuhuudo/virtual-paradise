@@ -21,7 +21,7 @@ C_RESET="\033[0m"
 C_BOLD="\033[1m"
 C_DIM="\033[2m"
 
-TOTAL_STEPS="10"
+TOTAL_STEPS="11"
 
 log_step() {
   local num="$1"

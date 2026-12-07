@@ -424,3 +424,78 @@ vp_layout_leave() {
   if declare -F vp_unlock >/dev/null 2>&1; then vp_unlock || true; fi
   return $rc
 }
+
+# ---------------------------------------------------------------------------
+# Tools dropdown widgets
+# ---------------------------------------------------------------------------
+# The specialised plugins (X-Ray, VPN, webcam, Omarchy's Display panel,
+# projector cast, Bluetooth audio) stay enabled, because their services power the Tools dropdown, but they take
+# no room on the bar. Enabling a bar widget makes Omarchy add it to shell.json,
+# so every entry is rewritten to one `"hidden": true` entry in `right`. Stale
+# entries are dropped from every section, including the 4.6 centerBegin /
+# centerEnd sections, together with plugins the theme no longer ships.
+VP_TOOLS_HIDDEN=(
+  io.github.randazraik.xray
+  io.github.grichard99.omaproton-vpn
+  io.github.kristoferlund.webcam
+  omarchy.monitor
+  io.github.jeffcortez23.omarchy-projector-cast
+  ssupt.bluetooth-audio
+)
+VP_TOOLS_RETIRED=(omarchy.bluetooth crmne.hyprmoncfg)
+
+# Prints "changed" when shell.json was rewritten, "unchanged" otherwise. The
+# file is only replaced when the layout actually differs, because every write
+# makes the shell reload its configuration.
+_vp_layout_hide_tools_unlocked() {
+  local live
+  live="$(vp_layout_live)"
+  [[ -f $live ]] || return 0
+  command -v python3 >/dev/null 2>&1 || return 0
+  python3 - "$live" "${VP_TOOLS_HIDDEN[*]}" "${VP_TOOLS_RETIRED[*]}" <<'PY'
+import json, os, sys
+
+path, hidden, retired = sys.argv[1], sys.argv[2].split(), sys.argv[3].split()
+try:
+    with open(path) as fh:
+        data = json.load(fh)
+except Exception:
+    sys.exit(0)
+if not isinstance(data, dict):
+    sys.exit(0)
+bar = data.setdefault("bar", {})
+layout = bar.setdefault("layout", {}) if isinstance(bar, dict) else None
+if not isinstance(layout, dict):
+    sys.exit(0)
+
+before = json.dumps(layout, sort_keys=True)
+drop = set(hidden) | set(retired)
+for section, entries in list(layout.items()):
+    if isinstance(entries, list):
+        layout[section] = [e for e in entries
+                           if not (isinstance(e, dict) and str(e.get("id", "")) in drop)
+                           and not (isinstance(e, str) and e in drop)]
+right = layout.setdefault("right", [])
+right.extend({"id": plugin_id, "hidden": True} for plugin_id in hidden)
+if json.dumps(layout, sort_keys=True) == before:
+    print("unchanged")
+    sys.exit(0)
+
+tmp = path + ".tmp"
+with open(tmp, "w") as fh:
+    json.dump(data, fh, indent=2, ensure_ascii=False)
+    fh.write("\n")
+    fh.flush()
+    os.fsync(fh.fileno())
+os.replace(tmp, path)
+print("changed")
+PY
+}
+
+vp_layout_hide_tools() {
+  if declare -F vp_lock >/dev/null 2>&1; then vp_lock || true; fi
+  _vp_layout_hide_tools_unlocked "$@"
+  local rc=$?
+  if declare -F vp_unlock >/dev/null 2>&1; then vp_unlock || true; fi
+  return $rc
+}

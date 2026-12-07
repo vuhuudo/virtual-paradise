@@ -159,16 +159,24 @@ Item {
   // user who is sensitive to motion wants and what a battery saver wants too.
   property bool reducedMotion: Quickshell.env("VP_REDUCED_MOTION") === "1"
 
-  // One clock for every 16 ms bar effect. RimLight and GapGlow used to own a
-  // timer each, so the event loop woke twice per frame for the same picture.
+  // One 30 Hz clock drives every piece of ambient motion: the rim spin, the
+  // hex drift, the gap comets and the rim spark. Animations ran at the
+  // display rate before (120 Hz here), so the bar never stopped rendering and
+  // the shell sat at ~40% of a core. Nothing ambient moves fast enough to need
+  // more than 30 steps a second, and a hidden bar does not tick at all.
   property int frameTick: 0
+  readonly property real frameSeconds: frameClock.interval / 1000
 
   Timer {
     id: frameClock
-    interval: 16
+    interval: 33
     repeat: true
-    running: root.islandsEnabled && root.gapEffects && !root.reducedMotion
-    onTriggered: root.frameTick = root.frameTick >= 1000000 ? 1 : root.frameTick + 1
+    running: root.islandsEnabled && !root.reducedMotion && !root.barHidden
+    onTriggered: {
+      // 24 degrees a second: one turn in 15 s, as before.
+      root.rimAngle = (root.rimAngle + 24 * root.frameSeconds) % 360
+      root.frameTick = root.frameTick >= 1000000 ? 1 : root.frameTick + 1
+    }
   }
 
   function islandRadius(height) {
@@ -214,16 +222,6 @@ Item {
   Behavior on background { ColorAnimation { duration: 420; easing.type: Easing.InOutCubic } }
   Behavior on urgent { ColorAnimation { duration: 420; easing.type: Easing.InOutCubic } }
 
-  // Linear and seamless: the rim gradient wraps on 360, so the loop point is
-  // invisible. The menu border samples this same angle on its own timer.
-  NumberAnimation on rimAngle {
-    running: root.islandsEnabled && !root.reducedMotion
-    loops: Animation.Infinite
-    from: 0
-    to: 360
-    duration: 15000
-    easing.type: Easing.Linear
-  }
   property var tooltipTarget: null
   property var pendingTooltipTarget: null
   property string tooltipText: ""
@@ -1667,6 +1665,8 @@ Item {
           // The pattern is ambient motion, so the effects switch freezes it
           // too; a user who turns gapEffects off gets a completely still bar.
           animated: root.gapEffects
+          clockTick: root.frameTick
+          tickSeconds: root.frameSeconds
         }
 
         CenterModules { id: centerModules; anchors.fill: parent }
@@ -1797,6 +1797,7 @@ Item {
           // otherwise clip the glow into a rectangular smear at each edge.
           z: 11
           clockTick: root.frameTick
+          tickSeconds: root.frameSeconds
           // Span the islands, not the whole window: the window now carries a
           // shadow strip, and centring on that would drop the glow below the
           // bar's midline.
@@ -1834,6 +1835,7 @@ Item {
 
           z: 12
           clockTick: root.frameTick
+          tickSeconds: root.frameSeconds
           anchors.left: parent.left
           anchors.right: parent.right
           height: root.barSize

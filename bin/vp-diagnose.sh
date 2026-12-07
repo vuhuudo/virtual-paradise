@@ -130,15 +130,17 @@ fi
 section "Services and boot"
 {
   systemctl --user list-timers --all --no-pager 2>/dev/null | grep -E 'paradise|NEXT' | head -8
-  if [[ -r "${XDG_CONFIG_HOME:-$HOME/.config}/plymouth/plymouthd.conf" ]]; then
-    grep -E '^Theme' "${XDG_CONFIG_HOME:-$HOME/.config}/plymouth/plymouthd.conf" 2>/dev/null
+  # Omarchy 4.6 publishes the greetd login/boot splash palette here.
+  if [[ -r /var/lib/omarchy/login/colors ]]; then
+    printf 'greetd splash colors:\n'
+    sed 's/^/  /' /var/lib/omarchy/login/colors 2>/dev/null
   fi
   systemd-analyze time 2>/dev/null
 } | tee -a "$REPORT"
 
 section "Recent theme log"
 journalctl --user -b --no-pager 2>/dev/null \
-  | grep -iE 'virtual.?paradise|doe\.|omarchy-shell' \
+  | grep -iE "virtual.?paradise|${USER:-$(id -un)}\\.|omarchy-shell" \
   | grep -iE 'error|warn|typeerror|binding loop' \
   | tail -40 | tee -a "$REPORT"
 

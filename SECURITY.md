@@ -24,7 +24,12 @@ email listed on their GitHub profile.
 Security concerns in this repository include:
 
 - **Installer/uninstaller**: shell scripts that run with optional `sudo`
-  privileges — command injection, path traversal, privilege escalation
+  privileges — command injection, path traversal, privilege escalation. With
+  sudo they write only the island bar
+  (`/usr/share/omarchy/shell/plugins/<user>.island-bar/`), `/etc/shells`, the
+  login shell, fan-control udev rules, and Omarchy's own splash/login commands;
+  the uninstaller also removes the marker-guarded SDDM/Plymouth leftovers of
+  1.x (`lib/legacy-boot.sh`)
 - **Override layer**: patches applied to third-party plugin files — unintended
   file writes outside the plugin directory
 - **Systemd units**: user and system services — sandboxing, file permissions

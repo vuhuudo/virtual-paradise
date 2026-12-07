@@ -1,0 +1,8 @@
+  "paradise": {"icon": "󰄛", "label": "Virtual☆Paradise", "description": "Rice layout, Matrix and glitch transitions"},
+  "paradise.rice": {"icon": "󰄛", "label": "Rice Layout", "description": "Fastfetch, btop, Cava and the Matrix in one layout (SUPER + ALT + Q)", "action": "~/.local/bin/rice_layout.sh"},
+  "paradise.matrix": {"icon": "󰘧", "label": "Tri-Color Matrix", "description": "Miku cyan, hacker green and sakura pink rain", "action": "xdg-terminal-exec -e ~/.local/bin/virtual_matrix"},
+  "paradise.cooler": {"icon": "󰈐", "label": "Toggle Cooler Boost", "description": "Laptop fan boost on or off (SUPER + ALT + C)", "action": "~/.local/bin/toggle_cooler_boost.sh"},
+  "paradise.cast": {"icon": "󰍹", "label": "Cast Screen", "description": "Miracast / Chromecast projection (SUPER + SHIFT + K)", "action": "~/.local/bin/cast_screen.sh"},
+  "paradise.logout": {"icon": "󰍃", "label": "Log out with transition", "description": "Glitch curtain, then the greetd login screen", "action": "~/.local/bin/transition.sh logout"},
+  "paradise.reboot": {"icon": "󰜉", "label": "Reboot with transition", "description": "Glitch curtain, then reboot", "action": "~/.local/bin/transition.sh reboot"},
+  "paradise.shutdown": {"icon": "󰐥", "label": "Shut down with transition", "description": "Glitch curtain, then power off", "action": "~/.local/bin/transition.sh shutdown"},

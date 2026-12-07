@@ -75,8 +75,9 @@ BarIconButton {
 
   Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
 
-  // An active indicator glows and breathes, so a state that is easy to miss in
-  // a row of glyphs still reads at a glance.
+  // An active indicator glows, so a state that is easy to miss in a row of
+  // glyphs still reads at a glance. Steady, not breathing: night light or
+  // stay-awake can be on for hours.
   RectangularShadow {
     anchors.fill: parent
     anchors.margins: -2
@@ -86,19 +87,7 @@ BarIconButton {
     offset: Qt.vector2d(0, 0)
     color: Qt.rgba(root.accentColor.r, root.accentColor.g, root.accentColor.b, 0.35)
     visible: root.effectiveActive
+    opacity: 0.8
     z: -1
-
-    SequentialAnimation on opacity {
-      running: root.effectiveActive
-      loops: Animation.Infinite
-      NumberAnimation {
-        from: 0.55; to: 1.0
-        duration: 1400; easing.type: Easing.InOutSine
-      }
-      NumberAnimation {
-        from: 1.0; to: 0.55
-        duration: 1400; easing.type: Easing.InOutSine
-      }
-    }
   }
 }

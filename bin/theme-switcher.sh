@@ -44,7 +44,10 @@ declare -A VARIANTS=(
 # Which colors.toml keys follow which variant colour. The semantic roles at
 # the bottom of colors.toml are included, otherwise the ANSI colours change
 # but the GTK/terminal/shell roles keep the cyberpunk palette.
-ACCENT_KEYS="accent active_border_color active_tab_background cursor selection_background selection color4 color6 color12 color14 blue cyan bright_blue"
+ACCENT_KEYS="accent active_border_color active_tab_background cursor selection_background color4 color6 color12 color14 blue cyan bright_blue"
+# `selection` sits under foreground text, so it follows the variant as a mix
+# (SELECTION_MIX percent accent over the background) instead of the accent.
+SELECTION_MIX=30
 SECONDARY_KEYS="color1"
 TERTIARY_KEYS="color2 color10 green bright_green"
 WARM_KEYS="color3 color11 yellow bright_yellow"
@@ -90,6 +93,15 @@ pristine_colors_file() {
   printf '%s/colors.toml\n' "$ORIGINAL_DIR"
 }
 
+# mix_hex <a> <b> <percent of a>: the two colours blended, as rrggbb.
+mix_hex() {
+  local a="$1" b="$2" pct="$3" i out=""
+  for i in 0 2 4; do
+    out+="$(printf '%02x' $(( (16#${a:i:2} * pct + 16#${b:i:2} * (100 - pct) + 50) / 100 )))"
+  done
+  printf '%s\n' "$out"
+}
+
 # Build "old hex -> new hex" for every color the variant replaces.
 #
 # The theme ships its own ghostty.conf, foot.ini, alacritty.toml, shell.toml,
@@ -120,6 +132,11 @@ build_color_map() {
       map[$old]="$new_value"
     done
   done
+
+  old="$(toml_value "$source" selection)"
+  if [[ -n $old && -z ${map[$old]:-} ]]; then
+    map[$old]="$(mix_hex "$accent" "$background" "$SELECTION_MIX")"
+  fi
 
   for old in "${!map[@]}"; do
     printf '%s %s\n' "$old" "${map[$old]}"

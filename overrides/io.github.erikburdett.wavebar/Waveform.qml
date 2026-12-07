@@ -21,8 +21,11 @@ Item {
   implicitHeight: 20
 
   property real idlePhase: 0
+  // Breathes only while something is playing and the first frames are still
+  // on their way. With nothing playing the bars stand still: the idle wave
+  // kept the whole bar rendering at the display rate around the clock.
   NumberAnimation on idlePhase {
-    running: !root.live
+    running: root.active && !root.live
     from: 0
     to: 6.283
     duration: 2600
@@ -103,14 +106,8 @@ Item {
 
       gradient: root.active ? root.activeGradient : root.idleGradient
 
-      // Sub-frame 120Hz continuous interpolation:
-      // Eliminates PipeWire IPC jitter and ensures buttery-smooth 60-120fps motion.
-      Behavior on height {
-        NumberAnimation {
-          duration: root.live ? 26 : 90
-          easing.type: root.live ? Easing.OutCubic : Easing.InOutSine
-        }
-      }
+      // No height animation: the helper already smooths the levels, and a
+      // Behavior restarted on every frame for 18 bars cost more than the bars.
       Behavior on opacity { NumberAnimation { duration: 120 } }
     }
   }

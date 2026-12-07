@@ -6,6 +6,43 @@ test or a release note.
 
 ---
 
+## 2.0 — Omarchy 4.6 only (shipped)
+
+**Goal:** one platform, no dead weight. Omarchy 4.6 replaced SDDM and the
+rice's Plymouth splash with greetd and its own splash, so the 4.5 login/boot
+stack and everything that existed only for it goes.
+
+- [x] Drop the SDDM greeter, the Plymouth theme, their artwork tints and the
+      initramfs rebuild; keep a marker-guarded cleanup of what 1.x left
+      (`lib/legacy-boot.sh`, TC-11).
+- [x] Put the Virtual☆Paradise rows in `omarchy-menu.jsonc`, the one menu file
+      4.6 reads (TC-10). The 1.x `paradise.json` was never loaded.
+- [x] Replace hyprmoncfg (daemon never enabled, ~2,000 journal warnings per
+      session) with Omarchy's Display panel behind Tools > Displays.
+- [x] Pass Omarchy's own palette check (`omarchy agent look theme`):
+      `dark_foreground` at 3.9:1 and a 30% accent `selection` tint, recomputed
+      per variant.
+- [x] Stop shipping theme files 4.6 generates (`chromium.theme`,
+      `keyboard.rgb`) or never reads (`icons.theme`, `colors.css`).
+- [x] Remove non-theme extras: Ollama and its model download, the DOCX
+      formatter, Copilot/VS Code defaults.
+- [x] Fix the cursor-server race, the growing Bluetooth patch, the
+      `--user-only` bar swap and the test suite reaching the live shell.
+- [x] Version 2.0.0.
+
+### Next
+
+- [ ] Run the island bar as a third-party plugin. Omarchy 4.6 hands bar
+      plugins per-entry scoped shells (`pluginShellForBarEntry`), which may make the
+      first-party copy in `/usr/share/omarchy/shell/plugins` (and its sudo
+      step and post-update repair) unnecessary. Needs a live check that every
+      service-backed widget still resolves its service.
+- [ ] Decide whether the session splash still earns its place now that 4.6
+      has its own startup cover after greetd.
+- [ ] Screenshots for the README.
+
+---
+
 ## Phase 1 — Settings and custom theme (shipped)
 
 **Goal:** a visual, live theme editor inside the Tools panel, without adding a
@@ -54,7 +91,9 @@ second settings application or restarting the shell for every color change.
 
 ## Known limits after Phase 2.1
 
-- Wallpaper, Plymouth and SDDM artwork stay cyberpunk for every palette.
+- The wallpaper art stays cyberpunk for every palette until it is tinted.
+  (The 4.5 SDDM/Plymouth artwork was removed in 2.0; the 4.6 greetd splash
+  follows the palette on its own.)
 - Existing terminal sessions may need a reload to see the deferred text-file
   refresh; the bar itself is live.
 - A long-lived palette writer daemon and automated UI screenshots are not in
@@ -133,12 +172,12 @@ second settings application or restarting the shell for every color change.
 - [x] Wallpaper duotone from the current video frame or image using the live
       Background/Accent, with restore.
 - [x] SDDM login artwork (backdrop/still/frame) from the live palette, with
-      backup and restore.
+      backup and restore. *(Omarchy 4.5 only; removed in 2.0.)*
 - [x] Plymouth boot artwork, opt-in, with backup/restore and an initramfs
-      rebuild.
+      rebuild. *(Omarchy 4.5 only; removed in 2.0.)*
 - [x] Keep cyberpunk artwork as the default and as the fallback.
-- [ ] Never leave a boot entry pointing at a deleted image (covered by the
-      existing boot theme installer; validate when boot art is applied).
+- [x] Never leave a boot entry pointing at a deleted image: 2.0 points a
+      leftover `Theme=virtual-paradise` back at the previous Plymouth theme.
 
 ### Release gates
 
@@ -160,6 +199,7 @@ second settings application or restarting the shell for every color change.
 - [x] Version 1.11.3 with reader-lock and artwork-cache hardening plus
       release consistency checks.
 - [x] Version 1.11.4 with deterministic UI smoke and the panel-only baseline.
+- [x] Version 2.0.0: Omarchy 4.6 only (see the 2.0 section above).
 - [x] Add a manual UI smoke for the palette workflow
       (`tools/ui-smoke.sh`, with optional screenshots).
 - [x] Add 100-write ordering and concurrent-writer coverage (TC-12).

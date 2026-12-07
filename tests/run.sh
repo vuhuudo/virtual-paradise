@@ -5,7 +5,7 @@
 #   ./tests/run.sh            run everything
 #   ./tests/run.sh tc2 tc4    run only the named cases
 #
-# Cases are numbered TC-1..TC-31 and each maps to one numbered section of the
+# Cases are numbered TC-1..TC-32 and each maps to one numbered section of the
 # README's test matrix, so the two cannot drift apart silently.
 
 set -uo pipefail
@@ -259,6 +259,14 @@ $(basename "$f"): $out"
     rc=$?
     check "the binding checker allows a chord taken over with hl.unbind" \
       "$([[ $rc -eq 0 ]] && echo 0 || echo 1)"
+
+    # o.rebind is Omarchy 4.6's hl.unbind + o.bind in one call.
+    printf 'o.rebind("SUPER + ALT + LEFT", "A", "true")\n' >"$override"
+    VP_BINDINGS_FILE="$override" OMARCHY_BINDINGS_DIR="$SANDBOX/no-omarchy" \
+      python3 "$REPO_DIR/tools/check-bindings.py" >/dev/null 2>&1
+    rc=$?
+    check "the binding checker allows a chord taken over with o.rebind" \
+      "$([[ $rc -eq 0 ]] && echo 0 || echo 1)"
   else
     printf '  %sSKIP%s python3 not installed\n' "$DIM" "$OFF"
   fi
@@ -267,18 +275,17 @@ $(basename "$f"): $out"
   # but the action is the theme's glitch death. Every other bind lives on a
   # free chord, including the restored SUPER + ALT + arrows group move.
   check "only the close pair is taken over from Omarchy" \
-    "$([[ $(grep -c '^hl.unbind(' "$REPO_DIR/hypr/bindings.lua") -eq 2 ]] \
-      && grep -q 'hl.unbind("SUPER + Q")' "$REPO_DIR/hypr/bindings.lua" \
-      && grep -q 'hl.unbind("SUPER + W")' "$REPO_DIR/hypr/bindings.lua" \
+    "$([[ $(grep -c '^o.rebind(' "$REPO_DIR/hypr/bindings.lua") -eq 2 ]] \
+      && ! grep -q '^hl.unbind(' "$REPO_DIR/hypr/bindings.lua" \
+      && grep -q 'o.rebind("SUPER + Q"' "$REPO_DIR/hypr/bindings.lua" \
+      && grep -q 'o.rebind("SUPER + W"' "$REPO_DIR/hypr/bindings.lua" \
       && echo 0 || echo 1)"
   check "Omarchy's group move keeps its default chord" \
     "$(! grep -q 'o.bind("SUPER + ALT + LEFT"' "$REPO_DIR/hypr/bindings.lua" \
       && ! grep -q 'o.bind("SUPER + ALT + RIGHT"' "$REPO_DIR/hypr/bindings.lua" \
       && echo 0 || echo 1)"
-  check "the live wallpaper keeps a free chord" \
-    "$(grep -q 'o.bind("SUPER + ALT + N", "Next Live Wallpaper"' "$REPO_DIR/hypr/bindings.lua" \
-      && grep -q 'o.bind("SUPER + ALT + SHIFT + N", "Previous Live Wallpaper"' "$REPO_DIR/hypr/bindings.lua" \
-      && echo 0 || echo 1)"
+  check "no key is bound to the retired wallpaper switcher" \
+    "$(! grep -q 'toggle_live_wallpaper' "$REPO_DIR/hypr/bindings.lua" && echo 0 || echo 1)"
   # Omarchy owns these actions now. A theme alias on a free chord would give
   # two ways to do the same thing, which is exactly what this policy retires.
   check "the theme does not alias an action Omarchy already owns" \
@@ -340,6 +347,17 @@ EOF
          PARADISE_REPO_DIR="$REPO_DIR" PARADISE_CONFIG_DIR="$root/home/.config" \
          bash -c ". '$REPO_DIR/lib/plugin-overrides.sh'; po_apply_all" 2>&1 )
   check "po_apply_all exits cleanly" "$?" "$out"
+
+  # The Connections.target guard used to match its own output, so every
+  # re-apply appended another "? root.audioPluginRegistry : null".
+  for _ in 1 2; do
+    ( PATH="$root/bin:$PATH" HOME="$root/home" XDG_CONFIG_HOME="$root/home/.config" XDG_STATE_HOME="$root/home/.local/state" XDG_DATA_HOME="$root/home/.local/share" \
+      PARADISE_REPO_DIR="$REPO_DIR" PARADISE_CONFIG_DIR="$root/home/.config" \
+      bash -c ". '$REPO_DIR/lib/plugin-overrides.sh'; po_apply_all" >/dev/null 2>&1 )
+  done
+  check "re-applying the Bluetooth guard does not grow the line" \
+    "$(grep -qx '  target: root.audioPluginRegistry ? root.audioPluginRegistry : null' "$B/Panel.qml" && echo 0 || echo 1)" \
+    "$(grep 'target:' "$B/Panel.qml")"
 
   if [[ -f "$A/runtime/$HASH/qml/panels/Panel.qml" ]]; then
     diff -q "$REPO_DIR/overrides/ssupt.audio-control/Panel.qml" \
@@ -470,8 +488,8 @@ if want tc3; then
   check "first install exits 0" "$rc1" "$(printf '%s\n' "$install_plain" | tail -3)"
   # grep -q closes the pipe early; with pipefail an upstream SIGPIPE would
   # turn a match into a failure. Read the stripped log from a here-string.
-  check "install reached step 10" \
-    "$(grep -q '\[10/10\]' <<<"$install_plain" && echo 0 || echo 1)"
+  check "install reached the last step (11)" \
+    "$(grep -q '\[11/11\]' <<<"$install_plain" && echo 0 || echo 1)"
 
   # Snapshot, run twice more, and diff. Nothing may drift.
   cp -a "$root/home" "$root/snapshot"
@@ -587,7 +605,7 @@ hidden = [e.get("id") for e in right if e.get("hidden")]
 want = ["omarchy.tray", user + ".network", "ssupt.audio-control",
         "onlyvishesh.power-manager", user + ".system-update", user + ".tools"]
 special = ["io.github.randazraik.xray", "io.github.grichard99.omaproton-vpn",
-           "io.github.kristoferlund.webcam", "crmne.hyprmoncfg",
+           "io.github.kristoferlund.webcam", "omarchy.monitor",
            "io.github.jeffcortez23.omarchy-projector-cast", "ssupt.bluetooth-audio"]
 indicators = next(e for e in d["bar"]["layout"]["center"] if str(e.get("id", "")).endswith("indicators"))
 active = next(e for e in d["bar"]["layout"]["left"] if str(e.get("id", "")).endswith("active-window"))
@@ -690,9 +708,9 @@ if want tc4; then
   build_shims "$root2/bin"
   run_installer "$root2" >/dev/null 2>&1
   payload="$root2/home/.local/share/virtual-paradise"
-  check "installed uninstaller payload carries the boot-theme libs" \
-    "$([[ -f "$payload/lib/sddm.sh" && -f "$payload/lib/plymouth.sh" \
-      && -f "$payload/lib/shell-layout.sh" ]] && echo 0 || echo 1)"
+  check "installed uninstaller payload carries the libs it sources" \
+    "$([[ -f "$payload/lib/legacy-boot.sh" && -f "$payload/lib/omarchy-menu.sh" \
+      && -f "$payload/lib/shell-layout.sh" && ! -e "$payload/lib/sddm.sh" ]] && echo 0 || echo 1)"
   check "installed uninstaller wrapper execs the payload" \
     "$(grep -q 'exec .*uninstall.sh' "$root2/home/.local/bin/uninstall-virtual-paradise" && echo 0 || echo 1)"
 
@@ -1004,8 +1022,11 @@ if want tc8; then
   check "entering the theme enables the custom audio widget" $?
   grep -q 'plugin disable omarchy.audio' "$root/shim.log"
   check "entering the theme disables the stock audio widget" $?
-  grep -q 'plugin enable crmne.hyprmoncfg' "$root/shim.log"
-  check "entering the theme enables hyprmoncfg behind the Tools menu" $?
+  grep -q 'plugin enable omarchy.monitor' "$root/shim.log"
+  check "entering the theme enables Omarchy's Display panel behind the Tools menu" $?
+  grep -q 'plugin disable crmne.hyprmoncfg' "$root/shim.log" \
+    && ! grep -q 'plugin enable crmne.hyprmoncfg' "$root/shim.log"
+  check "entering the theme switches the retired hyprmoncfg off" $?
 
   run_hook "Catppuccin"
   grep -q 'plugin disable ssupt.audio-control' "$root/shim.log"
@@ -1035,374 +1056,221 @@ if want tc8; then
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TC-9  Wallpaper playlist.
+# TC-9  One wallpaper.
 #
-# get_live_items used to echo the array joined onto one line. That was fine
-# while callers split with `items=($(...))`, but a shellcheck fix moved them to
-# `mapfile`, which splits on newlines - so every caller saw a single item and
-# the cycle only ever played the last wallpaper. The output format and the
-# reader have to agree.
+# 2.0 ships Miku_hatsune.mp4 as the only wallpaper, at its original quality.
+# With nothing to switch between, the playlist script, its keys, menu rows,
+# Tools button and rotation timer went too; none of them may linger.
 # ─────────────────────────────────────────────────────────────────────────────
 if want tc9; then
-  section "TC-9  Wallpaper playlist"
+  section "TC-9  One wallpaper"
 
-  root="$(new_sandbox tc9)"
-  bg="$root/home/.config/omarchy/themes/virtual-paradise/backgrounds"
-  mkdir -p "$bg" "$root/home/.local/state/omarchy/current"
-  echo virtual-paradise >"$root/home/.local/state/omarchy/current/theme.name"
-  for f in Miku_live.mp4 Miku_missing.mp4 Miku_animated_full.mp4 \
-           Miku_animated1.mp4 Miku_animated2.mp4 Miku_animated3.mp4 \
-           Miku_animated4.mp4 Miku_hatsune.mp4; do
-    : >"$bg/$f"
-  done
-
-  out=$( HOME="$root/home" XDG_CONFIG_HOME="$root/home/.config" XDG_STATE_HOME="$root/home/.local/state" XDG_DATA_HOME="$root/home/.local/share" \
-    bash "$REPO_DIR/bin/toggle_live_wallpaper.sh" list 2>&1 )
-  count=$(printf '%s\n' "$out" | grep -c '•')
-  check "the playlist reports all 8 files, not just the last (got $count)" \
-    "$([[ $count -eq 8 ]] && echo 0 || echo 1)"
+  shipped="$(cd "$REPO_DIR/backgrounds" && ls -A)"
+  check "Miku_hatsune.mp4 is the only wallpaper shipped" \
+    "$([[ $shipped == "Miku_hatsune.mp4" ]] && echo 0 || echo 1)" "got: $shipped"
+  # 63 MB is the original 2560x1438 encode; a re-encode would be far smaller.
+  size=$(stat -c %s "$REPO_DIR/backgrounds/Miku_hatsune.mp4")
+  check "the wallpaper keeps its original encode" \
+    "$([[ $size -gt 60000000 ]] && echo 0 || echo 1)" "bytes: $size"
+  check "the glitch still lives with the artwork, not the wallpapers" \
+    "$([[ -f "$REPO_DIR/assets/Glitch.jpg" ]] \
+      && grep -q '"assets/Glitch.jpg"' "$REPO_DIR/install.sh" && echo 0 || echo 1)"
+  check "the wallpaper switcher and its rotation timer are gone" \
+    "$([[ ! -e "$REPO_DIR/bin/toggle_live_wallpaper.sh" \
+        && ! -e "$REPO_DIR/systemd/paradise-wallpaper-rotate.timer" ]] \
+      && ! grep -rq 'toggle_live_wallpaper' "$REPO_DIR/hypr" "$REPO_DIR/shell" \
+        "$REPO_DIR/plugins" "$REPO_DIR/lib/theme-set-hook.sh" && echo 0 || echo 1)"
+  check "an upgrade removes the old switcher and disables the timer" \
+    "$(grep -q '"$LOCAL_BIN"/toggle_live_wallpaper.sh' "$REPO_DIR/install.sh" \
+      && grep -q 'disable --now paradise-wallpaper-rotate.timer' "$REPO_DIR/install.sh" \
+      && echo 0 || echo 1)"
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TC-10  SDDM theme: installed on its own, never patched into Omarchy's theme.
+# TC-10  Omarchy menu rows: one marked block in the one file Omarchy reads.
 #
-# install.sh used to copy its QML and a 13 MB gif over
-# /usr/share/sddm/themes/omarchy, a directory owned by the omarchy-settings
-# package. Package updates reverted half of it, and uninstall.sh had nothing to
-# restore, so users were left with a broken login screen. The theme now lives in
-# /usr/share/sddm/themes/virtual-paradise and the selection in a drop-in; these
-# checks run the real lib/sddm.sh against a throwaway system root.
+# Omarchy 4.6 loads exactly ~/.config/omarchy/extensions/omarchy-menu.jsonc.
+# 1.x wrote its Quick Actions to extensions/paradise.json beside it, which was
+# never read, so the transitions the README promised never appeared. The rows
+# now live between two marker comments in the user's file: they must parse the
+# way Omarchy parses (whole-line // comments and trailing commas stripped),
+# leave the user's own rows alone, stay idempotent and come out cleanly.
 # ─────────────────────────────────────────────────────────────────────────────
 if want tc10; then
-  section "TC-10  SDDM theme install/remove"
+  section "TC-10  Omarchy menu rows"
 
   root="$(new_sandbox tc10)"
-  sys="$root/sys"
-  theme="$sys/usr/share/sddm/themes/virtual-paradise"
-  conf="$sys/etc/sddm.conf.d/zz-virtual-paradise-theme.conf"
-  stock_dir="$sys/usr/share/omarchy/default/sddm/omarchy"
-  legacy_dir="$sys/usr/share/sddm/themes/omarchy"
+  menu="$root/omarchy-menu.jsonc"
+  fragment="$REPO_DIR/shell/omarchy-menu.jsonc"
 
-  mkdir -p "$stock_dir" "$legacy_dir" "$sys/etc/sddm.conf.d" "$sys/usr/lib/sddm/sddm.conf.d"
-  printf '// stock omarchy theme\n' >"$stock_dir/Main.qml"
-  cp "$stock_dir/Main.qml" "$legacy_dir/Main.qml"
-  printf '[General]\n' >"$legacy_dir/theme.conf"
-  printf '[Theme]\nCurrent=omarchy\n' >"$sys/etc/sddm.conf.d/99-omarchy-login.conf"
+  # Omarchy's reader (MenuModel.js stripJsonc + JSON.parse), in Python.
+  menu_parse() {
+    python3 - "$1" <<'PY'
+import json, re, sys
+raw = open(sys.argv[1], encoding="utf-8").read()
+raw = re.sub(r"^\s*//[^\n]*(\n|$)", "", raw, flags=re.M)
+raw = re.sub(r",(\s*[}\]])", r"\1", raw)
+data = json.loads(raw) if raw.strip() else {}
+print(" ".join(sorted(data)))
+PY
+  }
 
-  # Reproduce what the old installer left behind: our QML and the gif copied
-  # into the package-owned omarchy theme.
-  cp "$REPO_DIR/sddm/Main.qml" "$legacy_dir/Main.qml"
-  printf 'gif\n' >"$legacy_dir/Miku_animated_full.gif"
+  # A user file whose last row has no trailing comma.
+  cat >"$menu" <<'EOF'
+{
+  // my own rows
+  "personal": {"icon": "", "label": "Personal"},
+  "personal.notes": {"icon": "", "label": "Notes", "action": "omarchy-launch-editor ~/notes"}
+}
+EOF
+  ( . "$REPO_DIR/lib/omarchy-menu.sh" && vp_menu_install "$menu" "$fragment" )
+  check "the rows are inserted" "$?"
+  keys="$(menu_parse "$menu" 2>/dev/null)"
+  check "the file still parses the way Omarchy parses it" \
+    "$([[ -n $keys ]] && echo 0 || echo 1)"
+  check "the user's rows are kept" \
+    "$([[ " $keys " == *" personal "* && " $keys " == *" personal.notes "* ]] && echo 0 || echo 1)"
+  check "the Virtual☆Paradise submenu and its actions are there" \
+    "$([[ " $keys " == *" paradise "* && " $keys " == *" paradise.logout "* \
+      && " $keys " == *" paradise.reboot "* && " $keys " == *" paradise.shutdown "* \
+      && " $keys " == *" paradise.rice "* ]] && echo 0 || echo 1)"
+  check "every row is a child of the submenu" \
+    "$(grep -vE '^\s*$' "$fragment" | grep -vqE '^\s*"paradise(\.[a-z]+)?":' && echo 1 || echo 0)"
 
-  vp_sddm() { ( . "$REPO_DIR/lib/sddm.sh"; "$@" ); }
+  cp "$menu" "$root/first"
+  ( . "$REPO_DIR/lib/omarchy-menu.sh" && vp_menu_install "$menu" "$fragment" )
+  check "a second install leaves the file byte-identical" \
+    "$(cmp -s "$menu" "$root/first" && echo 0 || echo 1)"
+  check "the block appears once" \
+    "$([[ $(grep -c 'Virtual☆Paradise menu (managed' "$menu") -eq 1 ]] && echo 0 || echo 1)"
 
-  vp_sddm sddm_theme_install "$sys" "$REPO_DIR" >"$root/sddm-install.log" 2>&1
-  check "SDDM theme install exits 0" $? "$(tail -3 "$root/sddm-install.log")"
+  ( . "$REPO_DIR/lib/omarchy-menu.sh" && vp_menu_remove "$menu" )
+  keys="$(menu_parse "$menu" 2>/dev/null)"
+  check "removing the block leaves only the user's rows" \
+    "$([[ $keys == "personal personal.notes" ]] && echo 0 || echo 1)" "$keys"
+  check "the user's comment survives" \
+    "$(grep -q '// my own rows' "$menu" && echo 0 || echo 1)"
 
-  check "the theme is installed in its own directory" \
-    "$([[ -f $theme/Main.qml ]] && echo 0 || echo 1)"
-  check "theme.conf and metadata.desktop are installed" \
-    "$([[ -f $theme/theme.conf && -f $theme/metadata.desktop ]] && echo 0 || echo 1)"
-  check "the splash picture is installed" \
-    "$([[ -f $theme/still.png ]] && echo 0 || echo 1)"
-  check "the Plymouth backdrop and frame come along" \
-    "$([[ -f $theme/backdrop.png && -f $theme/frame.png ]] && echo 0 || echo 1)"
-  check "every asset referenced by Main.qml exists" \
-    "$(vp_sddm sddm_theme_verify "$sys" >/dev/null 2>&1 && echo 0 || echo 1)"
-  check "Main.qml is marked as ours (so uninstall can be safe)" \
-    "$(grep -qF 'Virtual☆Paradise SDDM theme' "$theme/Main.qml" && echo 0 || echo 1)"
-  check "the drop-in selects virtual-paradise" \
-    "$(grep -qx 'Current=virtual-paradise' "$conf" && echo 0 || echo 1)"
+  rm -f "$root/missing.jsonc"
+  ( . "$REPO_DIR/lib/omarchy-menu.sh" && vp_menu_install "$root/missing.jsonc" "$fragment" )
+  check "a missing menu file is created with the rows" \
+    "$([[ " $(menu_parse "$root/missing.jsonc" 2>/dev/null) " == *" paradise.matrix "* ]] && echo 0 || echo 1)"
 
-  # The greeter has to continue the Plymouth splash, not start a new picture.
-  check "the greeter uses the Plymouth backdrop" \
-    "$(grep -q 'source: "backdrop.png"' "$theme/Main.qml" && echo 0 || echo 1)"
-  check "the greeter uses the Plymouth frame" \
-    "$(grep -q 'source: "frame.png"' "$theme/Main.qml" && echo 0 || echo 1)"
-  check "the greeter uses the splash still" \
-    "$(grep -q 'source: "still.png"' "$theme/Main.qml" && echo 0 || echo 1)"
-  check "the greeter fades in and out" \
-    "$(grep -q 'onLoginSucceeded' "$theme/Main.qml" && echo 0 || echo 1)"
-  # The password field is the one thing the user has to look at.
-  check "the password field is a labelled neon panel" \
-    "$(grep -q 'ENTER PASSWORD' "$theme/Main.qml" && grep -q 'border.color' "$theme/Main.qml" && echo 0 || echo 1)"
+  # Every action is a script the installer ships (or a command Omarchy has).
+  missing=""
+  # shellcheck disable=SC2088  # the tilde is literal text in the menu file
+  while IFS= read -r script; do
+    [[ -f "$REPO_DIR/bin/$script" ]] || missing+="$script "
+  done < <(grep -oE '~/\.local/bin/[A-Za-z0-9_.-]+' "$fragment" | sed 's|~/.local/bin/||' | sort -u \
+             | sed 's/^virtual_matrix$/virtual_matrix.py/')
+  check "every menu action points at a shipped script" \
+    "$([[ -z $missing ]] && echo 0 || echo 1)" "$missing"
 
-  # A rebuild of the boot image that fails silently leaves the old splash on
-  # screen, and the installer used to report success anyway.
-  check "the installer tries both boot image rebuilds" \
-    "$(grep -q 'limine-mkinitcpio' "$REPO_DIR/lib/step-boot.sh" && grep -q 'mkinitcpio -P' "$REPO_DIR/lib/step-boot.sh" && echo 0 || echo 1)"
-  check "the installer checks the boot image was really rebuilt" \
-    "$(grep -q 'boot_image_age' "$REPO_DIR/lib/step-boot.sh" && echo 0 || echo 1)"
-  check "the installer shows the rebuild output" \
-    "$(grep -qE 'run_privileged (limine-mkinitcpio|mkinitcpio -P)[;"]' "$REPO_DIR/lib/step-boot.sh" && echo 0 || echo 1)"
-
-  # The greeter is on screen for less than a second while Omarchy logs in
-  # automatically, so the login screen needs a way to be shown.
-  check "the installer can turn the autologin off" \
-    "$(grep -q 'disable_autologin' "$REPO_DIR/install.sh" && echo 0 || echo 1)"
-  check "the uninstaller restores the autologin" \
-    "$(grep -q 'autologin.conf.paradise.bak' "$REPO_DIR/uninstall.sh" && echo 0 || echo 1)"
-
-  # --boot-only must report failure when neither theme can be installed,
-  # instead of printing success. Stub both installers and the privileged
-  # helpers, then call the real function.
-  boot_rc=$( BOOT_ONLY=1 ENABLE_BOOT=1 NO_AUTOLOGIN=0 TOTAL_STEPS=10 \
-    bash -c '
-      REPO_DIR="$1"
-      . "$1/lib/step-boot.sh"
-      INSTALL_SDDM_THEME() { return 1; }
-      INSTALL_PLYMOUTH_THEME() { return 1; }
-      run_privileged() { return 0; }
-      limine-mkinitcpio() { return 0; }
-      mkinitcpio() { return 0; }
-      boot_image_age() { printf "/boot/EFI/Linux/x.efi 1\n"; }
-      log_step() { :; }; log_sub() { :; }; log_warn() { :; }; log_info() { :; }
-      INSTALL_BOOT_ANIMATIONS >/dev/null 2>&1
-      echo $?
-    ' _ "$REPO_DIR" 2>&1 )
-  check "--boot-only reports failure when neither theme installs" \
-    "$([[ "$boot_rc" == "1" ]] && echo 0 || echo 1)" "rc=$boot_rc"
-
-  # The Plymouth prompt must not cover the neon frame.
-  check "the Plymouth password row sits below the picture" \
-    "$(grep -q 'entry.y = global.top + global.frame_height' "$REPO_DIR/plymouth/virtual-paradise.script" && echo 0 || echo 1)"
-  check "the Plymouth splash fades in" \
-    "$(grep -q 'global.fade_frame' "$REPO_DIR/plymouth/virtual-paradise.script" && echo 0 || echo 1)"
-
-  # The transition has to be seen, and it has to be usable for the way out.
-  check "the wallpaper transition stays visible for a moment" \
-    "$(grep -q 'minimumVisible' "$REPO_DIR/bin/glitch_transition.qml" && echo 0 || echo 1)"
-  check "there is a transition for logout, reboot and shutdown" \
-    "$([[ -f $REPO_DIR/bin/transition.sh ]] && grep -q 'omarchy system' "$REPO_DIR/bin/transition.sh" && echo 0 || echo 1)"
-  check "the menu offers the transitions" \
-    "$(grep -q 'paradise.shutdown' "$REPO_DIR/install.sh" && grep -q 'paradise.logout' "$REPO_DIR/install.sh" && echo 0 || echo 1)"
-  check "the greeter fades in like the splash" \
-    "$(grep -q 'opacity = 1' "$REPO_DIR/sddm/Main.qml" && echo 0 || echo 1)"
-
-  got_theme="$(vp_sddm sddm_effective_theme "$sys")"
-  check "SDDM would load virtual-paradise, not omarchy (got ${got_theme:-none})" \
-    "$([[ $got_theme == virtual-paradise ]] && echo 0 || echo 1)"
-
-  check "the old in-place patch was repaired (gif removed)" \
-    "$([[ ! -e $legacy_dir/Miku_animated_full.gif ]] && echo 0 || echo 1)"
-  check "the stock omarchy Main.qml was restored" \
-    "$(cmp -s "$stock_dir/Main.qml" "$legacy_dir/Main.qml" && echo 0 || echo 1)"
-
-  # Repeated installs must converge: the theme is swapped in, not appended to.
-  first="$(find "$theme" -type f -print0 | sort -z | xargs -0 sha256sum | sed "s|$theme/||" | sha256sum)"
-  vp_sddm sddm_theme_install "$sys" "$REPO_DIR" >/dev/null 2>&1
-  check "a second SDDM install exits 0" $?
-  second="$(find "$theme" -type f -print0 | sort -z | xargs -0 sha256sum | sed "s|$theme/||" | sha256sum)"
-  check "a second SDDM install rewrites nothing" \
-    "$([[ $first == "$second" ]] && echo 0 || echo 1)"
-
-  vp_sddm sddm_theme_remove "$sys" >"$root/sddm-remove.log" 2>&1
-  check "SDDM theme remove exits 0" $?
-  check "the theme directory is removed" "$([[ ! -e $theme ]] && echo 0 || echo 1)"
-  check "the drop-in is removed" "$([[ ! -e $conf ]] && echo 0 || echo 1)"
-  check "the stock omarchy theme is still stock" \
-    "$(cmp -s "$stock_dir/Main.qml" "$legacy_dir/Main.qml" && echo 0 || echo 1)"
-
-  got_theme="$(vp_sddm sddm_effective_theme "$sys")"
-  check "uninstall restores the previous theme selection (got ${got_theme:-none})" \
-    "$([[ $got_theme == omarchy ]] && echo 0 || echo 1)"
-
-  # A foreign file at our drop-in path is preserved and put back.
-  sys2="$root/sys2"
-  mkdir -p "$sys2/etc/sddm.conf.d" "$sys2/usr/share/omarchy/default/sddm/omarchy"
-  printf '# local admin override\n[Theme]\nCurrent=elarun\n' \
-    >"$sys2/etc/sddm.conf.d/zz-virtual-paradise-theme.conf"
-  vp_sddm sddm_theme_install "$sys2" "$REPO_DIR" >/dev/null 2>&1
-  check "install backs up a foreign drop-in with the same name" \
-    "$(grep -q 'Current=elarun' "$sys2/var/lib/virtual-paradise/sddm/previous-theme.conf" && echo 0 || echo 1)"
-  vp_sddm sddm_theme_remove "$sys2" >/dev/null 2>&1
-  check "remove restores the foreign drop-in" \
-    "$(grep -q 'Current=elarun' "$sys2/etc/sddm.conf.d/zz-virtual-paradise-theme.conf" && echo 0 || echo 1)"
-
-  # A directory with our theme name that we did not create is never deleted.
-  sys3="$root/sys3"
-  mkdir -p "$sys3/usr/share/sddm/themes/virtual-paradise"
-  printf '// not ours\n' >"$sys3/usr/share/sddm/themes/virtual-paradise/Main.qml"
-  vp_sddm sddm_theme_remove "$sys3" >/dev/null 2>&1
-  check "remove leaves a theme it does not own alone" \
-    "$([[ -f $sys3/usr/share/sddm/themes/virtual-paradise/Main.qml ]] && echo 0 || echo 1)"
-
-  vp_sddm sddm_theme_install "$sys3" "$REPO_DIR" >"$root/sddm-foreign.log" 2>&1
-  rc=$?
-  check "install refuses to replace a theme it does not own" \
-    "$([[ $rc -ne 0 ]] && echo 0 || echo 1)" "$(tail -2 "$root/sddm-foreign.log")"
-  check "the foreign theme survives the refused install" \
-    "$(grep -qx '// not ours' "$sys3/usr/share/sddm/themes/virtual-paradise/Main.qml" && echo 0 || echo 1)"
-
-  check "install.sh installs SDDM through lib/sddm.sh" \
-    "$(grep -q 'lib/sddm.sh' "$REPO_DIR/lib/step-boot.sh" && echo 0 || echo 1)"
-  check "install.sh no longer patches the omarchy theme" \
-    "$(grep -q 'sddm/themes/omarchy' < <(grep -vE '^[[:space:]]*#' "$REPO_DIR/install.sh") && echo 1 || echo 0)"
-  check "uninstall.sh removes the SDDM theme" \
-    "$(grep -q 'sddm_theme_remove' "$REPO_DIR/uninstall.sh" && echo 0 || echo 1)"
-
-  # --sddm-only must reach the installer without touching Plymouth or the
-  # initramfs. sudo is a shim here, so this checks the wiring, not the files.
-  # Skipped as root: run_privileged would then execute the real install
-  # against /, which the suite must never do.
-  if (( EUID != 0 )); then
-    mkdir -p "$root/bin" "$root/home-sddm"
-    build_shims "$root/bin"
-    ( cd "$REPO_DIR" \
-      && PATH="$root/bin:$PATH" HOME="$root/home-sddm" \
-         XDG_CONFIG_HOME="$root/home-sddm/.config" XDG_STATE_HOME="$root/home-sddm/.local/state" XDG_DATA_HOME="$root/home-sddm/.local/share" SHIM_LOG="$root/shim-sddm.log" \
-         timeout 300 bash ./install.sh --sddm-only >"$root/sddm-only.log" 2>&1 )
-    check "install.sh --sddm-only exits 0" $? "$(tail -3 "$root/sddm-only.log")"
-    check "--sddm-only does not invoke Plymouth or mkinitcpio" \
-      "$(grep -qE 'plymouth-set-default-theme|mkinitcpio|limine-mkinitcpio' "$root/shim-sddm.log" && echo 1 || echo 0)"
-  else
-    printf '  %sSKIP%s --sddm-only runs privileged commands (root)\n' "$DIM" "$OFF"
-  fi
-
-  # The login shell must be a path PAM accepts verbatim. `command -v zsh` can
-  # return /usr/sbin/zsh, which pam_shells rejects when only the canonical path
-  # is listed — a real login loop on this machine.
-  if [[ -x /usr/bin/zsh ]]; then
-    printf '/usr/sbin/zsh\n' >"$root/shells-sbin"
-    got_shell="$( . "$REPO_DIR/lib/system.sh"; resolve_login_shell "$root/shells-sbin" )"
-    check "the login-shell resolver never picks /usr/sbin/zsh (got ${got_shell:-none})" \
-      "$([[ $got_shell == /usr/bin/zsh ]] && echo 0 || echo 1)"
-
-    printf '/bin/zsh\n/usr/bin/zsh\n' >"$root/shells-ok"
-    got_shell="$( . "$REPO_DIR/lib/system.sh"; resolve_login_shell "$root/shells-ok" )"
-    check "a registered canonical zsh is kept (got ${got_shell:-none})" \
-      "$([[ $got_shell == /usr/bin/zsh ]] && echo 0 || echo 1)"
-  else
-    printf '  %sSKIP%s zsh not installed\n' "$DIM" "$OFF"
-  fi
+  # End to end: the installer writes the rows and drops the 1.x file, the
+  # uninstaller takes the rows out again.
+  root="$(new_sandbox tc10-install)"
+  build_shims "$root/bin"
+  mkdir -p "$root/home/.config/omarchy/extensions"
+  printf '{"paradise.rice": {"label": "old"}}\n' >"$root/home/.config/omarchy/extensions/paradise.json"
+  run_installer "$root" >/dev/null 2>&1
+  live="$root/home/.config/omarchy/extensions/omarchy-menu.jsonc"
+  check "the installer adds the rows to omarchy-menu.jsonc" \
+    "$(grep -q '"paradise.shutdown"' "$live" 2>/dev/null && echo 0 || echo 1)"
+  check "the installer removes the unread 1.x paradise.json" \
+    "$([[ ! -e "$root/home/.config/omarchy/extensions/paradise.json" ]] && echo 0 || echo 1)"
+  run_uninstaller "$root" >/dev/null 2>&1
+  check "the uninstaller removes the rows" \
+    "$(grep -q 'paradise' "$live" 2>/dev/null && echo 1 || echo 0)"
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TC-11  Plymouth theme: installed on its own, never patched into Omarchy's.
+# TC-11  Legacy login/boot cleanup: what 1.x left on Omarchy 4.5, and only that.
 #
-# install.sh used to overwrite /usr/share/plymouth/themes/omarchy/omarchy.script
-# and drop ~330 generated PNGs into that package-owned directory. A package
-# update reverted the animation, and uninstall.sh had nothing to restore. The
-# theme now lives in /usr/share/plymouth/themes/virtual-paradise and is
-# selected by name in /etc/plymouth/plymouthd.conf; these checks run the real
-# lib/plymouth.sh against a throwaway system root.
+# Virtual☆Paradise 1.x installed an SDDM greeter, a Plymouth theme selected in
+# plymouthd.conf, two shutdown drop-ins and state in /var/lib. Omarchy 4.6 uses
+# none of them, and a Plymouth selection pointing at a deleted theme would
+# outlive every update. lib/legacy-boot.sh removes them against a throwaway
+# root here; everything it did not write must survive.
 # ─────────────────────────────────────────────────────────────────────────────
 if want tc11; then
-  section "TC-11  Plymouth theme install/remove"
+  section "TC-11  Legacy login/boot cleanup"
 
   root="$(new_sandbox tc11)"
   sys="$root/sys"
-  theme="$sys/usr/share/plymouth/themes/virtual-paradise"
-  legacy_dir="$sys/usr/share/plymouth/themes/omarchy"
-  stock_dir="$sys/usr/share/omarchy/default/plymouth"
-  conf="$sys/etc/plymouth/plymouthd.conf"
+  mkdir -p "$sys/usr/share/sddm/themes/virtual-paradise" \
+           "$sys/usr/share/sddm/themes/someone-else" \
+           "$sys/etc/sddm.conf.d" \
+           "$sys/usr/share/plymouth/themes/virtual-paradise" \
+           "$sys/usr/share/plymouth/themes/omarchy" \
+           "$sys/etc/plymouth" \
+           "$sys/var/lib/virtual-paradise/plymouth" \
+           "$sys/etc/systemd/system/plymouth-poweroff.service.d" \
+           "$sys/etc/systemd/system/plymouth-reboot.service.d"
+  printf '// Virtual☆Paradise SDDM theme\n' >"$sys/usr/share/sddm/themes/virtual-paradise/Main.qml"
+  printf '// not ours\n' >"$sys/usr/share/sddm/themes/someone-else/Main.qml"
+  printf '# Installed by Virtual Paradise\n[Theme]\nCurrent=virtual-paradise\n' \
+    >"$sys/etc/sddm.conf.d/zz-virtual-paradise-theme.conf"
+  printf '[Autologin]\n;#User=me\n' >"$sys/etc/sddm.conf.d/autologin.conf"
+  printf '[Autologin]\nUser=me\n' >"$sys/etc/sddm.conf.d/autologin.conf.paradise.bak"
+  printf 'Virtual☆Paradise Plymouth theme\n' >"$sys/usr/share/plymouth/themes/virtual-paradise/virtual-paradise.marker"
+  printf '[Daemon]\nTheme=virtual-paradise\n' >"$sys/etc/plymouth/plymouthd.conf"
+  printf 'omarchy\n' >"$sys/var/lib/virtual-paradise/plymouth/previous-theme"
+  printf '[Unit]\nAfter=\nAfter=getty@tty1.service plymouth-start.service\n' \
+    >"$sys/etc/systemd/system/plymouth-poweroff.service.d/override.conf"
+  printf '[Unit]\nAfter=my-own.service\n' \
+    >"$sys/etc/systemd/system/plymouth-reboot.service.d/override.conf"
 
-  mkdir -p "$stock_dir" "$legacy_dir" "$sys/etc/plymouth"
-  printf '# stock omarchy script\n' >"$stock_dir/omarchy.script"
-  for asset in bullet.png entry.png lock.png logo.png progress_bar.png progress_box.png; do
-    printf 'png' >"$stock_dir/$asset"
-  done
+  ( . "$REPO_DIR/lib/legacy-boot.sh" && vp_legacy_boot_present "$sys" )
+  check "1.x leftovers are detected" "$?"
+  ( . "$REPO_DIR/lib/legacy-boot.sh" && vp_legacy_boot_cleanup "$sys" ) >/dev/null 2>&1
+  check "the cleanup exits 0" "$?"
 
-  # Reproduce what the old installer left behind: our script and the generated
-  # frames inside the package-owned omarchy theme.
-  cp "$REPO_DIR/plymouth/virtual-paradise.script" "$legacy_dir/omarchy.script"
-  printf 'png' >"$legacy_dir/intro-1.png"
-  printf 'png' >"$legacy_dir/intro-259.png"
-  printf 'png' >"$legacy_dir/outro-1.png"
-  printf 'png' >"$legacy_dir/outro-72.png"
-  printf 'png' >"$legacy_dir/background.png"
-  printf '[Daemon]\nTheme=omarchy\n' >"$conf"
+  check "the marked SDDM theme is removed" \
+    "$([[ ! -e "$sys/usr/share/sddm/themes/virtual-paradise" ]] && echo 0 || echo 1)"
+  check "an unmarked SDDM theme is kept" \
+    "$([[ -f "$sys/usr/share/sddm/themes/someone-else/Main.qml" ]] && echo 0 || echo 1)"
+  check "the SDDM selection drop-in is removed" \
+    "$([[ ! -e "$sys/etc/sddm.conf.d/zz-virtual-paradise-theme.conf" ]] && echo 0 || echo 1)"
+  check "the original SDDM autologin is restored" \
+    "$(grep -q '^User=me' "$sys/etc/sddm.conf.d/autologin.conf" \
+      && [[ ! -e "$sys/etc/sddm.conf.d/autologin.conf.paradise.bak" ]] && echo 0 || echo 1)"
+  check "the marked Plymouth theme is removed" \
+    "$([[ ! -e "$sys/usr/share/plymouth/themes/virtual-paradise" ]] && echo 0 || echo 1)"
+  check "Plymouth goes back to the previous theme" \
+    "$(grep -qx 'Theme=omarchy' "$sys/etc/plymouth/plymouthd.conf" && echo 0 || echo 1)"
+  check "our shutdown drop-in is removed" \
+    "$([[ ! -e "$sys/etc/systemd/system/plymouth-poweroff.service.d" ]] && echo 0 || echo 1)"
+  check "a drop-in the user wrote is kept" \
+    "$(grep -q 'my-own.service' "$sys/etc/systemd/system/plymouth-reboot.service.d/override.conf" && echo 0 || echo 1)"
+  check "the 1.x state directory is removed" \
+    "$([[ ! -e "$sys/var/lib/virtual-paradise" ]] && echo 0 || echo 1)"
 
-  vp_plymouth() { ( . "$REPO_DIR/lib/plymouth.sh"; "$@" ); }
+  # The earliest releases wrote no marker; their greeter played the GIF.
+  mkdir -p "$sys/usr/share/sddm/themes/virtual-paradise"
+  printf 'AnimatedImage { source: "Miku_animated_full.gif" }\n' \
+    >"$sys/usr/share/sddm/themes/virtual-paradise/Main.qml"
+  ( . "$REPO_DIR/lib/legacy-boot.sh" && vp_legacy_boot_cleanup "$sys" ) >/dev/null 2>&1
+  check "an unmarked greeter from the earliest releases is recognised" \
+    "$([[ ! -e "$sys/usr/share/sddm/themes/virtual-paradise" ]] && echo 0 || echo 1)"
 
-  vp_plymouth plymouth_theme_install "$sys" "$REPO_DIR" >"$root/plymouth-install.log" 2>&1
-  check "Plymouth theme install exits 0" $? "$(tail -3 "$root/plymouth-install.log")"
+  # Without a recorded previous theme, Plymouth falls back to Omarchy's.
+  printf '[Daemon]\nTheme=virtual-paradise\n' >"$sys/etc/plymouth/plymouthd.conf"
+  ( . "$REPO_DIR/lib/legacy-boot.sh" && vp_legacy_boot_cleanup "$sys" ) >/dev/null 2>&1
+  check "Plymouth falls back to the omarchy theme" \
+    "$(grep -qx 'Theme=omarchy' "$sys/etc/plymouth/plymouthd.conf" && echo 0 || echo 1)"
 
-  check "the theme is installed in its own directory" \
-    "$([[ -f $theme/virtual-paradise.plymouth ]] && echo 0 || echo 1)"
-  check "the theme script is installed" \
-    "$([[ -f $theme/virtual-paradise.script ]] && echo 0 || echo 1)"
-  check "the animation frames are installed" \
-    "$([[ -f $theme/intro-259.png && -f $theme/outro-72.png ]] && echo 0 || echo 1)"
-  check "the stock assets are installed next to the frames" \
-    "$([[ -f $theme/lock.png && -f $theme/progress_bar.png && -f $theme/entry.png ]] && echo 0 || echo 1)"
-  check "the installed theme verifies" \
-    "$(vp_plymouth plymouth_theme_verify "$sys" >/dev/null 2>&1 && echo 0 || echo 1)"
-  check "the theme is marked as ours (so uninstall can be safe)" \
-    "$(grep -qF 'Virtual☆Paradise Plymouth theme' "$theme/virtual-paradise.marker" && echo 0 || echo 1)"
-  check "the selection points at virtual-paradise" \
-    "$(grep -qx 'Theme=virtual-paradise' "$conf" && echo 0 || echo 1)"
-  check "the descriptor points at the installed script" \
-    "$(grep -qF "ScriptFile=$theme/virtual-paradise.script" "$theme/virtual-paradise.plymouth" && echo 0 || echo 1)"
+  ( . "$REPO_DIR/lib/legacy-boot.sh" && vp_legacy_boot_present "$sys" )
+  check "a cleaned machine reports nothing left" "$([[ $? -ne 0 ]] && echo 0 || echo 1)"
 
-  check "the old in-place patch was repaired (stock script restored)" \
-    "$(cmp -s "$stock_dir/omarchy.script" "$legacy_dir/omarchy.script" && echo 0 || echo 1)"
-  check "the generated frames were removed from the package theme" \
-    "$([[ ! -e $legacy_dir/intro-259.png && ! -e $legacy_dir/background.png ]] && echo 0 || echo 1)"
-
-  # Repeated installs must converge: the theme is swapped in, not appended to.
-  first="$(find "$theme" -type f -print0 | sort -z | xargs -0 sha256sum | sed "s|$theme/||" | sha256sum)"
-  vp_plymouth plymouth_theme_install "$sys" "$REPO_DIR" >/dev/null 2>&1
-  check "a second Plymouth install exits 0" $?
-  second="$(find "$theme" -type f -print0 | sort -z | xargs -0 sha256sum | sed "s|$theme/||" | sha256sum)"
-  check "a second Plymouth install rewrites nothing" \
-    "$([[ $first == "$second" ]] && echo 0 || echo 1)"
-
-  vp_plymouth plymouth_theme_remove "$sys" >"$root/plymouth-remove.log" 2>&1
-  check "Plymouth theme remove exits 0" $?
-  check "the theme directory is removed" "$([[ ! -e $theme ]] && echo 0 || echo 1)"
-  check "uninstall restores the previous theme selection" \
-    "$(grep -qx 'Theme=omarchy' "$conf" && echo 0 || echo 1)"
-
-  # A directory with our theme name that we did not create is never deleted.
-  sys2="$root/sys2"
-  mkdir -p "$sys2/usr/share/plymouth/themes/virtual-paradise"
-  printf 'not ours\n' >"$sys2/usr/share/plymouth/themes/virtual-paradise/virtual-paradise.script"
-  vp_plymouth plymouth_theme_remove "$sys2" >/dev/null 2>&1
-  check "remove leaves a theme it does not own alone" \
-    "$([[ -f $sys2/usr/share/plymouth/themes/virtual-paradise/virtual-paradise.script ]] && echo 0 || echo 1)"
-
-  vp_plymouth plymouth_theme_install "$sys2" "$REPO_DIR" >"$root/plymouth-foreign.log" 2>&1
-  rc=$?
-  check "install refuses to replace a theme it does not own" \
-    "$([[ $rc -ne 0 ]] && echo 0 || echo 1)" "$(tail -2 "$root/plymouth-foreign.log")"
-
-  check "install.sh installs Plymouth through lib/plymouth.sh" \
-    "$(grep -q 'lib/plymouth.sh' "$REPO_DIR/lib/step-boot.sh" && echo 0 || echo 1)"
-  check "install.sh no longer patches the omarchy Plymouth theme" \
-    "$(grep -q 'plymouth/themes/omarchy' < <(grep -vE '^[[:space:]]*#' "$REPO_DIR/install.sh") && echo 1 || echo 0)"
-  check "uninstall.sh removes the Plymouth theme" \
-    "$(grep -q 'plymouth_theme_remove' "$REPO_DIR/uninstall.sh" && echo 0 || echo 1)"
-  check "uninstall.sh removes the Plymouth systemd drop-in" \
-    "$(grep -q 'plymouth-poweroff.service' "$REPO_DIR/uninstall.sh" && echo 0 || echo 1)"
-
-  # Hyprland 0.5x loads a Lua config, and the keyword subcommand refuses to
-  # work with it: "keyword can't work with non-legacy parsers. Use eval."
-  # Every setting the theme scripts make has to go through hyprctl eval,
-  # otherwise the effect silently does nothing. Comments are not calls.
-  legacy_hyprctl="$(grep -rn 'hyprctl keyword' "$REPO_DIR/bin" "$REPO_DIR/lib" 2>/dev/null \
-    | grep -vE ':[[:space:]]*#' || true)"
-  check "no script uses the no-op hyprctl keyword subcommand" \
-    "$([[ -z $legacy_hyprctl ]] && echo 0 || echo 1)" "$legacy_hyprctl"
-
-  # The legacy dispatcher syntax is rejected by the Lua dispatcher too.
-  legacy_dispatch="$(grep -rnE 'hyprctl dispatch (workspace|movewindowpixel|resizewindowpixel|setopacity)' \
-    "$REPO_DIR/bin" "$REPO_DIR/lib" 2>/dev/null | grep -vE ':[[:space:]]*#' || true)"
-  check "no script uses the rejected legacy dispatcher syntax" \
-    "$([[ -z $legacy_dispatch ]] && echo 0 || echo 1)" "$legacy_dispatch"
-
-  # The theme switcher edited a hyprland.conf that Omarchy 4 does not read.
-  check "the theme switcher no longer edits hyprland.conf" \
-    "$(grep -q 'hyprland\.conf' "$REPO_DIR/bin/theme-switcher.sh" && echo 1 || echo 0)"
-  check "the theme switcher re-applies the theme through omarchy" \
-    "$(grep -q 'omarchy theme refresh' "$REPO_DIR/bin/theme-switcher.sh" && echo 0 || echo 1)"
-  check "theme writes share the live palette lock" \
-    "$(grep -q 'with_state_lock' "$REPO_DIR/bin/theme-switcher.sh" \
-      && grep -q 'palette.lock' "$REPO_DIR/bin/theme-switcher.sh" \
-      && grep -q 'VP_SKIP_PALETTE_WRITE' "$REPO_DIR/bin/theme-switcher.sh" && echo 0 || echo 1)"
-  check "vp-palette accepts ordered writes" \
-    "$(grep -q -- '--seq' "$REPO_DIR/bin/vp-palette.sh" \
-      && grep -q 'existing_seq > seq' "$REPO_DIR/bin/vp-palette.sh" && echo 0 || echo 1)"
+  # Nothing in 2.x installs the 4.5 stack any more.
+  check "the repository no longer ships the SDDM/Plymouth themes" \
+    "$([[ ! -e "$REPO_DIR/sddm" && ! -e "$REPO_DIR/plymouth" \
+      && ! -e "$REPO_DIR/lib/sddm.sh" && ! -e "$REPO_DIR/lib/plymouth.sh" ]] && echo 0 || echo 1)"
+  check "install.sh never selects an SDDM or Plymouth theme" \
+    "$(grep -vE '^[[:space:]]*#' "$REPO_DIR/install.sh" "$REPO_DIR/lib/step-boot.sh" \
+      | grep -qE 'plymouth-set-default-theme|sddm\.conf\.d|mkinitcpio' && echo 1 || echo 0)"
+  check "the uninstaller cleans up through lib/legacy-boot.sh" \
+    "$(grep -q 'vp_legacy_boot_cleanup' "$REPO_DIR/uninstall.sh" && echo 0 || echo 1)"
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1448,6 +1316,10 @@ if want tc12; then
     "$(grep -q '@define-color blue #89b4fa' "$theme/config/gtk.css" && echo 0 || echo 1)"
   check "the cursor followed the accent" \
     "$(grep -q '^cursor = "#89b4fa"' "$theme/colors.toml" && echo 0 || echo 1)"
+  # Omarchy 4.6 draws foreground text on `selection`, so it is a 30% accent
+  # tint over the background, recomputed per variant (Catppuccin: #3e4b6b).
+  check "selection became the variant's accent tint, not the accent" \
+    "$(grep -q '^selection = "#3e4b6b"' "$theme/colors.toml" && echo 0 || echo 1)"
   check "the semantic green role followed the variant" \
     "$(grep -q '^green = "#a6e3a1"' "$theme/colors.toml" && echo 0 || echo 1)"
   check "the semantic background role followed the variant" \
@@ -1618,61 +1490,24 @@ PY
   tint_rc=0
   if command -v magick >/dev/null 2>&1; then
     tint_out="$(HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-      VP_WALLPAPER_SOURCE="$REPO_DIR/backgrounds/Glitch.jpg" \
+      VP_WALLPAPER_SOURCE="$REPO_DIR/assets/Glitch.jpg" \
       bash "$REPO_DIR/bin/vp-wallpaper-tint.sh" --dry-run 2>/dev/null)" || tint_rc=$?
     python3 -c 'import sys; f=open(sys.argv[1], "rb"); raise SystemExit(0 if f.read(2) == b"\xff\xd8" else 1)' \
       "$tint_out" || tint_rc=1
   fi
   check "palette wallpaper generates a valid still" "$tint_rc"
 
-  login_rc=0
-  if command -v magick >/dev/null 2>&1; then
-    login_out="$(HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-      VP_LOGIN_BACKDROP="$REPO_DIR/plymouth/backdrop.png" \
-      VP_LOGIN_STILL="$REPO_DIR/sddm/assets/still.png" \
-      VP_LOGIN_FRAME="$REPO_DIR/plymouth/frame.png" \
-      bash "$REPO_DIR/bin/vp-login-art.sh" --dry-run 2>/dev/null)" || login_rc=$?
-    python3 -c 'import os, sys
-root = sys.argv[1]
-for name in ("backdrop.png", "still.png", "frame.png"):
-    path = os.path.join(root, name)
-    if os.path.getsize(path) < 1000:
-        raise SystemExit(1)
-    if open(path, "rb").read(8) != b"\x89PNG\r\n\x1a\n":
-        raise SystemExit(1)' \
-      "$login_out" || login_rc=1
-  fi
-  check "palette login artwork generates valid PNGs" "$login_rc"
-
-  plymouth_rc=0
-  if command -v magick >/dev/null 2>&1; then
-    plymouth_theme="$root/plymouth-theme"
-    mkdir -p "$plymouth_theme"
-    cp "$REPO_DIR/plymouth/backdrop.png" "$REPO_DIR/plymouth/frame.png" \
-      "$REPO_DIR/sddm/assets/still.png" "$plymouth_theme"/
-    plymouth_out="$(HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-      VP_PLYMOUTH_THEME_DIR="$plymouth_theme" \
-      bash "$REPO_DIR/bin/vp-plymouth-art.sh" --dry-run 2>/dev/null)" || plymouth_rc=$?
-    python3 -c 'import os, sys
-root = sys.argv[1]
-files = [name for name in os.listdir(root) if name.endswith(".png")]
-if len(files) != 3:
-    raise SystemExit(1)
-for name in files:
-    path = os.path.join(root, name)
-    if os.path.getsize(path) < 1000:
-        raise SystemExit(1)
-    if open(path, "rb").read(8) != b"\x89PNG\r\n\x1a\n":
-        raise SystemExit(1)' \
-      "$plymouth_out" || plymouth_rc=1
-  fi
-  check "palette Plymouth artwork generates valid frames" "$plymouth_rc"
+  check "the shipped selection is the same 30% accent tint" \
+    "$(grep -q '^selection = "#0b5257"' "$REPO_DIR/theme/colors.toml" \
+      && grep -q '^SELECTION_MIX=30$' "$REPO_DIR/bin/theme-switcher.sh" && echo 0 || echo 1)"
+  check "the 4.5 login/boot artwork tints are gone" \
+    "$([[ ! -e "$REPO_DIR/bin/vp-login-art.sh" && ! -e "$REPO_DIR/bin/vp-plymouth-art.sh" ]] && echo 0 || echo 1)"
 
   wallpaper_rc=0
   wallpaper_variant_rc=0
   if command -v magick >/dev/null 2>&1; then
     mkdir -p "$home/.local/state/omarchy/current"
-    ln -sfn "$REPO_DIR/backgrounds/Glitch.jpg" "$home/.local/state/omarchy/current/background"
+    ln -sfn "$REPO_DIR/assets/Glitch.jpg" "$home/.local/state/omarchy/current/background"
     run_switcher wallpaper || wallpaper_rc=$?
     python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); raise SystemExit(0 if d.get("name")=="wallpaper" and d.get("accent","").startswith("#") else 1)' \
       "$home/.local/state/virtual-paradise/palette.json" || wallpaper_rc=1
@@ -1684,7 +1519,7 @@ for name in files:
   image_theme_rc=0
   if command -v magick >/dev/null 2>&1; then
     HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-      bash "$REPO_DIR/bin/vp-theme-from-image.sh" "$REPO_DIR/backgrounds/Glitch.jpg" >/dev/null 2>&1 \
+      bash "$REPO_DIR/bin/vp-theme-from-image.sh" "$REPO_DIR/assets/Glitch.jpg" >/dev/null 2>&1 \
       || image_theme_rc=$?
     python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); raise SystemExit(0 if d.get("name")=="wallpaper" and d.get("accent","").startswith("#") else 1)' \
       "$home/.local/state/virtual-paradise/palette.json" || image_theme_rc=1
@@ -1845,7 +1680,11 @@ EOF
   check "the window rules load before hyprmoncfg's rules (rules line ${rules_line:-none}, hyprmoncfg line ${moncfg_line:-none})" \
     "$([[ -n $rules_line && -n $moncfg_line && $rules_line -lt $moncfg_line ]] && echo 0 || echo 1)"
   check "the window rules are still installed" \
-    "$(grep -q 'o.window({ initial_title = "Btop Monitor"' "$installed_hyprland" && echo 0 || echo 1)"
+    "$(grep -q 'o.window({ initial_title = "Voxtype Config"' "$installed_hyprland" && echo 0 || echo 1)"
+  check "the block is refreshed, so the retired Btop rules are gone" \
+    "$(grep -q 'Btop Monitor' "$installed_hyprland" && echo 1 || echo 0)"
+  check "the rule block is installed exactly once" \
+    "$([[ $(grep -c 'Virtual Paradise Add-on Window Rules' "$installed_hyprland") -eq 1 ]] && echo 0 || echo 1)"
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1997,41 +1836,25 @@ if want tc16; then
     "$(grep -q 'WALLPAPER_DEST="\$CONFIG_DIR/omarchy/backgrounds/\$THEME_NAME"' "$REPO_DIR/install.sh" && echo 0 || echo 1)"
   check "the theme directory does not carry the wallpapers" \
     "$(grep -q 'backgrounds' < <(grep -A4 'THEME_STRIP=(' "$REPO_DIR/install.sh") && echo 0 || echo 1)"
-  check "the live wallpaper reads the new location" \
-    "$(grep -q 'omarchy/backgrounds/virtual-paradise' "$REPO_DIR/bin/toggle_live_wallpaper.sh" && echo 0 || echo 1)"
+  # A checkout cloned straight into the theme directory (omarchy theme
+  # install) must never lose its own files: every strip runs behind the
+  # REPO_DIR != THEME_DEST guard, through THEME_STRIP.
+  check "the theme strip leaves a checkout's own assets alone" \
+    "$(grep -q 'assets' < <(grep -A4 'THEME_STRIP=(' "$REPO_DIR/install.sh") \
+      && ! grep -q 'rm -rf "\$THEME_DEST/assets"' "$REPO_DIR/install.sh" && echo 0 || echo 1)"
   check "the uninstaller removes the new wallpaper directory" \
     "$(grep -q 'omarchy/backgrounds/\$THEME_NAME' "$REPO_DIR/uninstall.sh" && echo 0 || echo 1)"
 
-  # The animated GIFs are the SDDM animation, not wallpapers: as wallpapers
-  # they made ImageMagick render every frame of them for the bar's text colour.
-  # They must not be converted into a JPG either - the repository ships a
-  # sharp 1920x1080 JPG with the same name, and the conversion replaced it
-  # with a blurry 480x270 frame.
-  check "the animated GIFs are removed from the wallpapers" \
-    "$(grep -q 'for gif in "\$REPO_DIR"/backgrounds/\*.gif' "$REPO_DIR/install.sh" \
-      && ! grep -q 'rm -f "\$WALLPAPER_DEST"/\*.gif' "$REPO_DIR/install.sh" && echo 0 || echo 1)"
+  # Animated GIFs are not wallpapers: ImageMagick rendered every frame of
+  # them for the bar's text colour. None ship (MP4 replaced them), and the
+  # copies 1.x installed are pruned through the wallpaper manifest.
+  check "no animated GIF ships as a wallpaper" \
+    "$(compgen -G "$REPO_DIR/backgrounds/*.gif" >/dev/null && echo 1 || echo 0)"
   check "the GIFs are not converted over the sharp wallpapers" \
     "$(grep -q 'wallpaper_gif' "$REPO_DIR/install.sh" && echo 1 || echo 0)"
 
-  # Every static wallpaper has to be full resolution.
-  wallpaper_ok=1
-  for wallpaper in "$REPO_DIR"/backgrounds/*.jpg; do
-    bytes="$(od -An -tu1 -j16 -N4 "$wallpaper" 2>/dev/null | tr -s ' ' | sed 's/^ //')"
-    set -- $bytes
-    pixels=$(( $1 * 16777216 + $2 * 65536 + $3 * 256 + $4 ))
-    [[ $pixels -ge 1920000 ]] || wallpaper_ok=0
-  done
-  check "every static wallpaper is full resolution" \
-    "$([[ $wallpaper_ok -eq 1 ]] && echo 0 || echo 1)"
-
-  # Omarchy 4.5 renders video wallpapers itself (owe); the theme's script is a
-  # picker that hands the path to `omarchy theme bg set` and plays the curtain,
-  # so there is exactly one decoder. Running mpvpaper alongside it decoded the
-  # same frames twice (~360 MB of RSS between them).
-  check "the live wallpaper rides Omarchy's background engine" \
-    "$(grep -q 'omarchy theme bg set' "$REPO_DIR/bin/toggle_live_wallpaper.sh" \
-      && ! grep -q 'mpvpaper' < <(grep -vE '^[[:space:]]*#' "$REPO_DIR/bin/toggle_live_wallpaper.sh") \
-      && echo 0 || echo 1)"
+  # Omarchy renders video wallpapers itself (owe), so there is exactly one
+  # decoder. mpvpaper alongside it decoded the same frames twice.
   check "the theme no longer starts a second wallpaper decoder" \
     "$(! grep -q 'toggle_live_wallpaper' "$REPO_DIR/hypr/autostart.lua" && echo 0 || echo 1)"
 
@@ -2046,9 +1869,11 @@ if want tc16; then
   check "the curtain can use a different picture" \
     "$(grep -q 'VP_TRANSITION_IMAGE' "$REPO_DIR/bin/glitch_transition.qml" && echo 0 || echo 1)"
   check "the session has its own picture for the curtain" \
-    "$([[ -f $REPO_DIR/plymouth/session_base.png ]] && echo 0 || echo 1)"
+    "$([[ -f $REPO_DIR/assets/session_base.png ]] \
+      && grep -q 'assets/session_base.png' "$REPO_DIR/install.sh" && echo 0 || echo 1)"
   check "the curtain has a TV static layer" \
-    "$([[ -f $REPO_DIR/plymouth/noise.jpg && -f $REPO_DIR/plymouth/scanlines.png ]] && echo 0 || echo 1)"
+    "$([[ -f $REPO_DIR/plugins/window-death/noise.jpg && -f $REPO_DIR/assets/scanlines.png ]] \
+      && grep -q 'plugins/window-death/noise.jpg' "$REPO_DIR/install.sh" && echo 0 || echo 1)"
   check "the curtain jitters the picture" \
     "$(grep -q 'Math.random()' "$REPO_DIR/bin/glitch_transition.qml" && echo 0 || echo 1)"
   check "the amount of noise is configurable" \
@@ -2087,13 +1912,6 @@ if want tc16; then
       && ! grep -q 'damping =' < <(grep 'type = "spring"' "$REPO_DIR/hypr/looknfeel.lua") \
       && grep -q 'dampening =' < <(grep 'type = "spring"' "$REPO_DIR/hypr/looknfeel.lua") \
       && echo 0 || echo 1)"
-  # A fullscreen ambient overlay must never eat the desktop's clicks: the
-  # empty input mask makes every pointer event pass through.
-  for vp_overlay in ambient_glitch scanline_overlay; do
-    check "the $vp_overlay overlay is click-through" \
-      "$(grep -q 'mask: Region {}' "$REPO_DIR/bin/$vp_overlay.qml" \
-        && grep -q 'ShellRoot {' "$REPO_DIR/bin/$vp_overlay.qml" && echo 0 || echo 1)"
-  done
   # The active window's shadow carries the same three-stop gradient as its
   # border, so the glow reads as the border's light instead of a flat halo
   # that drowns the gradient.
@@ -2129,10 +1947,8 @@ if want tc16; then
   # SUPER + Q and SUPER + W; both are unbound first and then own the effect, so
   # exactly one action runs and the custom close is what either chord does.
   check "both close chords run the window death effect" \
-    "$(grep -q 'o.bind("SUPER + Q", "Close Window (Red Glitch Death)"' \
-        < <(grep -A2 'hl.unbind("SUPER + Q")' "$REPO_DIR/hypr/bindings.lua") \
-      && grep -q 'window_death.sh' \
-        < <(grep -A1 'hl.unbind("SUPER + W")' "$REPO_DIR/hypr/bindings.lua") \
+    "$(grep -q 'o.rebind("SUPER + Q", "Close Window (Red Glitch Death)", "~/.local/bin/window_death.sh")' "$REPO_DIR/hypr/bindings.lua" \
+      && grep -q 'o.rebind("SUPER + W", "Close Window (Red Glitch Death)", "~/.local/bin/window_death.sh")' "$REPO_DIR/hypr/bindings.lua" \
       && echo 0 || echo 1)"
   check "the window death burst is click-through" \
     "$(grep -q 'mask: Region {}' "$REPO_DIR/bin/window_death.qml" && echo 0 || echo 1)"
@@ -2161,17 +1977,17 @@ if want tc16; then
   check "the window closes without waiting on the burst" \
     "$(grep -q 'hl.dsp.window.close' "$REPO_DIR/bin/window_death.sh" \
       && ! grep -q 'hyprctl layers' "$REPO_DIR/bin/window_death.sh" && echo 0 || echo 1)"
-  # A watched FileView keeps its old text until reload() runs; the daemon
+  # A watched FileView keeps its old text until reload() runs; the overlay
   # must reload on every change or the burst never arms.
-  check "the death daemon reloads the trigger it watches" \
-    "$(grep -q 'trigger.reload()' "$REPO_DIR/bin/vp_death_daemon.qml" \
-      && grep -q 'onTextChanged' "$REPO_DIR/bin/vp_death_daemon.qml" && echo 0 || echo 1)"
+  check "the death overlay reloads the trigger it watches" \
+    "$(grep -q 'trigger.reload()' "$REPO_DIR/plugins/window-death/WindowDeath.qml" \
+      && grep -q 'onTextChanged' "$REPO_DIR/plugins/window-death/WindowDeath.qml" && echo 0 || echo 1)"
   # Loading a leftover trigger at startup must not fire a stale burst.
-  check "the death daemon ignores the initial trigger load" \
-    "$(grep -q 'if (!root.pending) return' "$REPO_DIR/bin/vp_death_daemon.qml" && echo 0 || echo 1)"
+  check "the death overlay ignores the initial trigger load" \
+    "$(grep -q 'if (!root.pending) return' "$REPO_DIR/plugins/window-death/WindowDeath.qml" && echo 0 || echo 1)"
   # The script hands the death to the daemon, so burst and close land in
   # the same breath instead of the burst trailing the window.
-  check "the death script announces the death to the daemon" \
+  check "the death script announces the death to the overlay" \
     "$(grep -q 'vp_death_trigger' "$REPO_DIR/bin/window_death.sh" && echo 0 || echo 1)"
   # The glitch must lead: the trigger is written before the close is
   # dispatched, so the burst is already on screen when the window goes.
@@ -2180,13 +1996,13 @@ if want tc16; then
       "$REPO_DIR/bin/window_death.sh" && echo 0 || echo 1)"
   # The burst surfaces stay mapped for the whole session: mapping them on
   # the death costs a compositor roundtrip the glitch cannot afford.
-  check "the death daemon keeps its burst surfaces mapped" \
-    "$(grep -q 'visible: true' "$REPO_DIR/bin/vp_death_daemon.qml" \
-      && grep -q 'visible: win.hit' "$REPO_DIR/bin/vp_death_daemon.qml" && echo 0 || echo 1)"
+  check "the death overlay keeps its burst surfaces mapped" \
+    "$(grep -q 'visible: true' "$REPO_DIR/plugins/window-death/WindowDeath.qml" \
+      && grep -q 'visible: win.hit' "$REPO_DIR/plugins/window-death/WindowDeath.qml" && echo 0 || echo 1)"
   # The corpse is positioned inside that always-mapped fullscreen surface,
   # so a death never resizes or remaps it.
   check "the corpse is positioned inside the mapped surface" \
-    "$(grep -q 'x: root.rx - win.geo.x' "$REPO_DIR/bin/vp_death_daemon.qml" && echo 0 || echo 1)"
+    "$(grep -q 'x: root.rx - win.geo.x' "$REPO_DIR/plugins/window-death/WindowDeath.qml" && echo 0 || echo 1)"
   # grim -T grabs the toplevel's own surface tree: the overlay already
   # covering the window is not in the corpse.
   check "the corpse capture takes the window, not the screen" \
@@ -2222,7 +2038,9 @@ if want tc16; then
       && grep -q 'keepLoaded' "$REPO_DIR/plugins/window-death/manifest.json" && echo 0 || echo 1)"
   check "the installer retires the old death daemon" \
     "$(! grep -q 'vp_death_daemon.sh' "$REPO_DIR/hypr/autostart.lua" \
-      && grep -q 'vp_death_daemon.qml' "$REPO_DIR/lib/step-plugins.sh" && echo 0 || echo 1)"
+      && grep -q 'vp_death_daemon.qml' "$REPO_DIR/lib/step-plugins.sh" \
+      && [[ ! -e "$REPO_DIR/bin/vp_death_daemon.qml" ]] \
+      && ! grep -q 'vp_death_daemon' "$REPO_DIR/bin/window_death.sh" && echo 0 || echo 1)"
   # The first beat's payload names a file that is never written; binding the
   # slices to it logged a failed load per slice on every close.
   check "the corpse ignores the pending placeholder path" \
@@ -2230,11 +2048,6 @@ if want tc16; then
       "$REPO_DIR/plugins/window-death/WindowDeath.qml" && echo 0 || echo 1)"
   check "the uninstaller removes the death daemon" \
     "$(grep -q 'vp_death_daemon.qml' "$REPO_DIR/uninstall.sh" && echo 0 || echo 1)"
-  # The ambient tear is a whisper: one or two pixels at a fifth of full
-  # opacity. Anything heavier reads as a fault, not atmosphere.
-  check "the ambient tear stays a whisper" \
-    "$(grep -q 'to: 0.2' < <(grep -A2 'property: "tearOpacity"' "$REPO_DIR/bin/ambient_glitch.qml") \
-      && grep -q 'tearHeight = 1 + Math.random() \* 1' "$REPO_DIR/bin/ambient_glitch.qml" && echo 0 || echo 1)"
   check "the curtain fades out when it is done" \
     "$(grep -q 'exitAnim' "$REPO_DIR/bin/glitch_transition.qml" && grep -q 'Qt.quit()' "$REPO_DIR/bin/glitch_transition.qml" && echo 0 || echo 1)"
   check "the uninstaller removes the splash" \
@@ -2291,40 +2104,6 @@ if want tc16; then
     "$(grep -q 'omarchy plugin list --json' "$REPO_DIR/lib/theme-set-hook.sh" && echo 0 || echo 1)"
   check "the theme-set hook skips plugins that are already in place" \
     "$(grep -q '_plugin_state_of' "$REPO_DIR/lib/theme-set-hook.sh" && echo 0 || echo 1)"
-
-  # The boot image carried ~97 MB of 1920x1080 frames; 1600x900 with a
-  # palette is the same picture and a third of the data.
-  check "the Plymouth frames are smaller" \
-    "$(grep -q 'VP_PLYMOUTH_FRAME_WIDTH=1600' "$REPO_DIR/lib/plymouth.sh" && echo 0 || echo 1)"
-  check "the Plymouth frames use a palette" \
-    "$(grep -q 'VP_PLYMOUTH_FRAME_PIXEL_FORMAT="pal8"' "$REPO_DIR/lib/plymouth.sh" && echo 0 || echo 1)"
-
-  # The picture is centred and the bars around it are decorated, so a smaller
-  # frame does not leave a black rectangle around the animation.
-  check "the Plymouth script centres the picture" \
-    "$(grep -q 'global.left = global.screen_w / 2 - global.frame_width / 2' "$REPO_DIR/plymouth/virtual-paradise.script" && echo 0 || echo 1)"
-  check "the Plymouth script draws the neon frame" \
-    "$(grep -q 'Image("frame.png")' "$REPO_DIR/plymouth/virtual-paradise.script" && echo 0 || echo 1)"
-  check "the Plymouth script draws the cyber backdrop" \
-    "$(grep -q 'Image("backdrop.png")' "$REPO_DIR/plymouth/virtual-paradise.script" && echo 0 || echo 1)"
-  check "the neon frame ships with the theme" \
-    "$([[ -f $REPO_DIR/plymouth/frame.png ]] && echo 0 || echo 1)"
-  check "the cyber backdrop ships with the theme" \
-    "$([[ -f $REPO_DIR/plymouth/backdrop.png ]] && echo 0 || echo 1)"
-  check "no caption is drawn over the splash" \
-    "$(grep -q 'caption.png' "$REPO_DIR/plymouth/virtual-paradise.script" && echo 1 || echo 0)"
-  check "no leftover pattern tile in the script" \
-    "$(grep -q 'tile.png' "$REPO_DIR/plymouth/virtual-paradise.script" && echo 1 || echo 0)"
-  check "the decoration is installed with the theme" \
-    "$(grep -q 'VP_PLYMOUTH_DECORATION' "$REPO_DIR/lib/plymouth.sh" && echo 0 || echo 1)"
-  # The frame and the picture have to be the same size, or the neon border
-  # does not sit on the edge of the animation. The size is read from the PNG
-  # header: ImageMagick is not installed in CI.
-  if [[ -f $REPO_DIR/plymouth/frame.png ]]; then
-    frame_size="$( . "$REPO_DIR/lib/plymouth.sh"; plymouth_image_size "$REPO_DIR/plymouth/frame.png" 2>/dev/null || echo none )"
-    check "the neon frame matches the animation size (${frame_size})" \
-      "$([[ $frame_size == "1600x900" ]] && echo 0 || echo 1)"
-  fi
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -2796,9 +2575,10 @@ if want tc21; then
       && ! grep -q 'Qt.rgba(root.base' "$neon" && echo 0 || echo 1)"
   # A full lattice repaint is ~15ms - the whole frame budget - so the drift
   # stuttered. The pattern is painted once and blitted at the drift offset.
-  check "the hex drift blits a cached lattice" \
-    "$(grep -q 'ctx.drawImage(lattice' "$neon" \
-      && grep -q 'renderStrategy: Canvas.Immediate' "$neon" && echo 0 || echo 1)"
+  check "the hex drift moves a lattice painted once" \
+    "$(grep -q 'x: -root.phase' "$neon" \
+      && grep -q 'onClockTickChanged' "$neon" \
+      && ! grep -q 'onPhaseChanged' "$neon" && echo 0 || echo 1)"
   check "the islands carry a glass gradient and a focal accent bloom" \
     "$(grep -q 'gradient: Gradient' "$island" \
       && grep -q 'glowStrength' "$island" \
@@ -2808,11 +2588,9 @@ if want tc21; then
       && grep -q 'Behavior on width' "$island" && echo 0 || echo 1)"
   check "the gap effect is a bar-independent comet stream" \
     "$(grep -q 'cometSpacing' "$gap" \
-      && grep -q 'cometOffset' "$gap" \
-      && grep -q 'var head = first + k \* root.cometSpacing' "$gap" \
-      && grep -q 'createLinearGradient' "$gap" \
-      && ! grep -q 'Date.now()' "$gap" \
-      && ! grep -q 'slowSpacing' "$gap" && echo 0 || echo 1)"
+      && grep -q 'cometOffset = (cometOffset + cometSpeed \* tickSeconds) % cometSpacing' "$gap" \
+      && ! grep -q 'Canvas {' "$gap" \
+      && ! grep -q 'Date.now()' "$gap" && echo 0 || echo 1)"
   check "the centre island is the focal surface" \
     "$(grep -q 'glowStrength: 0.20' "$bar" \
       && grep -q 'animateWidth: true' "$bar" && echo 0 || echo 1)"
@@ -2852,11 +2630,10 @@ if want tc22; then
   check "the shared ramp rides the window gradient token" \
     "$(grep -q 'Border.surfaceSpec("hyprland", "active-border"' "$ramp" \
       && echo 0 || echo 1)"
-  check "the rim angle is animated slowly and linearly" \
+  check "the rim angle turns slowly and linearly on the bar clock" \
     "$(grep -q 'property real rimAngle' "$bar" \
-      && grep -q 'NumberAnimation on rimAngle' "$bar" \
-      && grep -q 'duration: 15000' "$bar" \
-      && grep -q 'easing.type: Easing.Linear' "$bar" && echo 0 || echo 1)"
+      && grep -q 'root.rimAngle = (root.rimAngle + 24 \* root.frameSeconds) % 360' "$bar" \
+      && ! grep -q 'NumberAnimation on rimAngle' "$bar" && echo 0 || echo 1)"
   check "every island follows the bar rim angle" \
     "$([[ $(grep -c 'rimAngle: root.rimAngle' "$bar") -eq 6 ]] && echo 0 || echo 1)"
   check "the centre bloom samples the rim ramp" \
@@ -2928,7 +2705,7 @@ if want tc24; then
       && grep -q 'sparkSpeed' "$light" && echo 0 || echo 1)"
   check "the scanner walks the rounded-rect perimeter" \
     "$(grep -q 'function rimPoint' "$light" \
-      && grep -q 'straightX' "$light" && echo 0 || echo 1)"
+      && grep -q 'total: 2 \* sx + 2 \* sy + 4 \* arc' "$light" && echo 0 || echo 1)"
   check "the islands carry an inner hairline and a ramp aura" \
     "$(grep -q 'Inner hairline' "$island" \
       && grep -q 'glowStrength' "$island" \
@@ -2938,8 +2715,7 @@ if want tc24; then
     "$(grep -q 'widths: { top: 2' "$island" \
       && grep -q 'ramp.colorAt' "$island" && echo 0 || echo 1)"
   check "one spark orbits the whole bar" \
-    "$(grep -q 'totalPerimeter' "$light" \
-      && grep -q 'sparkOffset' "$light" \
+    "$(grep -q 'sparkOffset = (sparkOffset + sparkSpeed \* tickSeconds) % loop.total' "$light" \
       && ! grep -q 'spark < 2' "$light" && echo 0 || echo 1)"
   check "the empty omarchy.spacer is gone from the centre layout" \
     "$(grep -q 'omarchy.spacer' "$shell" && echo 1 || echo 0)"
@@ -3005,7 +2781,7 @@ if want tc25; then
   # The spotlight maps and unmaps with focus, so the default layersIn
   # slidefade would read as the glow fading in late.
   check "the spotlight layer is excluded from the layer animation" \
-    "$(grep -q 'vp-scanlines|vp-hex-spotlight' "$REPO_DIR/hypr/looknfeel.lua" \
+    "$(grep -q 'vp-window-death|vp-hex-spotlight' "$REPO_DIR/hypr/looknfeel.lua" \
       && echo 0 || echo 1)"
 fi
 
@@ -3065,27 +2841,25 @@ fi
 # ─────────────────────────────────────────────────────────────────────────────
 # TC-27  Shared cursor server.
 #
-# Two overlays (pointer glow, hex spotlight) need the pointer at cursor rate.
-# Each used to run its own Python poller; one server now broadcasts on
-# `$XDG_RUNTIME_DIR/vp-cursor.sock` and both plugins read it, so the session
-# pays for one process instead of two. A second copy must find the socket
-# taken and exit at once instead of doubling the process count.
+# The hex spotlight needs the pointer at cursor rate. One server broadcasts on
+# `$XDG_RUNTIME_DIR/vp-cursor.sock` (the retired pointer glow shared it); a
+# second copy must find the socket taken and exit at once instead of doubling
+# the process count.
 # ─────────────────────────────────────────────────────────────────────────────
 if want tc27; then
   section "TC-27  Shared cursor server"
 
   pub="$REPO_DIR/bin/vp_cursor_track.py"
   spot="$REPO_DIR/plugins/hex-spotlight/HexSpotlight.qml"
-  glow="$REPO_DIR/plugins/cursor-glow/CursorGlow.qml"
 
-  check "one shared cursor server serves both overlays" \
+  check "the spotlight reads the shared cursor server" \
     "$([[ -f "$pub" ]] \
       && grep -q 'vp_cursor_track.py' "$spot" \
-      && grep -q 'vp_cursor_track.py' "$glow" \
       && grep -q 'vp-cursor.sock' "$spot" \
-      && grep -q 'vp-cursor.sock' "$glow" \
-      && ! grep -qF 'resolvedUrl("cursor_track.py")' "$spot" \
-      && ! grep -qF 'resolvedUrl("cursor_track.py")' "$glow" && echo 0 || echo 1)"
+      && ! grep -qF 'resolvedUrl("cursor_track.py")' "$spot" && echo 0 || echo 1)"
+  check "the pointer glow is retired, and removed on upgrade" \
+    "$([[ ! -e "$REPO_DIR/plugins/cursor-glow" ]] \
+      && grep -q 'background cursor-glow; do' "$REPO_DIR/lib/step-plugins.sh" && echo 0 || echo 1)"
   check "the server takes the socket only when it is free" \
     "$(grep -q 'probe.connect' "$pub" \
       && grep -q 'os.unlink' "$pub" && echo 0 || echo 1)"
@@ -3093,7 +2867,6 @@ if want tc27; then
   # must retry on a timer or it stays dead for the whole session.
   check "the socket feed retries a failed first connect" \
     "$(grep -q 'if (!cursorFeed.connected) cursorFeed.connected = true' "$spot" \
-      && grep -q 'if (!cursorFeed.connected) cursorFeed.connected = true' "$glow" \
       && echo 0 || echo 1)"
 
   # Functional: a fake Hyprland command socket answers cursorpos, the server
@@ -3150,17 +2923,10 @@ PY
   # --- the shared window server -------------------------------------------
   win_pub="$REPO_DIR/bin/vp_window_track.py"
 
-  check "one shared window server serves both overlays" \
+  check "the spotlight reads the shared window server" \
     "$([[ -f "$win_pub" ]] \
       && grep -q 'vp_window_track.py' "$spot" \
-      && grep -q 'vp_window_track.py' "$glow" \
       && [[ ! -f "$REPO_DIR/plugins/hex-spotlight/window_track.py" ]] \
-      && echo 0 || echo 1)"
-  # The glow is a terminal effect: over a game or a browser it is a bright
-  # spot with nothing to light up.
-  check "the pointer glow only shows over a terminal" \
-    "$(grep -q 'visible: root.overTerminal' "$glow" \
-      && grep -q 'cursorX >= winX && cursorX < winX + winW' "$glow" \
       && echo 0 || echo 1)"
 
   # Functional: a fake Hyprland with both sockets; the server turns the active
@@ -3227,6 +2993,27 @@ PY
   kill "$win_pub_pid" "$fake2_pid" 2>/dev/null || true
   wait "$win_pub_pid" 2>/dev/null || true
   wait "$fake2_pid" 2>/dev/null || true
+
+  # Both overlays start a server at the same moment. A probe-then-bind lost
+  # that race: the second copy unlinked the first one's socket and both kept
+  # polling. Four simultaneous starts must leave exactly one server.
+  race_rt="$(new_sandbox tc27-race)"
+  mkdir -p "$race_rt/hypr/race"
+  race_pids=()
+  for _ in 1 2 3 4; do
+    XDG_RUNTIME_DIR="$race_rt" HYPRLAND_INSTANCE_SIGNATURE=race \
+      timeout 4 python3 "$REPO_DIR/bin/vp_cursor_track.py" >/dev/null 2>&1 &
+    race_pids+=("$!")
+  done
+  sleep 1.5
+  race_alive=0
+  for pid in "${race_pids[@]}"; do kill -0 "$pid" 2>/dev/null && race_alive=$((race_alive + 1)); done
+  check "simultaneous cursor servers settle on exactly one" \
+    "$([[ $race_alive -eq 1 ]] && echo 0 || echo 1)" "alive: $race_alive"
+  for pid in "${race_pids[@]}"; do kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; done
+  check "both servers guard their start with a lock" \
+    "$(grep -q 'fcntl.LOCK_EX | fcntl.LOCK_NB' "$REPO_DIR/bin/vp_cursor_track.py" \
+      && grep -q 'fcntl.LOCK_EX | fcntl.LOCK_NB' "$REPO_DIR/bin/vp_window_track.py" && echo 0 || echo 1)"
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -3337,10 +3124,15 @@ PY
   # The notification bell is retired: installer removes a stale copy, the
   # hook does the same on a theme switch, and nothing re-adds it from git.
   check "the installer retires the third-party notification bell" \
-    "$(grep -q 'plugin remove "jankeesvw.notification-center"' "$REPO_DIR/lib/step-plugins.sh" \
+    "$(grep -q 'jankeesvw.notification-center' < <(sed -n '/^vp_retired_plugins()/,/^}/p' "$REPO_DIR/lib/step-plugins.sh") \
+      && grep -q 'plugin remove "$id"' "$REPO_DIR/lib/step-plugins.sh" \
       && ! grep -q 'omarchy-notification-center.git' "$REPO_DIR/lib/step-plugins.sh" && echo 0 || echo 1)"
-  check "the theme hook retires the notification bell too" \
-    "$(grep -q 'plugin remove "jankeesvw.notification-center"' "$REPO_DIR/lib/theme-set-hook.sh" && echo 0 || echo 1)"
+  check "the theme hook switches the notification bell off too" \
+    "$(grep -q '_plugin_disable "jankeesvw.notification-center"' "$REPO_DIR/lib/theme-set-hook.sh" && echo 0 || echo 1)"
+  check "the installer retires hyprmoncfg (its daemon was never enabled)" \
+    "$(grep -q 'crmne.hyprmoncfg' < <(sed -n '/^vp_retired_plugins()/,/^}/p' "$REPO_DIR/lib/step-plugins.sh") \
+      && ! grep -q 'omarchy-hyprmoncfg.git' "$REPO_DIR/lib/step-plugins.sh" \
+      && ! grep -q '"hyprmoncfg"' "$REPO_DIR/lib/system.sh" && echo 0 || echo 1)"
   check "the uninstaller removes the notification bell" \
     "$(grep -q 'plugin remove "jankeesvw.notification-center"' "$REPO_DIR/uninstall.sh" && echo 0 || echo 1)"
 
@@ -3357,15 +3149,49 @@ PY
   # enabling a bar-widget auto-adds it to shell.json, so the theme disables
   # them and drops any stale entry.
   check "the theme mounts the specialized widgets hidden for the Tools menu" \
-    "$(grep -Fq 'omarchy plugin enable "$_tool"' "$REPO_DIR/lib/step-plugins.sh" \
-      && grep -q 'io.github.randazraik.xray' "$REPO_DIR/lib/step-plugins.sh" \
-      && grep -q '_plugin_enable "crmne.hyprmoncfg"' "$REPO_DIR/lib/theme-set-hook.sh" \
+    "$(grep -q 'io.github.randazraik.xray|' "$REPO_DIR/lib/step-plugins.sh" \
+      && grep -q 'vp_plugins_enable omarchy.monitor' "$REPO_DIR/lib/step-plugins.sh" \
+      && grep -q '_plugin_enable "omarchy.monitor"' "$REPO_DIR/lib/theme-set-hook.sh" \
       && grep -q '_plugin_enable "io.github.kristoferlund.webcam"' "$REPO_DIR/lib/theme-set-hook.sh" \
       && echo 0 || echo 1)"
-  check "stale specialized bar entries are rewritten hidden" \
-    "$(grep -q 'for widget_id in ids' "$REPO_DIR/lib/step-plugins.sh" \
-      && grep -q 'for widget_id in ids' "$REPO_DIR/lib/theme-set-hook.sh" \
-      && grep -Fq '"hidden": True' "$REPO_DIR/lib/step-plugins.sh" && echo 0 || echo 1)"
+  check "stale specialized bar entries are rewritten hidden by one shared helper" \
+    "$(grep -q 'vp_layout_hide_tools' "$REPO_DIR/lib/step-plugins.sh" \
+      && grep -q 'vp_layout_hide_tools' "$REPO_DIR/lib/theme-set-hook.sh" \
+      && grep -Fq '"hidden": True' "$REPO_DIR/lib/shell-layout.sh" \
+      && ! grep -q 'for widget_id in ids' "$REPO_DIR/lib/theme-set-hook.sh" && echo 0 || echo 1)"
+
+  # Functional: every layout section is cleaned (4.6 added centerBegin /
+  # centerEnd), retired ids go, and an unchanged layout is not rewritten.
+  hide_root="$(new_sandbox tc28-hide)"
+  mkdir -p "$hide_root/cfg/omarchy"
+  cat >"$hide_root/cfg/omarchy/shell.json" <<'EOF'
+{"bar": {"layout": {
+  "left": [{"id": "me.menu"}],
+  "centerEnd": [{"id": "omarchy.bluetooth"}, {"id": "io.github.randazraik.xray"}],
+  "right": [{"id": "crmne.hyprmoncfg", "hidden": true}, {"id": "omarchy.monitor"}]
+}}}
+EOF
+  hide_out="$(VP_CONFIG_DIR="$hide_root/cfg" VP_STATE_DIR="$hide_root/state" \
+    bash -c '. "$1"; vp_layout_hide_tools' _ "$REPO_DIR/lib/shell-layout.sh" 2>/dev/null)"
+  check "the Tools helper reports a rewritten layout" \
+    "$([[ $hide_out == changed ]] && echo 0 || echo 1)" "$hide_out"
+  check "the Tools helper cleans every section and drops retired ids" \
+    "$(python3 - "$hide_root/cfg/omarchy/shell.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))["bar"]["layout"]
+ids = [e["id"] for e in d["right"]]
+ok = (d["centerEnd"] == [] and d["left"] == [{"id": "me.menu"}]
+      and "crmne.hyprmoncfg" not in ids and "omarchy.bluetooth" not in ids
+      and all(e.get("hidden") for e in d["right"])
+      and ids.count("omarchy.monitor") == 1 and ids.count("io.github.randazraik.xray") == 1)
+sys.exit(0 if ok else 1)
+PY
+)"
+  cp "$hide_root/cfg/omarchy/shell.json" "$hide_root/before.json"
+  hide_out="$(VP_CONFIG_DIR="$hide_root/cfg" VP_STATE_DIR="$hide_root/state" \
+    bash -c '. "$1"; vp_layout_hide_tools' _ "$REPO_DIR/lib/shell-layout.sh" 2>/dev/null)"
+  check "an unchanged layout is not rewritten" \
+    "$([[ $hide_out == unchanged ]] && cmp -s "$hide_root/before.json" "$hide_root/cfg/omarchy/shell.json" && echo 0 || echo 1)"
   check "the Tools menu ships the plugin rows" \
     "$([[ -f "$REPO_DIR/plugins/tools/BarWidget.qml" ]] \
       && grep -q 'io.github.randazraik.xray' "$REPO_DIR/plugins/tools/Panel.qml" \
@@ -3377,8 +3203,8 @@ PY
   # reappearing in centerEnd.
   check "the stock Bluetooth widget stays off the theme bar" \
     "$(grep -q '_plugin_disable "omarchy.bluetooth"' "$REPO_DIR/lib/theme-set-hook.sh" \
-      && grep -q 'plugin disable "omarchy.bluetooth"' "$REPO_DIR/lib/step-plugins.sh" \
-      && grep -q '"omarchy.bluetooth"' "$REPO_DIR/lib/theme-set-hook.sh" \
+      && grep -q 'vp_plugins_disable omarchy.bluetooth' "$REPO_DIR/lib/step-plugins.sh" \
+      && grep -q 'omarchy.bluetooth' < <(grep '^VP_TOOLS_RETIRED=' "$REPO_DIR/lib/shell-layout.sh") \
       && echo 0 || echo 1)"
 
   # Post-4.5 audit guards: null-bar reads, binding-loop-free service fetch,
@@ -3430,7 +3256,7 @@ fi
 #        and the multi-user greeter.
 # ─────────────────────────────────────────────────────────────────────────────
 if want tc29; then
-  section "TC-29  Motion, privacy, accessibility and multi-user login"
+  section "TC-29  Motion, privacy and accessibility"
 
   bar="$REPO_DIR/bars/island-bar/Bar.qml"
 
@@ -3440,13 +3266,12 @@ if want tc29; then
     "$(grep -q 'property int frameTick' "$bar" \
       && grep -q 'id: frameClock' "$bar" && echo 0 || echo 1)"
   check "the rim scanner runs on the bar clock" \
-    "$(grep -q 'property int clockTick: -1' "$REPO_DIR/bars/island-bar/RimLight.qml" \
-      && grep -q 'running: root.active && !root.externallyDriven' "$REPO_DIR/bars/island-bar/RimLight.qml" \
-      && grep -q 'clockTick: root.frameTick' "$bar" && echo 0 || echo 1)"
+    "$(grep -q 'onClockTickChanged' "$REPO_DIR/bars/island-bar/RimLight.qml" \
+      && ! grep -q 'Timer {' "$REPO_DIR/bars/island-bar/RimLight.qml" \
+      && [[ $(grep -c 'clockTick: root.frameTick' "$bar") -ge 3 ]] && echo 0 || echo 1)"
   check "the gap stream runs on the bar clock" \
-    "$(grep -q 'property int clockTick: -1' "$REPO_DIR/bars/island-bar/GapGlow.qml" \
-      && grep -q 'running: root.active && !root.externallyDriven' "$REPO_DIR/bars/island-bar/GapGlow.qml" \
-      && grep -q 'clockTick: root.frameTick' "$bar" && echo 0 || echo 1)"
+    "$(grep -q 'onClockTickChanged' "$REPO_DIR/bars/island-bar/GapGlow.qml" \
+      && ! grep -q 'Timer {' "$REPO_DIR/bars/island-bar/GapGlow.qml" && echo 0 || echo 1)"
 
   # Reduced motion is opt-in: it stops the travel but keeps every effect and
   # every colour, and it can come from shell.json or the environment.
@@ -3454,8 +3279,7 @@ if want tc29; then
     "$(grep -q 'VP_REDUCED_MOTION' "$bar" \
       && grep -q 'config.reducedMotion === true' "$bar" && echo 0 || echo 1)"
   check "reduced motion freezes the frame clock and the rim spin" \
-    "$(grep -q 'running: root.islandsEnabled && root.gapEffects && !root.reducedMotion' "$bar" \
-      && grep -q 'running: root.islandsEnabled && !root.reducedMotion' "$bar" \
+    "$(grep -q 'running: root.islandsEnabled && !root.reducedMotion && !root.barHidden' "$bar" \
       && grep -q 'reducedMotion: root.reducedMotion' "$bar" && echo 0 || echo 1)"
   check "reduced motion skips the hover pulse" \
     "$(grep -q 'running: root.active && !root.reducedMotion' "$REPO_DIR/bars/island-bar/HoverGlow.qml" \
@@ -3510,28 +3334,6 @@ PY
   check "the weather panel labels its location field" \
     "$(grep -q 'Accessible.name: "Weather location search"' "$weather" && echo 0 || echo 1)"
 
-  # Multi-user greeter: the account chips come from SDDM's user model and a
-  # switch clears the half-typed password before it can reach another account.
-  sddm="$REPO_DIR/sddm/Main.qml"
-  check "the greeter lists every account" \
-    "$(grep -q 'Repeater {' "$sddm" \
-      && grep -q 'model: userModel' "$sddm" \
-      && grep -q 'userModel.rowCount() > 1' "$sddm" && echo 0 || echo 1)"
-  check "switching greeter account clears the password" \
-    "$(python3 - "$sddm" <<'PY'
-import sys
-from pathlib import Path
-text = Path(sys.argv[1]).read_text()
-start = text.index("function pickUser")
-end = text.index("\n  }", start)
-body = text[start:end]
-sys.exit(0 if "password.text = \"\"" in body and "root.currentUser = name" in body else 1)
-PY
-)"
-  check "the greeter labels the password for the selected account" \
-    "$(grep -q 'Accessible.name: "Password for " + root.currentUser' "$sddm" && echo 0 || echo 1)"
-  check "the greeter still logs in the selected account" \
-    "$(grep -q 'sddm.login(root.currentUser, password.text, root.sessionIndex)' "$sddm" && echo 0 || echo 1)"
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -3604,14 +3406,12 @@ if want tc30; then
     "$(grep -q 'vp-wallpaper-tint.sh apply' "$panel" \
       && grep -q 'vp-wallpaper-tint.sh restore' "$panel" \
       && grep -q 'Tint wallpaper' "$panel" && echo 0 || echo 1)"
-  check "settings expose SDDM login artwork controls" \
-    "$(grep -q 'vp-login-art.sh apply' "$panel" \
-      && grep -q 'vp-login-art.sh restore' "$panel" \
-      && grep -q 'Tint login art' "$panel" && echo 0 || echo 1)"
-  check "settings expose Plymouth boot artwork controls" \
-    "$(grep -q 'vp-plymouth-art.sh apply' "$panel" \
-      && grep -q 'vp-plymouth-art.sh restore' "$panel" \
-      && grep -q 'Tint boot art' "$panel" && echo 0 || echo 1)"
+  check "settings no longer offer the 4.5 login/boot artwork" \
+    "$(! grep -qE 'vp-login-art\.sh|vp-plymouth-art\.sh|Tint login art|Tint boot art' "$panel" \
+      && echo 0 || echo 1)"
+  check "the Tools menu opens Omarchy's Display panel, not hyprmoncfg" \
+    "$(grep -q 'id: "omarchy.monitor", label: "Displays"' "$panel" \
+      && ! grep -q 'crmne.hyprmoncfg' "$panel" && echo 0 || echo 1)"
   check "settings derive a palette from the wallpaper" \
     "$(grep -q 'function themeFromWallpaper' "$panel" \
       && grep -q 'theme-switcher.sh wallpaper' "$panel" \
@@ -3905,10 +3705,124 @@ if want tc31; then
   check "the native --no-autologin run still refreshes the splash" \
     "$(grep -qx 'refresh' "$log" 2>/dev/null && echo 0 || echo 1)"
 
-  check "the installer keeps the SDDM/Plymouth path for older releases" \
-    "$(grep -q 'if omarchy_has_native_splash; then' "$REPO_DIR/lib/step-boot.sh" \
-      && grep -q 'INSTALL_SDDM_THEME' "$REPO_DIR/lib/step-boot.sh" \
-      && grep -q 'INSTALL_PLYMOUTH_THEME' "$REPO_DIR/lib/step-boot.sh" && echo 0 || echo 1)"
+  check "an Omarchy without the greetd splash skips the login step" \
+    "$(grep -q 'if ! omarchy_has_native_splash; then' "$REPO_DIR/lib/step-boot.sh" \
+      && ! grep -qE 'INSTALL_SDDM_THEME|INSTALL_PLYMOUTH_THEME' "$REPO_DIR/lib/step-boot.sh" \
+      && echo 0 || echo 1)"
+  check "the installer warns when Omarchy 4.6 is not detected" \
+    "$(grep -q 'Omarchy 4.6 was not detected' "$REPO_DIR/install.sh" && echo 0 || echo 1)"
+fi
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# TC-32  Claude Code and the agent skills.
+#
+# A fresh machine gets Claude Code and a small, token-budgeted skill set from
+# the installer. The step must retire the plugins the rice dropped, install
+# only what is missing, take just the QML skills from Qt's repository (never a
+# directory the user made), and stay out of --hook runs. A fake `claude`
+# records every call; real jq parses its JSON.
+# ─────────────────────────────────────────────────────────────────────────────
+if want tc32; then
+  section "TC-32  Claude Code and the agent skills"
+
+  root="$(new_sandbox tc32)"
+  build_shims "$root/bin"
+  rm -f "$root/bin/jq"
+  cat >"$root/bin/claude" <<'EOF'
+#!/usr/bin/env bash
+printf '[claude] %s\n' "$*" >>"${SHIM_LOG:-/dev/null}"
+case "$*" in
+  "plugin list --json") printf '[{"id":"superpowers@superpowers-dev"},{"id":"ponytail@ponytail"}]\n' ;;
+  "plugin marketplace list --json") printf '[{"name":"superpowers-dev"},{"name":"ponytail"}]\n' ;;
+  "mcp get qt-docs") exit 1 ;;
+esac
+exit 0
+EOF
+  chmod +x "$root/bin/claude"
+
+  # A stand-in for Qt's pinned archive: the three QML skills, one skill the
+  # rice does not take, and the review agent.
+  qt_src="$root/qt-src/agent-skills-pinned"
+  for s in qt-qml qt-qml-review qt-qml-profiler qt-figma-token-extraction; do
+    mkdir -p "$qt_src/skills/$s"
+    printf -- '---\nname: %s\n---\n' "$s" >"$qt_src/skills/$s/SKILL.md"
+  done
+  mkdir -p "$qt_src/agents"
+  printf -- '---\nname: qml-review-agent\n---\n' >"$qt_src/agents/qml-review-agent.md"
+  tar -czf "$root/qt.tar.gz" -C "$root/qt-src" agent-skills-pinned
+
+  # The user already wrote a skill named like one of Qt's.
+  mkdir -p "$root/home/.claude/skills/qt-qml-profiler"
+  printf 'mine\n' >"$root/home/.claude/skills/qt-qml-profiler/SKILL.md"
+
+  VP_QT_SKILLS_TARBALL="$root/qt.tar.gz" run_installer "$root" --agent-only
+  check "--agent-only exits 0" $? "$(tail -3 "$root/install.log")"
+  log="$root/shim.log"
+  check "--agent-only touches nothing of the theme" \
+    "$([[ ! -e "$root/home/.config/omarchy/themes/virtual-paradise" ]] && echo 0 || echo 1)"
+  check "the retired superpowers plugin and its marketplace are removed" \
+    "$(grep -q '\[claude\] plugin uninstall superpowers@superpowers-dev' "$log" \
+      && grep -q '\[claude\] plugin marketplace remove superpowers-dev' "$log" && echo 0 || echo 1)"
+  check "an installed plugin is not reinstalled" \
+    "$(grep -q 'plugin install ponytail@ponytail' "$log" && echo 1 || echo 0)"
+  check "missing plugins are installed" \
+    "$(grep -q '\[claude\] plugin install insecure-defaults@trailofbits' "$log" \
+      && grep -q '\[claude\] plugin install sharp-edges@trailofbits' "$log" && echo 0 || echo 1)"
+  check "a missing marketplace is added, a present one is not" \
+    "$(grep -q '\[claude\] plugin marketplace add trailofbits/skills' "$log" \
+      && ! grep -q 'plugin marketplace add DietrichGebert/ponytail' "$log" && echo 0 || echo 1)"
+  check "the dropped plugins are never installed" \
+    "$(grep -qE 'plugin install (superpowers|static-analysis|second-opinion|qt-development-skills)' "$log" && echo 1 || echo 0)"
+  check "the Qt docs MCP server is added at user scope" \
+    "$(grep -q '\[claude\] mcp add --scope user --transport http qt-docs https://qt-docs-mcp.qt.io/mcp' "$log" && echo 0 || echo 1)"
+
+  skills="$root/home/.claude/skills"
+  check "the QML skills are installed with the theme's marker" \
+    "$([[ -f "$skills/qt-qml/SKILL.md" && -f "$skills/qt-qml-review/.virtual-paradise" ]] && echo 0 || echo 1)"
+  check "only the QML skills are taken from Qt's repository" \
+    "$([[ ! -e "$skills/qt-figma-token-extraction" ]] && echo 0 || echo 1)"
+  check "the user's own skill of the same name is kept" \
+    "$(grep -qx 'mine' "$skills/qt-qml-profiler/SKILL.md" && [[ ! -e "$skills/qt-qml-profiler/.virtual-paradise" ]] && echo 0 || echo 1)"
+  check "the QML review agent is installed" \
+    "$([[ -f "$root/home/.claude/agents/qml-review-agent.md" ]] && echo 0 || echo 1)"
+  check "the step carries on to Agent Reach after the skills" \
+    "$(grep -q 'Agent Reach' "$root/install.log" && echo 0 || echo 1)"
+
+  # Re-run: the pinned skills are current, so nothing is unpacked again.
+  printf 'edited\n' >>"$skills/qt-qml/SKILL.md"
+  VP_QT_SKILLS_TARBALL="$root/qt.tar.gz" run_installer "$root" --agent-only
+  check "a current skill set is not rewritten on a re-run" \
+    "$(grep -q 'edited' "$skills/qt-qml/SKILL.md" && echo 0 || echo 1)"
+
+  # --no-agent skips the step; --hook never reaches it.
+  : >"$root/shim.log"
+  run_installer "$root" --hook
+  check "a --hook run never calls claude" \
+    "$(grep -q '\[claude\]' "$root/shim.log" && echo 1 || echo 0)"
+
+  # Without Claude Code, --user-only installs no package and says so.
+  root="$(new_sandbox tc32-nocli)"
+  build_shims "$root/bin"
+  rm -f "$root/bin/claude"
+  ( cd "$REPO_DIR" && PATH="$root/bin:/usr/bin:/bin" HOME="$root/home" \
+      XDG_CONFIG_HOME="$root/home/.config" XDG_STATE_HOME="$root/home/.local/state" \
+      XDG_DATA_HOME="$root/home/.local/share" SHIM_LOG="$root/shim.log" \
+      bash -c 'type -aP claude | grep -q . && exit 3; exec bash ./install.sh --user-only --agent-only' \
+      >"$root/install.log" 2>&1 )
+  rc=$?
+  if [[ $rc -eq 3 ]]; then
+    printf '  %sSKIP%s a system claude is on PATH; the no-CLI case cannot be staged\n' "$DIM" "$OFF"
+  else
+    check "--user-only without Claude Code exits 0" "$rc" "$(tail -3 "$root/install.log")"
+    check "--user-only without Claude Code installs no package" \
+      "$(grep -q 'install ai cli claude' "$root/shim.log" && echo 1 || echo 0)"
+    check "--user-only without Claude Code says how to install it" \
+      "$(grep -q 'omarchy install ai cli claude' "$root/install.log" && echo 0 || echo 1)"
+  fi
+  check "the skill list is declared in one place" \
+    "$(grep -q '^VP_CLAUDE_PLUGINS=' "$REPO_DIR/lib/step-agent.sh" \
+      && grep -q '^VP_QT_SKILLS_REF="[0-9a-f]\{40\}"' "$REPO_DIR/lib/step-agent.sh" && echo 0 || echo 1)"
 fi
 
 summary

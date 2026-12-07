@@ -89,9 +89,15 @@ build_shims() {
   # fcitx5 gates CONFIGURE_FCITX_UNIKEY; without the shim that step is skipped
   # on a machine without fcitx5 installed and a test asserting the profile
   # backup would pass locally and fail in CI.
+  # Anything that reaches the live session must be here too. The theme hook
+  # restarts the shell through omarchy-restart-shell when that is on PATH; an
+  # unshimmed copy once quit the developer's real shell mid-run (and the
+  # replacement, started with the sandbox HOME, never came up). gsettings,
+  # pkill and quickshell would likewise change or kill the real desktop.
   for c in sudo pacman paru yay curl jq omarchy omarchy-shell hyprctl \
-           omarchy-theme-set-splash systemctl \
-           plymouth-set-default-theme nbfc nbfc_service asusctl nvidia-smi \
+           omarchy-theme-set-splash omarchy-restart-shell systemctl \
+           gsettings pkill quickshell claude uv omarchy-agent-account-home \
+           nbfc nbfc_service asusctl nvidia-smi \
            ffmpeg ghc rustc cargo go make cmake gum notify-send fcitx5; do
     cat >"$dir/$c" <<EOF
 #!/usr/bin/env bash

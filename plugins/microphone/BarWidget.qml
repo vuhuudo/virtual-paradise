@@ -106,7 +106,8 @@ BarWidget {
         visible: !root.muted || root.inUse || button.tooltipHovered
 
         SequentialAnimation on opacity {
-          running: !root.muted || root.inUse
+          running: root.inUse
+          alwaysRunToEnd: true
           loops: Animation.Infinite
           NumberAnimation { to: 0.35; duration: 800; easing.type: Easing.InOutQuad }
           NumberAnimation { to: 0.95; duration: 800; easing.type: Easing.InOutQuad }
@@ -124,7 +125,8 @@ BarWidget {
         visible: !root.muted || root.inUse || button.tooltipHovered
 
         SequentialAnimation on opacity {
-          running: !root.muted || root.inUse || button.tooltipHovered
+          running: root.inUse || button.tooltipHovered
+          alwaysRunToEnd: true
           loops: Animation.Infinite
           NumberAnimation { to: 0.20; duration: 800; easing.type: Easing.InOutQuad }
           NumberAnimation { to: 0.75; duration: 800; easing.type: Easing.InOutQuad }
@@ -146,6 +148,7 @@ BarWidget {
         // an app is capturing the microphone.
         SequentialAnimation on opacity {
           running: root.inUse && !button.tooltipHovered
+          alwaysRunToEnd: true
           loops: Animation.Infinite
           NumberAnimation {
             from: 1.0; to: 0.55

@@ -178,7 +178,8 @@ BarWidget {
         visible: root.playing || root.opened || button.tooltipHovered
 
         SequentialAnimation on opacity {
-          running: root.playing || root.opened
+          running: root.opened || button.tooltipHovered
+          alwaysRunToEnd: true
           loops: Animation.Infinite
           NumberAnimation { to: 0.35; duration: 800; easing.type: Easing.InOutQuad }
           NumberAnimation { to: 0.95; duration: 800; easing.type: Easing.InOutQuad }
@@ -197,7 +198,8 @@ BarWidget {
         visible: root.playing || root.opened || button.tooltipHovered
 
         SequentialAnimation on opacity {
-          running: root.playing || root.opened || button.tooltipHovered
+          running: root.opened || button.tooltipHovered
+          alwaysRunToEnd: true
           loops: Animation.Infinite
           NumberAnimation { to: 0.20; duration: 800; easing.type: Easing.InOutQuad }
           NumberAnimation { to: 0.75; duration: 800; easing.type: Easing.InOutQuad }

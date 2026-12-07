@@ -3,8 +3,9 @@
 #  Virtual☆Paradise — Transition, Then Act
 # ==============================================================================
 #  Plays the same glitch curtain the wallpaper switch uses and then runs an
-#  action, so the handover to Plymouth (reboot, shutdown) or to the greeter
-#  (logout) starts with the transition instead of a hard cut.
+#  action, so the handover to Omarchy's shutdown cover (reboot, shutdown) or
+#  to the greetd login screen (logout) starts with the transition instead of
+#  a hard cut.
 #
 #    transition.sh logout
 #    transition.sh reboot

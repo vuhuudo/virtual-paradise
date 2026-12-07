@@ -207,12 +207,6 @@ po_apply_theme_colors() {
   local p
   p="$(po_plugins_dir)"
 
-  po_patch_accent crmne.hyprmoncfg "$p/crmne.hyprmoncfg/BarWidget.qml" \
-    "/id: button/,/text: root.monitorCount/ { /bar: root.bar/ a\\
-    //$PO_ACCENT_MARKER\\
-    foreground: Color.accent
-    }"
-
   po_patch_accent onlyvishesh.power-manager "$p/onlyvishesh.power-manager/Panel.qml" \
     "/id: barBtn/,/text: ((root.config/ { /bar: root.bar/ a\\
     //$PO_ACCENT_MARKER\\
@@ -221,9 +215,11 @@ po_apply_theme_colors() {
 
   # The Bluetooth panel's Connections target can be undefined while the bar
   # is rebuilt; null keeps the binding valid and silences the QML warning.
+  # Anchored at the end of the line: the unanchored pattern also matched its
+  # own output, so every re-apply appended another "? ... : null".
   if [[ -f $p/ssupt.bluetooth-audio/Panel.qml ]]; then
     po_touch_existing ssupt.bluetooth-audio "$p/ssupt.bluetooth-audio/Panel.qml"
-    sed -i 's|target: root.audioPluginRegistry|target: root.audioPluginRegistry ? root.audioPluginRegistry : null|' \
+    sed -i -E 's#(target: root\.audioPluginRegistry)( \? root\.audioPluginRegistry : null)*[[:space:]]*$#\1 ? root.audioPluginRegistry : null#' \
       "$p/ssupt.bluetooth-audio/Panel.qml"
   fi
 
@@ -270,19 +266,6 @@ po_apply_theme_colors() {
   //Virtual Paradise bluetooth refresh guard
     }" \
     "Virtual Paradise bluetooth refresh guard"
-
-  # projector-cast ships a Style.radius() helper that no longer exists, and its
-  # icon colour is a nested conditional on presentation state. Both are patched
-  # in place and tracked, so a plugin update is re-patched by the same layer
-  # rather than leaving the bar with a broken import or a non-themed icon.
-  if [[ -f $p/io.github.jeffcortez23.omarchy-projector-cast/Panel.qml ]]; then
-    po_touch_existing io.github.jeffcortez23.omarchy-projector-cast \
-      "$p/io.github.jeffcortez23.omarchy-projector-cast/Panel.qml"
-    sed -i \
-      -e 's/Style\.radius(6)/Style.cornerRadius/g' \
-      -e 's/foreground: root\.gndRunning ? Color\.accent : (root\.presentationMode ? Color\.accent : (root\.bar ? root\.bar\.foreground : Color\.foreground))/foreground: Color.accent/' \
-      "$p/io.github.jeffcortez23.omarchy-projector-cast/Panel.qml"
-  fi
 
   # omaproton draws its mark in the bar foreground, so it reads as white next
   # to the accent icons. Point its bar colour at the accent; the connected /
@@ -549,7 +532,10 @@ po_apply_repo_overrides() {
       po_install_override ssupt.audio-control "$a_src/Model.js" "$model_target"
   fi
 
-  # projector-cast still uses the removed Style.radius(6) helper.
+  # projector-cast calls Style.radius(6), a helper the 4.6 shell no longer
+  # has (Style.cornerRadius is the property), and colours its icon through a
+  # nested conditional on presentation state. Both are patched and tracked,
+  # so a plugin update is re-patched by the same layer.
   local proj
   proj="$(po_plugin_dir io.github.jeffcortez23.omarchy-projector-cast)/Panel.qml"
   if [[ -f $proj ]]; then

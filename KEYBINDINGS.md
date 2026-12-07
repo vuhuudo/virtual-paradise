@@ -6,9 +6,10 @@ bind. The theme therefore only adds bindings on chords Omarchy leaves free, and
 it does not shadow an Omarchy default - with one deliberate exception: the two
 close chords keep Omarchy's mapping but run the theme's red glitch death.
 
+The close pair uses `o.rebind`, Omarchy 4.6's way of replacing a default.
 `tools/check-bindings.py` fails when a chord is repeated or shadows an Omarchy
 default. See every active binding with `SUPER + K` (or
-`omarchy-menu-keybindings --print`).
+`omarchy menu keybindings --print`).
 
 ## Theme additions
 
@@ -16,14 +17,11 @@ These are the features Omarchy does not have a default for:
 
 | Shortcut | Action |
 |----------|--------|
-| `SUPER + ALT + Q` | Rice layout (fastfetch → btop → cava → unimatrix) |
-| `SUPER + ALT + W` | Toggle live video wallpaper |
-| `SUPER + ALT + N` | Next live wallpaper |
-| `SUPER + ALT + SHIFT + N` | Previous live wallpaper |
+| `SUPER + ALT + Q` | Rice layout (fastfetch, btop, momoisay, Cava, Matrix) |
 | `SUPER + ALT + C` | Toggle cooler boost |
 | `SUPER + SHIFT + K` | Cast screen (wireless display) |
 | `SUPER + SHIFT + R` | Reload the Hyprland config |
-| `SUPER + BACKSLASH` | Matrix screensaver |
+| `SUPER + BACKSLASH` | Omarchy screensaver |
 
 ### Resize mode
 
@@ -38,8 +36,9 @@ The theme leaves these to Omarchy — there are no theme aliases to remember:
   (the only deliberate exception: the chord is Omarchy's, the effect is ours)
 - `SUPER + RETURN` — terminal
 - `SUPER + K` — keybindings menu
-- `SUPER + SPACE` — Omarchy menu (the card's border rides the theme's rotating
-  gradient, same as the window borders)
+- `SUPER + SPACE` — Omarchy menu, with a **Virtual☆Paradise** submenu: rice
+  layout, Matrix rain, Cooler Boost, cast, and log out /
+  reboot / shut down behind the glitch curtain
 - `SUPER + CTRL + T` / `SUPER + SHIFT + CTRL + SPACE` — theme menu
 - `SUPER + CTRL + SPACE` / `SUPER + CTRL + W` — background switcher
 - `SUPER + SHIFT + F` — file manager, `SUPER + SHIFT + B` — browser
@@ -63,8 +62,9 @@ These live in `~/.local/bin` after installation and are run from a terminal:
 
 - `theme-switcher.sh` — switch the Virtual☆Paradise palette variant (`list`, `reset`, `wallpaper`)
 - `effects.sh` — `rainbow`, `glow`, `toggle-blur`, `shake`, `focus-pulse`
-- `screensaver.sh` — `matrix`, `starfield`, `miku`
-- `toggle_live_wallpaper.sh` — `init`, `next`, `prev` (also used by the keys above)
+- `screensaver.sh` — `matrix`, `starfield`, `miku` (the Matrix rain is also
+  in the Virtual☆Paradise menu)
+- `transition.sh` — `logout`, `reboot`, `shutdown` behind the glitch curtain
 
 The rotating gradient window borders, shadows and glow are part of the theme
 itself (`borderangle` / `shadowangle` / `glowangle` in `hypr/looknfeel.lua`),
