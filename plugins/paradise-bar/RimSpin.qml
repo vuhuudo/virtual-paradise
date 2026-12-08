@@ -52,12 +52,22 @@ Item {
     return next
   }
 
+  // False once Omarchy refuses the write (a later release could make
+  // shellValues read-only or move it): the islands keep turning, the other
+  // surfaces stay still, and the log gets one line instead of thirty a second.
+  property bool canSpinShell: true
+
   function spinShell() {
     var current = Commons.Color.shellValues
+    if (!current || typeof current !== "object") return
     if (current !== spin.written) spin.base = current
-    if (!spin.base) return
     spin.written = spin.rotated(spin.base)
-    Commons.Color.shellValues = spin.written
+    try {
+      Commons.Color.shellValues = spin.written
+    } catch (e) {
+      spin.canSpinShell = false
+      console.warn("Paradise bar: cannot turn the shell surfaces on this Omarchy: " + e)
+    }
   }
 
   function restore() {
@@ -88,7 +98,7 @@ Item {
     running: true
     onTriggered: {
       spin.turn = (spin.turn + 360 * spin.step / spin.period) % 360
-      if (spin.shellSpinning) spin.spinShell()
+      if (spin.shellSpinning && spin.canSpinShell) spin.spinShell()
     }
   }
 

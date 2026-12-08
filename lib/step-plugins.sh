@@ -58,9 +58,26 @@ INSTALL_THEME_PLUGINS() {
     sync_tree "$pdir" "$target" mirror
     find "$target" -type f \( -name '*.json' -o -name '*.qml' -o -name '*.js' \) \
       -exec sed -i "s/__USER__\./${CURRENT_USER}./g" {} +
+    # A later Omarchy may change the plugin manifest schema; say so here
+    # instead of leaving a plugin that silently never loads.
+    if command -v omarchy &>/dev/null \
+      && ! RUN_AS_INSTALL_USER omarchy plugin validate "$target" >/dev/null 2>&1; then
+      log_warn "This Omarchy does not accept the $id plugin; it will not load. Update Virtual☆Paradise."
+    fi
     count=$((count + 1))
   done
   log_sub "Installed $count plugins as ${CURRENT_USER}.*"
+
+  # The Paradise bar is Omarchy's own bar plus marked island lines, copied
+  # from the release recorded in tests/fixtures/upstream-hashes.json. When
+  # Omarchy's bar has changed since, the copy keeps working until a change
+  # breaks it - and then Omarchy falls back to its stock bar on its own.
+  if [[ -f "$REPO_DIR/tools/check-upstream-drift.py" ]] \
+    && ! python3 "$REPO_DIR/tools/check-upstream-drift.py" >/dev/null 2>&1; then
+    log_warn "Omarchy's bar changed since this Virtual☆Paradise release. The Paradise bar"
+    log_warn "  still loads; if it ever does not, Omarchy shows its own bar. Update the theme"
+    log_warn "  (git pull && ./install.sh) or see CONTRIBUTING.md, \"Keeping the bar in sync\"."
+  fi
 
   # The registry rescans on demand only.
   if command -v omarchy-shell &>/dev/null; then

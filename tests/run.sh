@@ -384,7 +384,7 @@ if want tc2; then
   # colour binding in the shell, about 7% of a core at 30 Hz.
   check "shell surfaces only turn while one is open" \
     "$(grep -q 'readonly property bool shellSpinning: layerOpen || popupOpen || locked' "$bar/RimSpin.qml" \
-      && grep -q 'if (spin.shellSpinning) spin.spinShell()' "$bar/RimSpin.qml" \
+      && grep -q 'if (spin.shellSpinning && spin.canSpinShell) spin.spinShell()' "$bar/RimSpin.qml" \
       && grep -q '"omarchy-menu", "omarchy-dock-apps"' "$bar/RimSpin.qml" && echo 0 || echo 1)"
   # Behaviour, in a throwaway Quickshell with no window: closed, shellValues
   # keeps its angle; open, it turns at 120°/s; closed again, Omarchy's own
@@ -2483,6 +2483,32 @@ if want tc22; then
   out=$(OMARCHY_PLUGINS_DIR="$stock" VP_UPSTREAM_HASHES="$root/hashes.json" python3 "$drift" 2>&1); rc=$?
   check "a change to the stock Bar.qml is reported" \
     "$([[ $rc -eq 1 ]] && grep -q 'Bar.qml changed upstream' <<<"$out" && echo 0 || echo 1)" "$out"
+
+  # An Omarchy release that changed its bar: the installer says so (the copy
+  # keeps loading until a change breaks it, then Omarchy shows its own bar).
+  drift_root="$(new_sandbox tc22-install)"
+  build_shims "$drift_root/bin"
+  mkdir -p "$drift_root/stock/bar"
+  for f in Bar.qml BarModel.js manifest.json README.md; do
+    cp "$REPO_DIR/plugins/paradise-bar/BarModel.js" "$drift_root/stock/bar/$f"
+  done
+  ( export OMARCHY_PLUGINS_DIR="$drift_root/stock"; run_installer "$drift_root" )
+  check "the installer warns when Omarchy's bar changed" \
+    "$(grep -q "Omarchy's bar changed since this Virtual☆Paradise release" "$drift_root/install.log" && echo 0 || echo 1)"
+
+  # A later Omarchy that rejects a plugin manifest: the installer names it.
+  cat >"$drift_root/bin/omarchy" <<'SH'
+#!/usr/bin/env bash
+[[ ${1:-} == plugin && ${2:-} == validate ]] && exit 1
+exit 0
+SH
+  chmod +x "$drift_root/bin/omarchy"
+  run_installer "$drift_root"
+  check "the installer names a plugin this Omarchy rejects" \
+    "$(grep -q "does not accept the ${USER:-$(id -un)}.paradise-bar plugin" "$drift_root/install.log" && echo 0 || echo 1)"
+  check "the bar stops turning shell surfaces if Omarchy refuses the write" \
+    "$(grep -q 'property bool canSpinShell: true' "$REPO_DIR/plugins/paradise-bar/RimSpin.qml" \
+      && grep -q 'spin.canSpinShell = false' "$REPO_DIR/plugins/paradise-bar/RimSpin.qml" && echo 0 || echo 1)"
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────

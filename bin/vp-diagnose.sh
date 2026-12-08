@@ -115,6 +115,13 @@ section "Installed state"
   fi
 } | tee -a "$REPORT"
 
+section "Paradise bar against Omarchy's bar"
+if [[ -n ${REPO_DIR:-} && -f "$REPO_DIR/tools/check-upstream-drift.py" ]]; then
+  python3 "$REPO_DIR/tools/check-upstream-drift.py" 2>&1 | tee -a "$REPORT"
+else
+  echo "repository not found; drift not checked" | tee -a "$REPORT"
+fi
+
 section "Services and boot"
 {
   systemctl --user list-timers --all --no-pager 2>/dev/null | grep -E 'paradise|NEXT' | head -8
