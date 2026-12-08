@@ -8,6 +8,12 @@ Conventional Commits.
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-08
+
+One gradient on every surface, turning like the window border, and less
+code: Paradise Tools and the login intro are gone, and the theme warns early
+when a newer Omarchy moves under it.
+
 ### Changed
 - **A four-colour gradient.** The theme gradient runs cyan → green → pink →
   magenta instead of cyan 40% → green 20% → pink 40%, with each pair bridged
@@ -26,7 +32,6 @@ Conventional Commits.
 - **Every palette gets its own bridges.** `theme-switcher.sh` recomputes them
   from the palette's accent, green, pink and secondary, so Catppuccin bridges
   with its own peach instead of the default's apricot.
-
 - **The fastfetch logo follows the gradient.** It shipped baked 1.x colours
   in ten stepped bands; `fastfetch/logo.mask` is now only its shape and
   `bin/vp-fastfetch-logo.py` colours every cell along the diagonal from the
@@ -38,15 +43,38 @@ Conventional Commits.
   `Color.shellValues`, so no surface is copied. Rewriting shellValues costs
   about 7% of a core at 30 Hz, so it only runs while such a surface shows; the
   islands turn on their own for about 3%, with their halo split out and static.
+- **Scripts reach `~/.local/bin` through a manifest** (`.vp-files`): a script
+  the theme drops is pruned on the next install, with no hand-kept list.
+- `lib/file-ops.sh` joined `lib/install-helpers.sh`; `lib/system.sh` became
+  `lib/step-system.sh`; the test cases are numbered TC-1..TC-26 without gaps.
+
+### Removed
+- **Paradise Tools**, and every script only it used: the live palette writer
+  (`vp-palette.sh`) and terminal recolour, saved themes (`vp-theme.sh`), the
+  wallpaper tint, the image palette, `vp-setting.sh`, `vp-restart-shell.sh`,
+  the UI smoke tools and their screenshots. `theme-switcher.sh` stays for the
+  palettes and no longer writes `palette.json`. Upgrades retire `<user>.tools`.
+- **The glitch intro at login** (`session_splash.sh`, `session_base.png` and the
+  session branch of `glitch_transition.qml`); upgrades drop its autostart line.
+  The curtain before log out, reboot and shut down stays.
+- Functions nothing called (`enable_plugin_retry`, a `particle_effect`
+  placeholder, uninstall's `restore_or_remove`).
 
 ### Added
+- **Early warnings for later Omarchy releases.** The installer reports when
+  Omarchy's bar changed since the Paradise bar was copied from it (the copy
+  keeps loading; if it ever does not, Omarchy falls back to its own bar), runs
+  `omarchy plugin validate` on every theme plugin, and the diagnose report
+  includes the drift. The spinner stops after one refused write to
+  `Color.shellValues` instead of logging thirty times a second.
 - **Cava on the bar** (`plugins/cava`): twelve bars in the theme gradient from
   `~/.config/cava/config_bar`, which now sleeps after two silent seconds.
 - **The Cooler Boost fan turns** on the CPU pill while the boost is on, as the
   rice drew it in 1.x: a fixed 16 px box, one turn every 700 ms.
-- Tests: TC-16 checks that every surface carries the ten declared stops; TC-12 that
-  the bridges are OKLCH midpoints, a switch recomputes them, the green → pink
-  bridge keeps its colour, and Cava runs from cyan to magenta.
+- Tests: every surface carries the ten declared stops (TC-15); the bridges are
+  OKLCH midpoints, a switch recomputes them and Cava and the fastfetch logo
+  run the gradient (TC-11); the spinner turns and restores (TC-2); the drift
+  and validation warnings (TC-22).
 
 ## [3.0.0] - 2026-12-08
 
@@ -1621,7 +1649,8 @@ full installer/uninstaller.
 
 ## Links
 
-- [Unreleased]: https://github.com/vuhuudo/virtual-paradise/compare/v3.0.0...HEAD
+- [Unreleased]: https://github.com/vuhuudo/virtual-paradise/compare/v3.1.0...HEAD
+- [3.1.0]: https://github.com/vuhuudo/virtual-paradise/compare/v3.0.0...v3.1.0
 - [3.0.0]: https://github.com/vuhuudo/virtual-paradise/compare/v2.0.0...v3.0.0
 - [2.0.0]: https://github.com/vuhuudo/virtual-paradise/compare/v1.11.4...v2.0.0
 - [1.11.4]: https://github.com/vuhuudo/virtual-paradise/compare/v1.11.3...v1.11.4

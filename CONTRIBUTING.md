@@ -29,7 +29,7 @@ shellcheck -S warning install.sh uninstall.sh lib/*.sh bin/*.sh tools/*.sh tests
 # without a system package: uvx --from shellcheck-py shellcheck -S warning ...
 ```
 
-Virtual☆Paradise 2.x targets Omarchy 4.6 and newer. Before relying on an
+Virtual☆Paradise 3.x targets Omarchy 4.6 and newer. Before relying on an
 Omarchy behaviour, read it in the installed tree (`/usr/share/omarchy`, never
 edit it): which files a theme may ship (`omarchy-theme-set`,
 `default/themed/*.tpl`), the one menu file the shell reads
@@ -77,13 +77,30 @@ the theme's copies, re-apply the `VP:` lines (`git diff` shows them), and run
 the tests. TC-2 fails if the copy changes anything but those added lines, and
 TC-22 fails when the baseline misses a change.
 
-## No third-party plugins
+Copying the bar is the one place the theme follows Omarchy's code instead of
+its interfaces. When Omarchy's bar drifts, the installer and
+`./install.sh diagnose` say so, and if the copy ever fails to load, Omarchy's
+loader falls back to its stock bar - so a late rebase costs looks, not a
+working desktop.
 
-Every widget on the bar is Omarchy's own or ships in `plugins/`. A new feature
-is a theme plugin here, or a change to `theme/shell.toml` when it is only a
-look; the installer clones nothing from other plugin repositories. A plugin id
-that leaves the theme goes into `VP_RETIRED_OWN` in `lib/shell-layout.sh`, so
-an upgrade removes it from disk and from `shell.json`.
+## Adding to the theme
+
+- **A look** goes in `theme/shell.toml` (Omarchy's surfaces), `theme/colors.toml`
+  or a component theme under `config/`. A colour used in a gradient should come
+  from `gradient` in `colors.toml` (`bin/vp_gradient.py` reads it) rather than
+  a hex of its own, so every palette recolours it.
+- **A widget or overlay** is a theme plugin in `plugins/<name>/` with
+  `__USER__.<name>` as its id; the installer installs every directory there and
+  runs `omarchy plugin validate` on it. Put a bar widget in `shell/shell.json`
+  and an overlay in `VP_OVERLAYS` (`lib/shell-layout.sh`).
+- **A script** goes in `bin/`; it reaches `~/.local/bin` through a manifest, so
+  removing it later prunes it from installed machines too.
+- **Removing a plugin**: add its name to `VP_RETIRED_OWN` in
+  `lib/shell-layout.sh`, and an upgrade removes it from disk and from
+  `shell.json`.
+
+There are no third-party plugins: the installer clones nothing from other
+plugin repositories, and a feature that needs one is written here instead.
 
 ## Two traps this codebase has hit more than once
 
@@ -99,32 +116,3 @@ both:
   first run already overwrote the file, the "original" is our own output and
   uninstall restores the rice. Only back up when the file is genuinely the
   user's — see the fcitx5 and `shell-default.json` cases.
-
-### Manual UI smoke
-
-With a live Omarchy session, drive the settings panel end to end:
-
-```bash
-./tools/ui-smoke.sh --screenshots /tmp/vp-ui
-```
-
-It opens Settings, sets an accent, generates a triad, checks undo/redo/reset
-through `palette.json`, captures optional screenshots, and restores the palette
-and variant on exit. It is intentionally not part of CI.
-
-Compare a run against a saved baseline (crop out the live bar clock):
-
-```bash
-# First run saves the baseline; --baseline-auto picks
-# <width>x<height>-scale<scale> for the focused monitor
-./tools/ui-smoke.sh --baseline-auto /tmp/vp-ui-baseline \
-  --crop '1490,50 420x880'
-
-# Later runs compare automatically
-./tools/ui-smoke.sh --baseline /tmp/vp-ui-baseline \
-  --crop '1490,50 420x880' --threshold 1000
-```
-
-`tools/ui-diff.sh BASELINE NEW --crop WxH+X+Y --threshold N` is available for
-captures produced with `--screenshots`. The reference 1920×1080 baseline lives
-in `tests/golden/1920x1080-scale1/`.
