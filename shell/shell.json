@@ -34,8 +34,7 @@
         { "id": "omarchy.bluetooth" },
         { "id": "omarchy.audio" },
         { "id": "omarchy.network" },
-        { "id": "omarchy.power" },
-        { "id": "__USER__.tools" }
+        { "id": "omarchy.power" }
       ]
     }
   },

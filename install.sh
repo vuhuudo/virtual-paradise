@@ -376,17 +376,20 @@ elif [[ -f "$REPO_DIR/hypr/monitors.lua" ]]; then
 fi
 
 # 5.5 Autostart. The file is the user's (Omarchy ships its own), so the
-# theme's lines are added to it instead of replacing it.
+# theme's line is added to it instead of replacing it. Up to 3.0 the theme also
+# started a glitch intro at login (session_splash.sh); that line goes.
 autostart_file="$CONFIG_DIR/hypr/autostart.lua"
 if [[ -f $autostart_file ]]; then
-  for autostart_cmd in "session_splash.sh" "vp-sound.sh login"; do
-    if ! grep -qF "\"$autostart_cmd\"" "$autostart_file"; then
-      hypr_backup "$autostart_file"
-      printf 'o.launch_on_start("%s")\n' "$autostart_cmd" >>"$autostart_file"
-      log_sub "Hooked '$autostart_cmd' to ~/.config/hypr/autostart.lua"
-    fi
-  done
-  unset autostart_cmd
+  if grep -qF 'o.launch_on_start("session_splash.sh")' "$autostart_file"; then
+    hypr_backup "$autostart_file"
+    sed -i '/o\.launch_on_start("session_splash\.sh")/d' "$autostart_file"
+    log_sub "Removed the login intro from ~/.config/hypr/autostart.lua"
+  fi
+  if ! grep -qF '"vp-sound.sh login"' "$autostart_file"; then
+    hypr_backup "$autostart_file"
+    printf 'o.launch_on_start("%s")\n' "vp-sound.sh login" >>"$autostart_file"
+    log_sub "Hooked the login chime to ~/.config/hypr/autostart.lua"
+  fi
 elif [[ -f "$REPO_DIR/hypr/autostart.lua" ]]; then
   cp "$REPO_DIR/hypr/autostart.lua" "$autostart_file"
 fi
@@ -428,26 +431,29 @@ CONFIGURE_FCITX_UNIKEY
 # ------------------------------------------------------------------------------
 log_step "6" "$TOTAL_STEPS" "Installing binaries & CLI helper tools to $LOCAL_BIN..."
 
-# Names older releases placed in ~/.local/bin. sync_tree merges, so a script
-# the repository dropped would otherwise keep answering to its old name; the
-# omarchy-* wrappers would even shadow Omarchy's own commands.
+# The scripts go in through a manifest (~/.local/bin/.vp-files): a script the
+# repository drops is pruned on the next install, and nothing else in
+# ~/.local/bin is touched. The names below predate the manifest: scripts 3.0
+# and 3.1 dropped, removed once by name.
 rm -rf "$LOCAL_BIN/__pycache__"
 rm -f \
   "$LOCAL_BIN"/{cast_screen.sh,cast-screen,update-plugins.sh,paradise-plugin-update} \
   "$LOCAL_BIN"/{notify-plugin-updates.sh,audio-backend-watchdog.sh,toggle_voxtype_config.sh} \
+  "$LOCAL_BIN"/{vp-palette.sh,vp-terminal-palette.sh,vp-theme.sh,vp-wallpaper-tint.sh} \
+  "$LOCAL_BIN"/{vp-theme-from-image.sh,vp-setting.sh,vp-restart-shell.sh} \
+  "$LOCAL_BIN"/{session_splash.sh,session_base.png} \
   2>/dev/null || true
 
 if [[ -d "$REPO_DIR/bin" ]]; then
-  sync_tree "$REPO_DIR/bin" "$LOCAL_BIN"
+  sync_manifest "$REPO_DIR/bin" "$LOCAL_BIN"
   chmod +x "$LOCAL_BIN"/*.sh "$LOCAL_BIN"/*.py "$LOCAL_BIN"/momoisay "$LOCAL_BIN"/momoisay.real 2>/dev/null || true
   ln -nsf "$LOCAL_BIN/paradise_banner.sh" "$LOCAL_BIN/paradise-banner"
   ln -nsf "$LOCAL_BIN/virtual_matrix.py" "$LOCAL_BIN/virtual_matrix"
   ln -nsf "$LOCAL_BIN/vp-diagnose.sh" "$LOCAL_BIN/paradise-diagnose"
 
-  # Artwork the glitch curtains and the session splash read next to their
-  # QML: the cyber still, the film noise and the scanlines.
-  for splash_asset in "assets/session_base.png" "assets/scanlines.png" \
-                      "plugins/window-death/noise.jpg" "assets/Glitch.jpg"; do
+  # Artwork the glitch curtain reads next to its QML: the glitch still, the
+  # film noise and the scanlines.
+  for splash_asset in "assets/scanlines.png" "plugins/window-death/noise.jpg" "assets/Glitch.jpg"; do
     [[ -f "$REPO_DIR/$splash_asset" ]] \
       && cp -f "$REPO_DIR/$splash_asset" "$LOCAL_BIN/${splash_asset##*/}" 2>/dev/null || true
   done

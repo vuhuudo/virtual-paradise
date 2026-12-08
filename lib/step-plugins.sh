@@ -28,6 +28,7 @@ vp_retire_old_plugins() {
   rm -rf "$VP_STATE_DIR/overrides-backup" "$VP_DATA_DIR/island-bar" "$VP_DATA_DIR/overrides"
   rm -f "$VP_STATE_DIR/overrides.state" "$VP_STATE_DIR/plugin-versions.lock" \
     "$VP_STATE_DIR/current_live_wallpaper" "$VP_DATA_DIR/plugin-overrides.sh" \
+    "$VP_STATE_DIR/palette.json" "$VP_STATE_DIR/palette.lock" \
     "$CONFIG_DIR/omarchy/hooks/post-update.d/virtual-paradise.sh"
 
   # 2.x put its bar in Omarchy's first-party directory (with sudo). A user

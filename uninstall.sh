@@ -254,7 +254,7 @@ fi
 # names and the artwork the glitch curtains read.
 for file in \
   paradise-banner virtual_matrix paradise-diagnose uninstall-virtual-paradise \
-  session_base.png noise.jpg scanlines.png Glitch.jpg; do
+  noise.jpg scanlines.png Glitch.jpg .vp-files; do
   rm -f "$LOCAL_BIN/$file"
 done
 

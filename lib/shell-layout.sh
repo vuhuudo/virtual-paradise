@@ -322,13 +322,13 @@ vp_layout_leave() {
 # only loaded when it is listed in `plugins`.
 VP_OVERLAYS=(edge-glow hex-spotlight window-death)
 
-# What 1.x/2.x left in shell.json: their own forks and the external plugins
-# they installed (gone in 3.0), and the stock plugins they switched off in
-# favour of those (omarchy.lock among them: left disabled, the session would
+# What older releases left in shell.json: their own forks, the external
+# plugins 2.x installed, Paradise Tools (gone in 3.1), and the stock plugins
+# they switched off in favour of those (omarchy.lock among them: left disabled, the session would
 # have no lock screen).
 VP_RETIRED_OWN=(active-window audio background bluetooth clock cursor-glow dnd
   indicators island-bar lock media memory menu microphone monitor network power
-  system-update weather workspaces)
+  system-update tools weather workspaces)
 VP_RETIRED_EXTERNAL=(io.github.woogy7.vitals onlyvishesh.power-manager
   ssupt.audio-control ssupt.bluetooth-audio io.github.erikburdett.wavebar
   io.github.tyrichards.workspaces-jap io.github.randazraik.xray

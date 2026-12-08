@@ -208,26 +208,9 @@ apply_to_theme_files() {
   done < <(variant_files)
 }
 
-# Re-render the theme from its templates. Without this the new colors only
-# live in the theme directory: the Hyprland border, the shell and the
-# terminals keep the old palette until the next login.
-reload_live_consumers() {
-  # The settings panel asks for this on each debounced theme pass: sync Cava
-  # from the just-written colors.toml and let sync_cava_theme.py signal it.
-  [[ ${VP_RELOAD_CONSUMERS:-0} == 1 ]] || return 0
-  local sync_cava="$HOME/.local/bin/sync_cava_theme.py"
-  if [[ -x $sync_cava ]]; then
-    "$sync_cava" "virtual-paradise" >/dev/null 2>&1 || true
-  fi
-}
-
+# Re-apply the theme so Omarchy re-renders its templates: without it the new
+# colours only live in the theme directory until the next login.
 apply_theme() {
-  # The settings panel writes the text files on every debounce but defers the
-  # shell-wide refresh until it closes: `omarchy theme refresh` tears down the
-  # panel, which made Undo/Redo disappear ~0.5s after the first click.
-  if [[ ${VP_NO_THEME_REFRESH:-0} == 1 ]]; then
-    return 0
-  fi
   if ! command -v omarchy >/dev/null 2>&1; then
     echo "warning: omarchy is not installed, the variant was written to the theme files only" >&2
     return 0
@@ -261,13 +244,12 @@ apply_theme() {
   return 0
 }
 
-# Serialize palette-producing operations with vp-palette.sh. Both writers use
-# the same lock file, so a debounced custom write cannot interleave with a named
-# palette switch.
+# One switch at a time: the day/night timer and a switch from the terminal
+# must not rewrite the theme files at the same moment.
 with_state_lock() {
   mkdir -p "$STATE_DIR"
   local lock_fd
-  exec {lock_fd}>"$STATE_DIR/palette.lock"
+  exec {lock_fd}>"$STATE_DIR/variant.lock"
   flock -x "$lock_fd"
   "$@"
   local rc=$?
@@ -309,11 +291,9 @@ apply_variant() {
   local map_file="$STATE_DIR/theme-variant-map"
   build_color_map "$(pristine_colors_file)" "$accent" "$secondary" "$tertiary" "$warm" "$pink" "$hot" "$background" "$foreground" >"$map_file"
   apply_to_theme_files "$map_file"
-  reload_live_consumers
 
   # Save current variant only after the palette was actually written.
   echo "$variant" >"$CURRENT_VARIANT_FILE"
-  write_palette "$variant" "$accent" "$secondary" "$tertiary" "$warm" "$pink" "$background" "$hot" "$foreground"
 
   apply_theme || true
 
@@ -327,36 +307,6 @@ apply_variant() {
   echo "  Warm:       #$warm"
   echo "  Pink:       #$pink"
   echo "  Background: #$background"
-}
-
-# Write the semantic palette the QML bar reads. The theme text files get the
-# colors through build_color_map; this JSON is the same palette in a form the
-# widgets can bind to without duplicating the switcher.
-write_palette() {
-  # The settings panel writes palette.json through vp-palette.sh, which is the
-  # single source of truth while editing. A detached theme file pass must not
-  # overwrite it with an older color if it happens to finish later.
-  if [[ ${VP_SKIP_PALETTE_WRITE:-0} == 1 ]]; then
-    return 0
-  fi
-  local name="$1" accent="$2" secondary="$3" tertiary="$4" warm="$5" pink="$6" background="$7" hot="$8" foreground="${9:-}"
-  local tmp payload
-  [[ -n $foreground ]] || foreground="$(toml_value "$(pristine_colors_file)" foreground)"
-  [[ -n $foreground ]] || foreground="eafbfa"
-  tmp="$(mktemp "$STATE_DIR/.palette.XXXXXX")" || return 1
-  printf -v payload '{\n  "name": "%s",\n  "accent": "#%s",\n  "secondary": "#%s",\n  "tertiary": "#%s",\n  "warm": "#%s",\n  "pink": "#%s",\n  "background": "#%s",\n  "foreground": "#%s",\n  "hot": "#%s"\n}\n' \
-    "$name" "$accent" "$secondary" "$tertiary" "$warm" "$pink" "$background" "$foreground" "$hot"
-  if [[ -f "$STATE_DIR/palette.json" ]] \
-     && [[ "$(cat "$STATE_DIR/palette.json")" == "${payload%$'\n'}" ]]; then
-    rm -f "$tmp"
-    return 0
-  fi
-  printf '%s' "$payload" >"$tmp" || return 1
-  mv "$tmp" "$STATE_DIR/palette.json" || return 1
-  # Quickshell's FileView watches the opened inode; an atomic rename replaces
-  # it. Rewriting the same bytes in place emits the modify event the bar needs,
-  # so the bar no longer has to poll this file every 300 ms.
-  printf '%s' "$payload" >"$STATE_DIR/palette.json"
 }
 
 reset_variant() {
@@ -377,9 +327,6 @@ reset_variant_locked() {
 
   rm -rf "$ORIGINAL_DIR"
   rm -f "$CURRENT_VARIANT_FILE" "$STATE_DIR/theme-variant-map"
-  local a b c d e f g
-  IFS=':' read -r a b c d e f g <<<"${VARIANTS[default]}"
-  write_palette default "$a" "$b" "$c" "$d" "$e" "$f" "$g"
   apply_theme || true
   echo "✓ Original palette restored."
 }
@@ -542,9 +489,7 @@ wallpaper_variant_locked() {
   local map_file="$STATE_DIR/theme-variant-map"
   build_color_map "$(pristine_colors_file)" "$accent" "$secondary" "$tertiary" "$warm" "$pink" "$hot" "$background" "$foreground" >"$map_file"
   apply_to_theme_files "$map_file"
-  reload_live_consumers
   echo "wallpaper" >"$CURRENT_VARIANT_FILE"
-  write_palette "wallpaper" "$accent" "$secondary" "$tertiary" "$warm" "$pink" "$background" "$hot" "$foreground"
   apply_theme || true
   echo ""
   echo "✓ Wallpaper accent applied from $(basename "$src")"
@@ -598,9 +543,7 @@ apply_custom_locked() {
   local map_file="$STATE_DIR/theme-variant-map"
   build_color_map "$(pristine_colors_file)" "$accent" "$secondary" "$tertiary" "$warm" "$pink" "$hot" "$background" "$foreground" >"$map_file"
   apply_to_theme_files "$map_file"
-  reload_live_consumers
   echo "custom" >"$CURRENT_VARIANT_FILE"
-  write_palette "custom" "$accent" "$secondary" "$tertiary" "$warm" "$pink" "$background" "$hot" "$foreground"
   apply_theme || true
   echo ""
   echo "✓ Custom theme applied"

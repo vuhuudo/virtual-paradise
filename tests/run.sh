@@ -442,11 +442,10 @@ EOF
   live="$H/.config/omarchy/shell.json"
   check "shell.json selects the Paradise bar" \
     "$(jq -e --arg id "$USER.paradise-bar" '.bar.id == $id' "$live" >/dev/null && echo 0 || echo 1)"
-  # Every widget is Omarchy's own except the theme's three.
+  # Every widget is Omarchy's own except the theme's two.
   foreign="$(jq -r --arg u "$USER" '[.bar.layout[][] | .id]
-      | map(select(startswith("omarchy.") or . == ($u + ".cputemp") or . == ($u + ".tools")
-          or . == ($u + ".cava") | not))[]' "$live")"
-  check "the bar holds Omarchy's widgets plus Cava, cputemp and Tools" \
+      | map(select(startswith("omarchy.") or . == ($u + ".cputemp") or . == ($u + ".cava") | not))[]' "$live")"
+  check "the bar holds Omarchy's widgets plus Cava and cputemp" \
     "$([[ -z $foreign ]] && echo 0 || echo 1)" "$foreign"
   check "the three overlays are enabled" \
     "$(jq -e --arg u "$USER" '[.plugins[].id] | index($u + ".edge-glow") and index($u + ".hex-spotlight")
@@ -516,7 +515,7 @@ if want tc3; then
   # A renamed or dropped widget file must not linger in the installed plugin
   # dir, where Quickshell would keep loading it. Derive the user rather than
   # assuming one, or the guard below silently skips the case on any other host.
-  installed_clock="$root/home/.config/omarchy/plugins/${USER:-$(id -un)}.tools"
+  installed_clock="$root/home/.config/omarchy/plugins/${USER:-$(id -un)}.cputemp"
   if [[ -d $installed_clock ]]; then
     touch "$installed_clock/Removed.qml" "$installed_clock/stale.json"
     run_installer "$root" >/dev/null 2>&1
@@ -547,8 +546,8 @@ PY
   live="$root/home/.config/omarchy/shell.json"
   check "the shipped layout keeps the clock in the centre island" \
     "$(jq -e '[.bar.layout.center[].id] == ["omarchy.clock"]' "$live" >/dev/null && echo 0 || echo 1)"
-  check "the right island ends with the Tools button" \
-    "$(jq -e --arg u "${USER:-$(id -un)}" '.bar.layout.right[-1].id == ($u + ".tools")' "$live" >/dev/null && echo 0 || echo 1)"
+  check "the right island ends with power" \
+    "$(jq -e '.bar.layout.right[-1].id == "omarchy.power"' "$live" >/dev/null && echo 0 || echo 1)"
   check "the active-window label is capped" \
     "$(jq -e '[.bar.layout.left[] | select(.id == "omarchy.active-window") | .maxWidth] | .[0] > 0 and .[0] <= 200' \
          "$live" >/dev/null && echo 0 || echo 1)"
@@ -1177,13 +1176,6 @@ if want tc12; then
       && grep -q 'dracula' <<<"$listout" && ! grep -qE 'sakura|cozy' <<<"$listout" \
       && echo 0 || echo 1)" "$listout"
 
-  python3 - "$home/.local/state/virtual-paradise/palette.json" <<'PY'
-import json, sys
-d = json.load(open(sys.argv[1]))
-raise SystemExit(0 if d.get("accent") == "#89b4fa" and d.get("tertiary") == "#a6e3a1"
-                 and d.get("hot") == "#f38ba8" else 1)
-PY
-  check "the QML palette follows the variant" $?
 
   # The accent takes the old secondary's colour: a replacement chain used to
   # rewrite it a second time, into the new secondary.
@@ -1207,93 +1199,8 @@ PY
       && grep -q '^splash_background = "#0a0b0c"' "$theme/colors.toml" \
       && grep -q '^splash_foreground = "#ddeeff"' "$theme/colors.toml" \
       && grep -q '^splash_error = "#667788"' "$theme/colors.toml" && echo 0 || echo 1)"
-  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); raise SystemExit(0 if d.get("name")=="custom" and d.get("accent")=="#12ab34" and d.get("secondary")=="#223344" and d.get("hot")=="#667788" and d.get("background")=="#0a0b0c" and d.get("foreground")=="#ddeeff" else 1)' \
-    "$home/.local/state/virtual-paradise/palette.json"
-  check "the custom palette records every role" $?
   check "the custom variant is recorded" \
     "$(grep -qx 'custom' "$home/.local/state/virtual-paradise/current_variant" && echo 0 || echo 1)"
-
-  # The live path: the panel calls vp-palette.sh on every swatch click, so the
-  # bar recolors from palette.json without waiting for the debounced theme files
-  # or a shell restart.
-  HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
-    bash "$REPO_DIR/bin/vp-palette.sh" \
-    abcdef 111111 222222 333333 444444 555555 010203 040506 >"$root/palette.log" 2>&1
-  check "vp-palette writes the live palette" $? "$(tail -3 "$root/palette.log")"
-  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); raise SystemExit(0 if d.get("name")=="custom" and d.get("accent")=="#abcdef" and d.get("secondary")=="#111111" and d.get("tertiary")=="#222222" and d.get("warm")=="#333333" and d.get("pink")=="#444444" and d.get("hot")=="#555555" and d.get("background")=="#010203" and d.get("foreground")=="#040506" else 1)' \
-    "$home/.local/state/virtual-paradise/palette.json"
-  check "vp-palette records all eight roles" $?
-  check "vp-palette marks the variant custom" \
-    "$(grep -qx 'custom' "$home/.local/state/virtual-paradise/current_variant" && echo 0 || echo 1)"
-  check "vp-palette leaves no temp files" \
-    "$(grep -q . < <(find "$home/.local/state/virtual-paradise" -maxdepth 1 -name '.palette.*') && echo 1 || echo 0)"
-  HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
-    bash "$REPO_DIR/bin/vp-palette.sh" 12345 111111 222222 333333 444444 555555 010203 040506 >/dev/null 2>&1
-  check "vp-palette rejects a bad colour" "$([[ $? -ne 0 ]] && echo 0 || echo 1)"
-
-  palette_file="$home/.local/state/virtual-paradise/palette.json"
-  inode_before="$(stat -c %i "$palette_file")"
-  HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-    bash "$REPO_DIR/bin/vp-palette.sh" abcdef 111111 222222 333333 444444 555555 010203 040506 >/dev/null 2>&1
-  check "vp-palette leaves an identical palette untouched" \
-    "$([[ "$inode_before" == "$(stat -c %i "$palette_file")" ]] && echo 0 || echo 1)"
-
-  # Concurrent clicks spawn several writers. flock must keep the file valid,
-  # and the last one to finish still writes a complete palette.
-  for value in 111111 222222 333333 444444 555555 666666 777777 888888; do
-    HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-      bash "$REPO_DIR/bin/vp-palette.sh" "$value" 111111 222222 333333 444444 555555 010203 040506 >/dev/null 2>&1 &
-  done
-  wait
-  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); roles=("accent","secondary","tertiary","warm","pink","hot","background","foreground"); raise SystemExit(0 if d.get("name")=="custom" and all(isinstance(d.get(r),str) and len(d.get(r))==7 and d[r][0]=="#" for r in roles) else 1)' \
-    "$palette_file"
-  check "concurrent live writes leave a valid palette" $?
-  live_osc="$(HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-    bash "$REPO_DIR/bin/vp-terminal-palette.sh" --dry-run 2>/dev/null || true)"
-  check "the live terminal palette emits OSC colours" \
-    "$(grep -q '\\x1b\]4;4;' <<<"$live_osc" \
-      && grep -q '\\x1b\]11;' <<<"$live_osc" \
-      && grep -q '\\x1b\]12;' <<<"$live_osc" && echo 0 || echo 1)"
-
-  # Portable custom themes: save the live palette, prove the JSON survives a
-  # different palette, then round-trip an export/import.
-  HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-    bash "$REPO_DIR/bin/vp-palette.sh" a1b2c3 d4e5f6 112233 445566 778899 aabbcc 010101 efefef >/dev/null 2>&1
-  themes_dir="$home/.local/state/virtual-paradise/themes"
-  HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-    bash "$REPO_DIR/bin/vp-theme.sh" save "Phase Two" >/dev/null 2>&1
-  check "vp-theme saves a portable palette" \
-    "$([[ -f "$themes_dir/phase-two.json" ]] && echo 0 || echo 1)"
-  HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-    bash "$REPO_DIR/bin/vp-theme.sh" list >"$root/theme-list.log" 2>&1
-  check "vp-theme lists saved palettes" \
-    "$(grep -qx 'phase-two' "$root/theme-list.log" && echo 0 || echo 1)"
-  HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-    bash "$REPO_DIR/bin/vp-palette.sh" 999999 888888 777777 666666 555555 444444 030303 020202 >/dev/null 2>&1
-  HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-    bash "$REPO_DIR/bin/vp-theme.sh" load phase-two >/dev/null 2>&1
-  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); raise SystemExit(0 if d.get("accent")=="#a1b2c3" and d.get("foreground")=="#efefef" else 1)' \
-    "$home/.local/state/virtual-paradise/palette.json"
-  check "vp-theme load restores all eight roles" $?
-  HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-    bash "$REPO_DIR/bin/vp-theme.sh" export phase-two "$root/phase-two.json" >/dev/null 2>&1
-  HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-    bash "$REPO_DIR/bin/vp-theme.sh" import "$root/phase-two.json" "Imported Two" >/dev/null 2>&1
-  check "vp-theme imports an exported palette" \
-    "$([[ -f "$themes_dir/imported-two.json" ]] && echo 0 || echo 1)"
-  printf '{"colors":{"accent":"nope"}}\n' >"$root/bad-theme.json"
-  HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-    bash "$REPO_DIR/bin/vp-theme.sh" import "$root/bad-theme.json" bad >/dev/null 2>&1
-  check "vp-theme rejects an invalid import" "$([[ $? -ne 0 ]] && echo 0 || echo 1)"
-  HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-    bash "$REPO_DIR/bin/vp-theme.sh" delete imported-two >/dev/null 2>&1
-  check "vp-theme deletes a saved palette" \
-    "$([[ ! -f "$themes_dir/imported-two.json" ]] && echo 0 || echo 1)"
-  HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-    bash "$REPO_DIR/bin/vp-theme.sh" export-current "$root/current-export.json" "Current" >/dev/null 2>&1
-  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); c=d.get("colors",{}); raise SystemExit(0 if d.get("schemaVersion")==1 and c.get("accent")=="#a1b2c3" and len(c)==8 else 1)' \
-    "$root/current-export.json"
-  check "vp-theme exports the live palette to a path" $?
 
   # Cava used to be hardcoded cyberpunk. It now follows the active colors.toml.
   mkdir -p "$home/.config/cava"
@@ -1312,22 +1219,6 @@ gradient = re.search(r"^gradient_color_1 = '([^']+)'", cava, re.M)
 raise SystemExit(0 if accent and gradient and accent.group(1) == gradient.group(1) else 1)
 PY
   check "cava follows the active palette" $?
-  check "the theme pass reloads live consumers" \
-    "$(grep -q 'VP_RELOAD_CONSUMERS' "$REPO_DIR/bin/theme-switcher.sh" \
-      && grep -q 'VP_RELOAD_CONSUMERS' "$REPO_DIR/plugins/tools/Panel.qml" \
-      && grep -q 'cava' "$REPO_DIR/bin/sync_cava_theme.py" && echo 0 || echo 1)"
-
-  # ImageMagick is optional in CI; the dry-run still proves the request path
-  # and, when magick exists, that the generated file is a JPEG.
-  tint_rc=0
-  if command -v magick >/dev/null 2>&1; then
-    tint_out="$(HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-      VP_WALLPAPER_SOURCE="$REPO_DIR/assets/Glitch.jpg" \
-      bash "$REPO_DIR/bin/vp-wallpaper-tint.sh" --dry-run 2>/dev/null)" || tint_rc=$?
-    python3 -c 'import sys; f=open(sys.argv[1], "rb"); raise SystemExit(0 if f.read(2) == b"\xff\xd8" else 1)' \
-      "$tint_out" || tint_rc=1
-  fi
-  check "palette wallpaper generates a valid still" "$tint_rc"
 
   check "the shipped selection is the same 30% accent tint" \
     "$(grep -q '^selection = "#085355"' "$REPO_DIR/theme/colors.toml" \
@@ -1341,29 +1232,12 @@ PY
     mkdir -p "$home/.local/state/omarchy/current"
     ln -sfn "$REPO_DIR/assets/Glitch.jpg" "$home/.local/state/omarchy/current/background"
     run_switcher wallpaper || wallpaper_rc=$?
-    python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); raise SystemExit(0 if d.get("name")=="wallpaper" and d.get("accent","").startswith("#") else 1)' \
-      "$home/.local/state/virtual-paradise/palette.json" || wallpaper_rc=1
+    grep -q '^accent = "#' "$theme/colors.toml" && ! grep -q '^accent = "#00ffee"' "$theme/colors.toml" \
+      || wallpaper_rc=1
     grep -qx 'wallpaper' "$home/.local/state/virtual-paradise/current_variant" || wallpaper_variant_rc=1
   fi
   check "wallpaper palette follows an extensionless background symlink" "$wallpaper_rc"
   check "the wallpaper variant is recorded" "$wallpaper_variant_rc"
-
-  image_theme_rc=0
-  if command -v magick >/dev/null 2>&1; then
-    HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-      bash "$REPO_DIR/bin/vp-theme-from-image.sh" "$REPO_DIR/assets/Glitch.jpg" >/dev/null 2>&1 \
-      || image_theme_rc=$?
-    python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); raise SystemExit(0 if d.get("name")=="wallpaper" and d.get("accent","").startswith("#") else 1)' \
-      "$home/.local/state/virtual-paradise/palette.json" || image_theme_rc=1
-  fi
-  check "palette can be derived from an image path" "$image_theme_rc"
-  check "both palette writers notify the in-place watcher" \
-    "$(grep -q 'printf .%s. .\$payload. >\"\$STATE_DIR/palette.json\"' "$REPO_DIR/bin/theme-switcher.sh" \
-      && grep -q 'handle.write(payload)' "$REPO_DIR/bin/vp-palette.sh" && echo 0 || echo 1)"
-  check "palette readers share the writer lock" \
-    "$(for f in vp-theme.sh vp-terminal-palette.sh vp-wallpaper-tint.sh; do \
-         grep -q 'flock -s' "$REPO_DIR/bin/$f" || exit 1; \
-       done; echo 0)"
 
   # A second switch must start from the original palette, not from the one the
   # first switch wrote.
@@ -1727,19 +1601,14 @@ if want tc16; then
   check "the theme no longer starts a second wallpaper decoder" \
     "$(! grep -q 'toggle_live_wallpaper' "$REPO_DIR/hypr/autostart.lua" && echo 0 || echo 1)"
 
-  # The session splash covers the gap between the greeter handing the screen
-  # to the session and the desktop having something to show.
-  check "there is a session splash" \
-    "$([[ -f $REPO_DIR/bin/session_splash.sh ]] && echo 0 || echo 1)"
-  check "the session splash uses the glitch curtain" \
-    "$(grep -q 'glitch_transition.qml' "$REPO_DIR/bin/session_splash.sh" && echo 0 || echo 1)"
-  check "the curtain can wait for the shell instead of a file" \
-    "$(grep -q 'VP_TRANSITION_WAIT_SHELL' "$REPO_DIR/bin/glitch_transition.qml" && grep -q 'VP_TRANSITION_WAIT_SHELL' "$REPO_DIR/bin/session_splash.sh" && echo 0 || echo 1)"
+  # The login intro (session_splash.sh, up to 3.0) is gone; the curtain only
+  # covers log out, reboot and shut down, and an upgrade drops the intro line.
+  check "there is no login intro" \
+    "$([[ ! -e $REPO_DIR/bin/session_splash.sh && ! -e $REPO_DIR/assets/session_base.png ]] \
+      && ! grep -q 'session_splash' "$REPO_DIR/hypr/autostart.lua" "$REPO_DIR/bin/glitch_transition.qml" \
+      && grep -q "sed -i '/o\\\\.launch_on_start(\"session_splash" "$REPO_DIR/install.sh" && echo 0 || echo 1)"
   check "the curtain can use a different picture" \
     "$(grep -q 'VP_TRANSITION_IMAGE' "$REPO_DIR/bin/glitch_transition.qml" && echo 0 || echo 1)"
-  check "the session has its own picture for the curtain" \
-    "$([[ -f $REPO_DIR/assets/session_base.png ]] \
-      && grep -q 'assets/session_base.png' "$REPO_DIR/install.sh" && echo 0 || echo 1)"
   check "the curtain has a TV static layer" \
     "$([[ -f $REPO_DIR/plugins/window-death/noise.jpg && -f $REPO_DIR/assets/scanlines.png ]] \
       && grep -q 'plugins/window-death/noise.jpg' "$REPO_DIR/install.sh" && echo 0 || echo 1)"
@@ -1747,8 +1616,6 @@ if want tc16; then
     "$(grep -q 'Math.random()' "$REPO_DIR/bin/glitch_transition.qml" && echo 0 || echo 1)"
   check "the amount of noise is configurable" \
     "$(grep -q 'VP_TRANSITION_NOISE' "$REPO_DIR/bin/glitch_transition.qml" && echo 0 || echo 1)"
-  check "the session splash uses the full noise" \
-    "$(grep -q 'VP_TRANSITION_NOISE="1.0"' "$REPO_DIR/bin/session_splash.sh" && echo 0 || echo 1)"
   # The HUD sat in the middle of the picture and covered Miku's face.
   check "the curtain draws no HUD over the picture" \
     "$(grep -q 'WALLPAPER LINK' "$REPO_DIR/bin/glitch_transition.qml" && echo 1 || echo 0)"
@@ -1759,20 +1626,6 @@ if want tc16; then
   check "the picture ends at once, the glitch lingers" \
     "$(grep -q 'glitchRoot.visible = false' "$REPO_DIR/bin/glitch_transition.qml" \
       && grep -q 'property real remnant' "$REPO_DIR/bin/glitch_transition.qml" && echo 0 || echo 1)"
-  check "the session splash is started from the Hyprland autostart" \
-    "$(grep -q 'session_splash.sh' "$REPO_DIR/hypr/autostart.lua" && echo 0 || echo 1)"
-  check "the installer hooks the session splash" \
-    "$(grep -q 'session_splash.sh' "$REPO_DIR/install.sh" && echo 0 || echo 1)"
-  check "the session splash selects its own glitch style" \
-    "$(grep -q 'VP_TRANSITION_STYLE="session"' "$REPO_DIR/bin/session_splash.sh" && echo 0 || echo 1)"
-  check "the session glitch stacks three solid signal blocks" \
-    "$(grep -q 'id: trioA' "$REPO_DIR/bin/glitch_transition.qml" \
-      && grep -q 'id: trioACyan' "$REPO_DIR/bin/glitch_transition.qml" \
-      && grep -q 'id: trioAPurple' "$REPO_DIR/bin/glitch_transition.qml" \
-      && grep -q 'id: trioB' "$REPO_DIR/bin/glitch_transition.qml" && echo 0 || echo 1)"
-  check "the session glitch tears the picture horizontally" \
-    "$(grep -q 'id: tearGap1' "$REPO_DIR/bin/glitch_transition.qml" \
-      && grep -q 'property bool sessionStyle' "$REPO_DIR/bin/glitch_transition.qml" && echo 0 || echo 1)"
   # Hyprland 0.56.x spells the spring key `dampening`; the wiki's "Latest git"
   # pages spell it `damping`, and the config loader rejects that spelling,
   # silently dropping every curve and animation leaf that uses it.
@@ -2657,7 +2510,7 @@ if want tc29; then
     "$(grep -q 'command: \["cat", root.thermalPath\]' "$cpu" && echo 0 || echo 1)"
 
   missingAcc=""
-  for _w in cava cputemp tools; do
+  for _w in cava cputemp; do
     grep -q 'Accessible.name' "$REPO_DIR/plugins/$_w/BarWidget.qml" \
       && grep -q 'Accessible.role' "$REPO_DIR/plugins/$_w/BarWidget.qml" \
       || missingAcc="$missingAcc $_w"
@@ -2667,114 +2520,13 @@ if want tc29; then
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TC-30  Settings panel and UI sound toggle.
+# TC-30  UI sound.
+#
+# vp-sound.sh plays the theme's blips (login, lock, unlock, error, notify);
+# one flag file mutes all of them, and `toggle` flips it.
 # ─────────────────────────────────────────────────────────────────────────────
 if want tc30; then
-  section "TC-30  Settings panel and UI sound"
-
-  panel="$REPO_DIR/plugins/tools/Panel.qml"
-  tools_widget="$REPO_DIR/plugins/tools/BarWidget.qml"
-
-  check "the Tools panel opens straight on the theme studio" \
-    "$(! grep -q 'showSettings' "$panel" "$tools_widget" \
-      && grep -q 'PARADISE TOOLS' "$panel" && echo 0 || echo 1)"
-  check "settings replaced the appearance toggles with a live color board" \
-    "$(! grep -q 'label: "Gap effects"' "$panel" \
-      && ! grep -q 'label: "Hover glow"' "$panel" \
-      && ! grep -q 'label: "Reduced motion"' "$panel" \
-      && grep -q 'CUSTOM THEME' "$panel" \
-      && grep -q 'boardColors' "$panel" \
-      && grep -q 'function pickColor' "$panel" \
-      && grep -q 'vp-palette.sh' "$panel" \
-      && grep -q 'paletteDebounce' "$panel" \
-      && grep -q 'paletteWriteDirty' "$panel" \
-      && grep -q 'themeDebounce' "$panel" \
-      && ! grep -q 'PanelSlider' "$panel" \
-      && ! grep -q 'Apply theme' "$panel" && echo 0 || echo 1)"
-  check "settings validate and clamp palette input" \
-    "$(grep -q 'function loadPalette' "$panel" \
-      && grep -q 'defaultRoleColors' "$panel" \
-      && grep -q '/\^#\[0-9a-fA-F\]{6}\$/' "$panel" && echo 0 || echo 1)"
-  check "settings expose portable saved themes" \
-    "$(grep -q 'vp-theme.sh' "$panel" \
-      && grep -q 'savedThemes' "$panel" \
-      && grep -q 'function deleteTheme' "$panel" \
-      && grep -q 'function exportTheme' "$panel" \
-      && grep -q 'export-current' "$panel" \
-      && grep -q 'function copyPaletteJson' "$panel" \
-      && grep -q 'wl-copy' "$panel" \
-      && grep -q 'themeActionProc' "$panel" && echo 0 || echo 1)"
-  check "settings expose undo, redo, reset, contrast and fix" \
-    "$(for fn in undoPalette redoPalette resetPalette contrastRatio fixContrast; do \
-         grep -q "function $fn" "$panel" || exit 1; \
-       done && grep -q 'paletteContrast' "$panel" && echo 0 || echo 1)"
-  check "settings keep the palette editor keyboard accessible" \
-    "$(grep -q 'activeFocusOnTab' "$panel" \
-      && grep -q 'Ctrl+Z' "$panel" \
-      && grep -q 'Keys.onPressed' "$panel" && echo 0 || echo 1)"
-  check "settings defer the shell refresh while editing" \
-    "$(grep -q 'VP_NO_THEME_REFRESH' "$panel" \
-      && grep -q 'flushTheme(true)' "$panel" \
-      && grep -q 'flushTheme(false)' "$panel" && echo 0 || echo 1)"
-  check "settings generate palettes from a seed" \
-    "$(grep -q 'function generateHarmony' "$panel" \
-      && grep -q 'function deriveNeutrals' "$panel" \
-      && grep -q 'function harmonyOffsets' "$panel" && echo 0 || echo 1)"
-  check "settings preview color-vision modes" \
-    "$(grep -q 'function simulateVision' "$panel" \
-      && grep -q 'visionMode' "$panel" \
-      && grep -q 'Deutan' "$panel" && echo 0 || echo 1)"
-  check "settings show a live palette preview" \
-    "$(grep -q 'text: "PREVIEW"' "$panel" \
-      && grep -q 'root.roleColor("background")' "$panel" \
-      && grep -q 'root.roleColor("foreground")' "$panel" && echo 0 || echo 1)"
-  check "settings drive the live terminal palette" \
-    "$(grep -q 'liveTerminals' "$panel" \
-      && grep -q -- '--terminals' "$panel" \
-      && grep -q 'liveTerminals' "$REPO_DIR/bin/vp-setting.sh" && echo 0 || echo 1)"
-  check "settings expose palette wallpaper controls" \
-    "$(grep -q 'vp-wallpaper-tint.sh apply' "$panel" \
-      && grep -q 'vp-wallpaper-tint.sh restore' "$panel" \
-      && grep -q 'Tint wallpaper' "$panel" && echo 0 || echo 1)"
-  check "settings no longer offer the 4.5 login/boot artwork" \
-    "$(! grep -qE 'vp-login-art\.sh|vp-plymouth-art\.sh|Tint login art|Tint boot art' "$panel" \
-      && echo 0 || echo 1)"
-  check "the Tools panel lists no other plugins" \
-    "$(! grep -qE 'io\.github\.|ssupt\.|omarchy\.monitor' "$panel" && echo 0 || echo 1)"
-  check "settings derive a palette from the wallpaper" \
-    "$(grep -q 'function themeFromWallpaper' "$panel" \
-      && grep -q 'theme-switcher.sh wallpaper' "$panel" \
-      && grep -q 'function fromWallpaper' "$REPO_DIR/plugins/tools/BarWidget.qml" \
-      && echo 0 || echo 1)"
-  check "settings derive a palette from an image path" \
-    "$(grep -q 'function themeFromImage' "$panel" \
-      && grep -q 'vp-theme-from-image.sh' "$panel" \
-      && grep -q 'function fromImage' "$REPO_DIR/plugins/tools/BarWidget.qml" \
-      && grep -q 'From image' "$panel" && echo 0 || echo 1)"
-  check "the manual UI smoke covers the palette workflow" \
-    "$(grep -q 'doe.tools setRole' "$REPO_DIR/tools/ui-smoke.sh" \
-      && grep -q 'doe.tools generateTheme' "$REPO_DIR/tools/ui-smoke.sh" \
-      && grep -q 'doe.tools undoTheme' "$REPO_DIR/tools/ui-smoke.sh" \
-      && grep -q 'doe.tools redoTheme' "$REPO_DIR/tools/ui-smoke.sh" \
-      && grep -q 'doe.tools resetTheme' "$REPO_DIR/tools/ui-smoke.sh" \
-      && grep -q -- '--baseline' "$REPO_DIR/tools/ui-smoke.sh" \
-      && grep -q -- '--baseline-auto' "$REPO_DIR/tools/ui-smoke.sh" \
-      && echo 0 || echo 1)"
-  check "the UI smoke has a pixel-diff helper" \
-    "$(grep -q 'magick compare' "$REPO_DIR/tools/ui-diff.sh" \
-      && grep -q -- '--crop' "$REPO_DIR/tools/ui-diff.sh" && echo 0 || echo 1)"
-  check "settings write bar options through vp-setting" \
-    "$(grep -q 'function setBarOption' "$panel" \
-      && grep -q 'vp-setting.sh set bar' "$panel" && echo 0 || echo 1)"
-  check "the panel offers diagnose and logs" \
-    "$(grep -q 'function diagnose' "$panel" && grep -q 'function openLogs' "$panel" && echo 0 || echo 1)"
-  check "the Tools widget exposes the palette IPC" \
-    "$(for fn in applyTheme undoTheme redoTheme resetTheme setRole generateTheme fromWallpaper; do \
-         grep -q "function $fn(" "$tools_widget" || { echo 1; exit; }; \
-       done; echo 0)"
-  check "variant switches use the single-flight restart" \
-    "$(grep -q 'vp-restart-shell.sh' "$panel" \
-      && grep -q 'variantSwitching' "$panel" && echo 0 || echo 1)"
+  section "TC-30  UI sound"
 
   root="$(new_sandbox tc30)"
   state="$root/home/.local/state/virtual-paradise"
@@ -2784,63 +2536,10 @@ if want tc30; then
   HOME="$root/home" bash "$REPO_DIR/bin/vp-sound.sh" toggle
   check "vp-sound toggle unmutes the UI" \
     "$([[ ! -f "$state/sound-off" ]] && echo 0 || echo 1)"
-
-  # vp-setting is the write path behind the toggles. It has to preserve the
-  # layout, update only the requested key, and never leave a temp file.
-  setting_root="$root/settings"
-  build_shims "$root/bin"
-  mkdir -p "$setting_root/.config/omarchy" "$setting_root/.local/state"
-  cat >"$setting_root/.config/omarchy/shell.json" <<'EOF'
-{
-  "bar": {
-    "layout": {
-      "left": [],
-      "center": [{"id": "omarchy.clock"}],
-      "right": []
-    }
-  }
-}
-EOF
-  set_env=(HOME="$setting_root" XDG_CONFIG_HOME="$setting_root/.config"
-    XDG_STATE_HOME="$setting_root/.local/state" PATH="$root/bin:$PATH"
-    SHIM_LOG="$root/shim.log")
-  out=$(env "${set_env[@]}" bash "$REPO_DIR/bin/vp-setting.sh" set bar.liveTerminals false 2>&1)
-  check "vp-setting sets a bar boolean" "$?" "$out"
-  got=$(env "${set_env[@]}" bash "$REPO_DIR/bin/vp-setting.sh" get bar.liveTerminals 2>&1)
-  check "vp-setting reads the value back" \
-    "$([[ "$got" == false ]] && echo 0 || echo 1)" "$got"
-  check "vp-setting keeps the layout" \
-    "$(jq -e '.bar.layout.center[0].id == "omarchy.clock" and .bar.liveTerminals == false' \
-         "$setting_root/.config/omarchy/shell.json" >/dev/null && echo 0 || echo 1)"
-  env "${set_env[@]}" bash "$REPO_DIR/bin/vp-setting.sh" set bar.nope true >/dev/null 2>&1
-  check "vp-setting rejects an unknown key" \
-    "$([[ $? -ne 0 ]] && echo 0 || echo 1)"
-  check "vp-setting leaves no temp files" \
-    "$([[ -z "$(find "$setting_root/.config/omarchy" -name '.shell.json.*' -print -quit)" ]] && echo 0 || echo 1)"
-  check "vp-setting asks the shell to reload" \
-    "$(grep -q 'omarchy-shell shell reloadConfig' "$root/shim.log" && echo 0 || echo 1)"
-
-  # Two fast variant clicks used to spawn two supervisors and two bars. The
-  # restart wrapper must serialise; the slow shim keeps the first lock held
-  # while the second caller starts.
-  restart_root="$root/restart"
-  mkdir -p "$restart_root/bin" "$restart_root/run"
-  cat >"$restart_root/bin/omarchy" <<'EOF'
-#!/usr/bin/env bash
-printf '%s\n' "$*" >>"$SHIM_LOG"
-sleep 1
-EOF
-  chmod +x "$restart_root/bin/omarchy"
-  (
-    SHIM_LOG="$restart_root/restart.log" XDG_RUNTIME_DIR="$restart_root/run" \
-      PATH="$restart_root/bin:$PATH" bash "$REPO_DIR/bin/vp-restart-shell.sh" >/dev/null 2>&1 &
-    SHIM_LOG="$restart_root/restart.log" XDG_RUNTIME_DIR="$restart_root/run" \
-      PATH="$restart_root/bin:$PATH" bash "$REPO_DIR/bin/vp-restart-shell.sh" >/dev/null 2>&1 &
-    wait
-  )
-  calls=$(grep -c 'restart shell' "$restart_root/restart.log" 2>/dev/null || echo 0)
-  check "concurrent restarts collapse to one" \
-    "$([[ "$calls" == 1 ]] && echo 0 || echo 1)" "calls=$calls"
+  check "every sound event has a sound file" \
+    "$(for event in login lock unlock error notify; do \
+         [[ -f "$REPO_DIR/sounds/$event.oga" ]] || { echo 1; exit; }; \
+       done; echo 0)"
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
