@@ -8,6 +8,67 @@ Conventional Commits.
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-08
+
+Virtual☆Paradise 3.0 is Omarchy's own desktop in the theme's colours. The
+bar is Omarchy's bar drawn as islands, every widget on it is Omarchy's except
+the theme's two, and nothing is cloned from another plugin repository.
+
+### Changed
+- **The Paradise bar.** `plugins/paradise-bar` is Omarchy 4.6's
+  `plugins/bar/Bar.qml` and `BarModel.js` with three floating islands added
+  (26 lines marked `VP:` plus `Island.qml`). The islands are the theme's
+  popup surface from `shell.toml`, so the bar, its popups, the menus,
+  notifications and the lock screen share one look, and they never repaint on
+  their own. It installs as an ordinary user plugin: no sudo, nothing in
+  `/usr/share/omarchy`, no post-update repair. `tools/check-upstream-drift.py`
+  reports when Omarchy changes the original.
+- **Omarchy's widgets on the bar**: menu, workspaces, active window, media,
+  weather, clock, indicators, update, tray, keyboard layout, microphone,
+  Bluetooth, audio, network and power, themed through `shell.toml`.
+- **Paradise Tools is the theme studio only**: the palette editor, variants,
+  saved themes, artwork, UI sound, diagnose and logs, opening straight on the
+  editor. `vp-setting.sh` keeps one key, `bar.liveTerminals`.
+- **CPU temperature** is drawn like a stock widget (the island is its chrome),
+  pulsing only while the CPU is hot; 257 lines down to about 120.
+- **The theme hook edits `shell.json` directly** (layout, overlays, 2.x
+  cleanup) instead of making about thirty `omarchy plugin` calls per switch.
+- `check-upstream-drift.py` hashes only the files a fork copies, not every
+  widget in the same directory.
+
+### Removed
+- The eleven external plugins (Vitals, Power Manager, Audio Control,
+  Bluetooth Audio, Wavebar, Japanese workspaces, X-Ray, OmaProton VPN,
+  Webcam, Projector Cast, Voxtype Aura), their override layer
+  (`overrides/`, `lib/plugin-overrides.sh`), the plugin updater with its pins
+  and check timer, and the audio-backend watchdog.
+- The ten forks of Omarchy widgets (clock, weather, network, bluetooth,
+  indicators, lock, menu, microphone, system update, active window); the stock
+  widgets and Omarchy's own lock screen take their place.
+- `lib/post-update-hook.sh` and the first-party bar copy it repaired.
+- Screen casting: `cast_screen.sh`, `SUPER + SHIFT + K`, the menu row,
+  `gnome-network-displays` and its GStreamer/dnsmasq/protobuf-c packages, and
+  other packages nothing used (`socat`, `psmisc`, `v4l-utils`).
+- `install.sh --hook`, `--sddm-only`, and every 1.x migration path
+  (`lib/legacy-boot.sh`, static monitor presets, the old `hyprland.conf`,
+  1.x script names and aliases). Upgrade a 1.x machine to 2.x first.
+- The test cases for removed code (override layer, post-update hook, the old
+  bar's effects, 1.x boot cleanup).
+
+### Fixed
+- **Upgrading would have left the session without a lock screen.** 2.x
+  disabled `omarchy.lock` in favour of its fork; the upgrade re-enables every
+  stock plugin 2.x switched off and drops the retired ids from `plugins`,
+  `cloneSourceRestores` and the bar layout. A stock plugin the user disabled
+  stays disabled.
+- **A test with an empty status counted as passed.** `check` treated
+  `[[ "" -eq 0 ]]` as true, which hid three stale checks.
+
+### Added
+- TC-2 (the Paradise bar), TC-18 (upgrade from 2.x), and a TC-1 check that
+  compiles every plugin against the installed Omarchy shell in a throwaway
+  Quickshell instance.
+
 ## [2.0.0] - 2026-12-07
 
 Virtual☆Paradise 2.0 targets **Omarchy 4.6 and newer only**. Omarchy 4.6
@@ -1520,7 +1581,8 @@ full installer/uninstaller.
 
 ## Links
 
-- [Unreleased]: https://github.com/vuhuudo/virtual-paradise/compare/v2.0.0...HEAD
+- [Unreleased]: https://github.com/vuhuudo/virtual-paradise/compare/v3.0.0...HEAD
+- [3.0.0]: https://github.com/vuhuudo/virtual-paradise/compare/v2.0.0...v3.0.0
 - [2.0.0]: https://github.com/vuhuudo/virtual-paradise/compare/v1.11.4...v2.0.0
 - [1.11.4]: https://github.com/vuhuudo/virtual-paradise/compare/v1.11.3...v1.11.4
 - [1.11.3]: https://github.com/vuhuudo/virtual-paradise/compare/v1.11.2...v1.11.3

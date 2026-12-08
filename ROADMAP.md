@@ -6,6 +6,27 @@ test or a release note.
 
 ---
 
+## 3.0 — Omarchy's own desktop, no add-ons (shipped)
+
+**Goal:** depend on Omarchy and nothing else. Every bar widget is Omarchy's
+except the theme's two; the theme's look comes from `shell.toml` and three
+static islands, not from forks.
+
+- [x] Rebuild the bar on Omarchy 4.6's `Bar.qml` with marked island lines,
+      installed as a user plugin (TC-2); drift against Omarchy is reported by
+      `tools/check-upstream-drift.py` (TC-28).
+- [x] Remove the eleven external plugins, the override layer, the plugin
+      updater, the audio watchdog, the ten widget forks and screen casting.
+- [x] Retire exactly what 2.x installed on upgrade, re-enabling the stock
+      plugins it disabled (Omarchy's lock screen among them) (TC-18).
+- [x] Tools is the theme studio only; the CPU pill is drawn like a stock widget.
+- [x] Drop the 1.x migration paths; 3.0 upgrades from 2.x.
+
+### Next
+
+- Screenshots of the 3.0 bar for the README.
+- Rebase the bar copy on each Omarchy release that changes `Bar.qml`.
+
 ## 2.0 — Omarchy 4.6 only (shipped)
 
 **Goal:** one platform, no dead weight. Omarchy 4.6 replaced SDDM and the

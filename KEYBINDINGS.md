@@ -19,7 +19,6 @@ These are the features Omarchy does not have a default for:
 |----------|--------|
 | `SUPER + ALT + Q` | Rice layout (fastfetch, btop, momoisay, Cava, Matrix) |
 | `SUPER + ALT + C` | Toggle cooler boost |
-| `SUPER + SHIFT + K` | Cast screen (wireless display) |
 | `SUPER + SHIFT + R` | Reload the Hyprland config |
 | `SUPER + BACKSLASH` | Omarchy screensaver |
 
@@ -37,7 +36,7 @@ The theme leaves these to Omarchy — there are no theme aliases to remember:
 - `SUPER + RETURN` — terminal
 - `SUPER + K` — keybindings menu
 - `SUPER + SPACE` — Omarchy menu, with a **Virtual☆Paradise** submenu: rice
-  layout, Matrix rain, Cooler Boost, cast, and log out /
+  layout, Matrix rain, Cooler Boost, and log out /
   reboot / shut down behind the glitch curtain
 - `SUPER + CTRL + T` / `SUPER + SHIFT + CTRL + SPACE` — theme menu
 - `SUPER + CTRL + SPACE` / `SUPER + CTRL + W` — background switcher

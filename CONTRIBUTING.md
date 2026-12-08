@@ -60,34 +60,30 @@ Write the body as *why*, not what — the diff already says what. If a change
 fixes something subtle, say what broke and what it looked like, because that is
 what the next person searches for.
 
-## Keeping the forks in sync
+## Keeping the bar in sync with Omarchy
 
-Eight plugins under `plugins/` are forks of Omarchy's first-party plugins; the
-manifest records the source as `omarchy.clonedFrom`. An upstream fix does not
-reach a fork on its own — the background fork ran for months without the
-black-desktop workaround and the `Style` refresh — so the repo records a hash
-of every upstream file at the last review:
+`plugins/paradise-bar` is Omarchy's `plugins/bar/Bar.qml` and `BarModel.js`
+plus a few lines marked `VP:` (the islands) and `Island.qml`. An upstream fix
+does not reach the copy on its own, so the repo records a hash of the upstream
+files at the last review:
 
 ```bash
 tools/check-upstream-drift.py            # report what changed upstream
-tools/check-upstream-drift.py --update   # re-record after rebasing a fork
+tools/check-upstream-drift.py --update   # re-record after rebasing
 ```
 
-Run the report after an Omarchy update, port what matters into the fork, then
-record. TC-28 keeps the baseline honest: it fails when a fork has no recorded
-entry and when the tool misses a change.
+After an Omarchy update that changes the bar: copy the two stock files over
+the theme's copies, re-apply the `VP:` lines (`git diff` shows them), and run
+the tests. TC-2 fails if the copy changes anything but those added lines, and
+TC-28 fails when the baseline misses a change.
 
-## Adding an override
+## No third-party plugins
 
-`overrides/<plugin-id>/` carries our QML over a third-party widget. Two rules:
-
-1. **Resolve entry points from the plugin's `manifest.json`.** Some plugins ship
-   their QML inside a versioned `runtime/<hash>/` tree; a file copied to the
-   plugin root loads nothing and fails silently. Register the override in
-   `lib/plugin-overrides.sh` rather than hardcoding a path.
-2. **Say why in a comment.** An override is a maintenance debt against an
-   upstream that will move. `paradise-plugin-update --check` warns when upstream
-   touches a file we patch, so the reason needs to be written down.
+Every widget on the bar is Omarchy's own or ships in `plugins/`. A new feature
+is a theme plugin here, or a change to `theme/shell.toml` when it is only a
+look; the installer clones nothing from other plugin repositories. A plugin id
+that leaves the theme goes into `VP_RETIRED_OWN` in `lib/shell-layout.sh`, so
+an upgrade removes it from disk and from `shell.json`.
 
 ## Two traps this codebase has hit more than once
 
