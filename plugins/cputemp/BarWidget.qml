@@ -114,20 +114,36 @@ BarWidget {
     Row {
       id: content
       anchors.centerIn: parent
-      spacing: Style.space(4)
+      spacing: 6
 
-      // A square box, so the glyph turns about its own centre.
-      Text {
-        id: icon
+      // The fan as the rice drew it in 1.x: a fixed 16 px box with the glyph
+      // centred in it, turning once every 700 ms while Cooler Boost is on.
+      Item {
         anchors.verticalCenter: parent.verticalCenter
-        width: height
-        height: label.implicitHeight
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
-        text: root.hot ? "󰈸" : root.coolerActive ? "󰈐" : ""
-        color: root.tint
-        font.family: root.bar ? root.bar.fontFamily : Style.font.family
-        font.pixelSize: Style.font.body
+        width: 16
+        height: 16
+
+        Text {
+          id: icon
+          anchors.centerIn: parent
+          text: root.hot ? "󰈸" : root.coolerActive ? "󰈐" : ""
+          color: root.tint
+          font.family: root.bar ? root.bar.fontFamily : Style.font.family
+          font.pixelSize: Style.font.body + 1
+          rotation: !root.hot && root.coolerActive ? fanRotation : 0
+
+          property real fanRotation: 0
+
+          NumberAnimation on fanRotation {
+            running: !root.hot && root.coolerActive
+            loops: Animation.Infinite
+            from: 0
+            to: 360
+            duration: 700
+          }
+
+          Behavior on color { ColorAnimation { duration: 180 } }
+        }
       }
 
       Text {
@@ -137,20 +153,9 @@ BarWidget {
         color: root.tint
         font.family: root.bar ? root.bar.fontFamily : Style.font.family
         font.pixelSize: Style.font.body
+        Behavior on color { ColorAnimation { duration: 180 } }
       }
     }
-  }
-
-  // The fan turns while Cooler Boost is on. A RotationAnimator runs on the
-  // render thread, so the turning costs no QML work per frame.
-  RotationAnimator {
-    target: icon
-    from: 0
-    to: 360
-    duration: 1200
-    loops: Animation.Infinite
-    running: root.coolerActive && !root.hot
-    onStopped: icon.rotation = 0
   }
 
   // Only runs while the CPU is hot, so an idle bar never ticks for it.

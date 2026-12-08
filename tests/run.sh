@@ -2646,8 +2646,8 @@ if want tc29; then
   cpu="$REPO_DIR/plugins/cputemp/BarWidget.qml"
   check "the CPU pill pulses only while hot, its fan turns only while boosting" \
     "$(grep -q 'running: root.hot' "$cpu" \
-      && grep -q 'running: root.coolerActive && !root.hot' "$cpu" \
-      && grep -q 'RotationAnimator' "$cpu" \
+      && grep -q 'running: !root.hot && root.coolerActive' "$cpu" \
+      && grep -q 'NumberAnimation on fanRotation' "$cpu" \
       && [[ $(grep -c 'Animation.Infinite' "$cpu") -eq 2 ]] && echo 0 || echo 1)"
   # Cava sleeps after two silent seconds, so a quiet desktop redraws nothing.
   check "the Cava widget rests while nothing plays" \

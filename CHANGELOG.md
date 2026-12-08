@@ -42,8 +42,8 @@ Conventional Commits.
 ### Added
 - **Cava on the bar** (`plugins/cava`): twelve bars in the theme gradient from
   `~/.config/cava/config_bar`, which now sleeps after two silent seconds.
-- **The Cooler Boost fan turns** on the CPU pill while the boost is on, on the
-  render thread (RotationAnimator).
+- **The Cooler Boost fan turns** on the CPU pill while the boost is on, as the
+  rice drew it in 1.x: a fixed 16 px box, one turn every 700 ms.
 - Tests: TC-16 checks that every surface carries the ten declared stops; TC-12 that
   the bridges are OKLCH midpoints, a switch recomputes them, the green → pink
   bridge keeps its colour, and Cava runs from cyan to magenta.
