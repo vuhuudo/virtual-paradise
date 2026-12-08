@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "Virtual☆Paradise",
   "license": "MIT",
-  "description": "One dropdown for the specialized plugins",
+  "description": "Palette editor, variants, saved themes and wallpaper artwork",
   "kinds": [
     "bar-widget"
   ],
@@ -14,7 +14,7 @@
   },
   "barWidget": {
     "displayName": "Tools",
-    "description": "Specialized plugins in one dropdown",
+    "description": "The Paradise theme studio",
     "category": "Utilities",
     "allowMultiple": false,
     "defaultSection": "right"

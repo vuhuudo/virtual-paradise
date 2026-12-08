@@ -4,11 +4,9 @@ import Quickshell.Io
 import qs.Commons
 import qs.Ui
 
-// One dropdown for the specialized plugins, plus a compact settings/health
-// view. The specialized widgets stay in the bar layout but hidden
-// (`"hidden": true`), so their panels can still open from the bar; this menu
-// is the visible entry point. The gear switches the same panel to settings, so
-// the theme gets a GUI for the options that used to require editing shell.json.
+// The Paradise theme studio: a custom palette editor (roles, colour board,
+// harmonies, contrast fix, colour-vision preview), the named variants, saved
+// themes, wallpaper artwork and a few system shortcuts.
 Panel {
   id: root
 
@@ -17,13 +15,7 @@ Panel {
 
   property var anchorItem: null
   property var hostWidget: null
-  property bool showSettings: false
-  onShowSettingsChanged: {
-    if (root.showSettings) root.refreshThemes()
-  }
-  property bool verifyRunning: false
   property bool variantSwitching: false
-  property string verifyText: ""
   property string currentVariant: "default"
   property var shellConfig: ({})
 
@@ -107,8 +99,7 @@ Panel {
   readonly property bool canUndo: root.paletteHistoryIndex > 0
   readonly property bool canRedo: root.paletteHistoryIndex >= 0
     && root.paletteHistoryIndex < root.paletteHistory.length - 1
-  readonly property color alertColor: (root.bar && root.bar.hotColor !== undefined)
-    ? root.bar.hotColor : "#ff002a"
+  readonly property color alertColor: Color.urgent
   readonly property real paletteContrast: root.contrastRatio(
     root.roleColor("foreground"), root.roleColor("background"))
   readonly property bool contrastLow: root.paletteContrast < 4.5
@@ -577,39 +568,9 @@ Panel {
     root.runThemeAction(["export-current", path])
   }
 
-  readonly property var tools: [
-    { id: "io.github.randazraik.xray", label: "X-Ray", icon: "󰗇", hint: "Screen lens" },
-    { id: "io.github.grichard99.omaproton-vpn", label: "OmaProton VPN", icon: "󰦝", hint: "VPN" },
-    { id: "io.github.kristoferlund.webcam", label: "Webcam controls", icon: "󰄀", hint: "Camera" },
-    { id: "omarchy.monitor", label: "Displays", icon: "󰍹", hint: "Scale, resolution, layout" },
-    { id: "io.github.jeffcortez23.omarchy-projector-cast", label: "Projector & Cast", icon: "󰐧", hint: "Screen mirroring" },
-    { id: "ssupt.bluetooth-audio", label: "Bluetooth audio", icon: "󰂯", hint: "Devices" }
-  ]
-
-  function activate(tool) {
-    if (root.bar) root.bar.run("omarchy-shell shell toggle " + tool.id)
-    root.close()
-  }
-
-  // The weather entry owns autoLocation. Find the live entry instead of
-  // assuming it stays in the centre section.
   // The panel reads shell.json itself: the injected bar object is null while
   // the shell rebuilds, and the toggles used to show stale/default values.
   readonly property var barSettings: (root.shellConfig && root.shellConfig.bar) ? root.shellConfig.bar : ({})
-
-  readonly property var weatherConfig: {
-    var layout = root.barSettings.layout
-    if (!layout) return null
-    var sections = [layout.left || [], layout.center || [], layout.right || []]
-    for (var s = 0; s < sections.length; s++) {
-      for (var i = 0; i < sections[s].length; i++) {
-        var entry = sections[s][i]
-        if (entry && String(entry.id || "").endsWith(".weather")) return entry
-      }
-    }
-    return null
-  }
-  readonly property bool weatherAuto: root.weatherConfig ? root.weatherConfig.autoLocation === true : false
 
   function refreshShellConfig(text) {
     try {
@@ -636,24 +597,6 @@ Panel {
     paletteDebounce.stop()
     root.writePaletteNow()
     root.flushTheme(false)
-  }
-
-  function setWeatherAuto(value) {
-    root.run(root.home + "/.local/bin/vp-setting.sh set weather.autoLocation " + (value ? "true" : "false"))
-    var next = JSON.parse(JSON.stringify(root.shellConfig || ({})))
-    var layout = next.bar && next.bar.layout ? next.bar.layout : null
-    if (!layout) return
-    var sections = [layout.left || [], layout.center || [], layout.right || []]
-    for (var s = 0; s < sections.length; s++) {
-      for (var i = 0; i < sections[s].length; i++) {
-        var entry = sections[s][i]
-        if (entry && String(entry.id || "").endsWith(".weather")) {
-          entry.autoLocation = value
-          root.shellConfig = next
-          return
-        }
-      }
-    }
   }
 
   function run(command) {
@@ -684,16 +627,6 @@ Panel {
 
   function diagnose() {
     root.run("omarchy-launch-terminal --hold " + root.home + "/.local/bin/paradise-diagnose")
-  }
-
-  function verifyPins() {
-    root.verifyText = "Checking pinned plugins…"
-    root.verifyRunning = true
-    verifyProc.running = true
-  }
-
-  function repairBar() {
-    root.run("bash " + root.home + "/.config/omarchy/hooks/post-update.d/virtual-paradise.sh")
   }
 
   function openLogs() {
@@ -846,9 +779,7 @@ Panel {
     }
   }
 
-  Component.onCompleted: {
-    if (root.showSettings) root.refreshThemes()
-  }
+  Component.onCompleted: root.refreshThemes()
 
   Component.onDestruction: {
     paletteDebounce.stop()
@@ -860,41 +791,6 @@ Panel {
         + (root.liveTerminals ? " --terminals " : " ") + root.currentColors().join(" "))
     }
     root.flushTheme(false)
-  }
-
-  Process {
-    id: verifyProc
-
-    command: ["bash", "-lc", root.home + "/.local/bin/paradise-plugin-update --verify"]
-    running: false
-
-    stdout: StdioCollector {
-      id: verifyOut
-      waitForEnd: true
-      onStreamFinished: {
-        var value = String(verifyOut.text || "").trim()
-        if (value === "") return
-        if (value.indexOf("All pinned plugins match") !== -1)
-          root.verifyText = "All pinned plugins match."
-        else if (value.indexOf("DRIFT") !== -1)
-          root.verifyText = "Drift detected — open Diagnostics."
-        else
-          root.verifyText = value.split("\n").slice(-2).join(" · ")
-      }
-    }
-
-    stderr: StdioCollector {
-      id: verifyErr
-      waitForEnd: true
-    }
-
-    onExited: function(exitCode) {
-      root.verifyRunning = false
-      if (root.verifyText === "Checking pinned plugins…" && verifyErr.text)
-        root.verifyText = String(verifyErr.text).trim()
-      if (exitCode !== 0 && root.verifyText === "Checking pinned plugins…")
-        root.verifyText = "Verify failed; open Diagnostics for the full report."
-    }
   }
 
   FileView {
@@ -941,116 +837,13 @@ Panel {
     bar: root.bar
     open: root.opened
     centerOnBar: false
-    contentWidth: panel.fittedContentWidth(Style.space(root.showSettings ? 400 : 330))
-    contentHeight: panel.fittedContentHeight(root.showSettings ? 900 : toolsColumn.implicitHeight)
+    contentWidth: panel.fittedContentWidth(Style.space(400))
+    contentHeight: panel.fittedContentHeight(900)
 
-    // ---- Tools view -------------------------------------------------------
-    Column {
-      id: toolsColumn
-
-      visible: !root.showSettings
-      width: parent.width
-      spacing: Style.space(4)
-      Keys.onEscapePressed: root.close()
-
-      Item {
-        width: parent.width
-        height: Style.space(20)
-
-        Text {
-          anchors.left: parent.left
-          anchors.verticalCenter: parent.verticalCenter
-          text: "TOOLS"
-          color: Qt.darker(root.fg, 1.35)
-          font.family: root.ff
-          font.pixelSize: Style.font.caption
-          font.letterSpacing: 1
-          Accessible.name: "Tools"
-        }
-
-        PanelActionButton {
-          anchors.right: parent.right
-          anchors.verticalCenter: parent.verticalCenter
-          iconText: "󰒓"
-          tooltipText: "Open settings"
-          foreground: root.fg
-          fontFamily: root.ff
-          focusable: true
-          Accessible.name: "Open settings"
-          onClicked: root.showSettings = true
-        }
-      }
-
-      Rectangle {
-        width: parent.width
-        height: 1
-        color: root.fg
-        opacity: 0.08
-      }
-
-      Repeater {
-        model: root.tools
-
-        delegate: Rectangle {
-          required property var modelData
-
-          width: parent.width
-          height: Math.max(Style.space(38), toolRow.implicitHeight + Style.space(4))
-          radius: Style.cornerRadius
-          color: toolHover.hovered ? Qt.rgba(0, 1, 0.933, 0.10) : "transparent"
-
-          Row {
-            id: toolRow
-
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Style.space(10)
-
-            Text {
-              text: modelData.icon
-              color: Color.accent
-              font.family: root.ff
-              font.pixelSize: Style.font.iconLarge
-              anchors.verticalCenter: parent.verticalCenter
-            }
-
-            Column {
-              anchors.verticalCenter: parent.verticalCenter
-              spacing: 0
-
-              Text {
-                text: modelData.label
-                color: root.fg
-                font.family: root.ff
-                font.pixelSize: Style.font.body
-              }
-
-              Text {
-                text: modelData.hint
-                color: Qt.darker(root.fg, 1.5)
-                font.family: root.ff
-                font.pixelSize: Style.font.caption
-              }
-            }
-          }
-
-          HoverHandler { id: toolHover }
-
-          MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.activate(modelData)
-          }
-        }
-      }
-    }
-
-    // ---- Settings / health view ------------------------------------------
+    // ---- Theme studio -----------------------------------------------------
     Flickable {
       id: settingsScroll
 
-      visible: root.showSettings
       anchors.fill: parent
       contentWidth: width
       contentHeight: settingsColumn.implicitHeight
@@ -1072,24 +865,13 @@ Panel {
           Text {
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            text: "SETTINGS"
+            text: "PARADISE TOOLS"
             color: Qt.darker(root.fg, 1.35)
             font.family: root.ff
             font.pixelSize: Style.font.caption
             font.letterSpacing: 1
           }
 
-          PanelActionButton {
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            iconText: "󰁍"
-            tooltipText: "Back to tools"
-            foreground: root.fg
-            fontFamily: root.ff
-            focusable: true
-            Accessible.name: "Back to tools"
-            onClicked: root.showSettings = false
-          }
         }
 
         Rectangle {
@@ -1877,42 +1659,12 @@ Panel {
         }
 
         Text {
-          text: "WEATHER"
-          color: Qt.darker(root.fg, 1.35)
-          font.family: root.ff
-          font.pixelSize: Style.font.caption
-          font.letterSpacing: 1
-          height: Style.space(16)
-        }
-
-        Toggle {
-          width: parent.width
-          label: "Automatic location"
-          description: "Let wttr.in approximate the location from your IP"
-          checked: root.weatherAuto
-          foreground: root.fg
-          accent: Color.accent
-          fontFamily: root.ff
-          onClicked: root.setWeatherAuto(!root.weatherAuto)
-        }
-
-        Text {
           text: "SYSTEM"
           color: Qt.darker(root.fg, 1.35)
           font.family: root.ff
           font.pixelSize: Style.font.caption
           font.letterSpacing: 1
           height: Style.space(16)
-        }
-
-        Text {
-          visible: root.verifyText !== ""
-          width: parent.width
-          text: root.verifyText
-          color: Qt.darker(root.fg, 1.4)
-          font.family: root.ff
-          font.pixelSize: Style.font.caption
-          wrapMode: Text.WordWrap
         }
 
         Flow {
@@ -1928,23 +1680,6 @@ Panel {
             onClicked: root.diagnose()
           }
           Button {
-            text: root.verifyRunning ? "Checking…" : "Verify pins"
-            focusable: true
-            enabled: !root.verifyRunning
-            foreground: root.fg
-            accent: Color.accent
-            fontFamily: root.ff
-            onClicked: root.verifyPins()
-          }
-          Button {
-            text: "Repair bar"
-            focusable: true
-            foreground: root.fg
-            accent: Color.accent
-            fontFamily: root.ff
-            onClicked: root.repairBar()
-          }
-          Button {
             text: "Logs"
             focusable: true
             foreground: root.fg
@@ -1956,7 +1691,7 @@ Panel {
 
         Text {
           width: parent.width
-          text: "Changes are written to ~/.config/omarchy/shell.json and apply live."
+          text: "Palette edits apply live; Apply writes them to the theme files."
           color: Qt.darker(root.fg, 1.6)
           font.family: root.ff
           font.pixelSize: Style.font.caption

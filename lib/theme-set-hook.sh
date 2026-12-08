@@ -1,24 +1,18 @@
 #!/bin/bash
-# Virtual☆Paradise — Post-theme-set hook.
+# Virtual☆Paradise — theme-set hook.
 #
-# Omarchy runs this hook from its own shell when the active theme changes.
-# $1 is the newly selected theme name. Honour XDG_CONFIG_HOME the same way
-# install.sh does instead of assuming ~/.config.
+# Omarchy runs this hook from its own shell whenever the active theme changes;
+# $1 is the new theme name. Installed by install.sh to
+#   $XDG_CONFIG_HOME/omarchy/hooks/theme-set.d/virtual-paradise.sh
 #
-# Installed by install.sh to:
-#   $CONFIG_DIR/omarchy/hooks/theme-set.d/virtual-paradise.sh
+# Entering Virtual Paradise: the bar layout (unless the user customised it),
+# the overlays, and the GTK/Yazi/Bat/tmux/fastfetch themes and icons Omarchy
+# does not manage. Leaving: the same in reverse; a user-customised shell.json
+# is kept in both directions.
 #
-# Two branches:
-#   - Entering Virtual Paradise: enable our plugins, apply the tracked override
-#     layer, start the live wallpaper, and apply the theme bar layout only when
-#     shell.json is still ours to change.
-#   - Leaving Virtual Paradise: disable our plugins, restore stock ones, revert
-#     the override layer, stop the live wallpaper, and restore GTK/fastfetch.
-#     A user-customised shell.json is preserved in both directions.
-#
-# This hook must not depend on the repository: it uses the copies install.sh
-# places in ~/.local/share/virtual-paradise. If a copy is missing it degrades to
-# doing nothing rather than writing a guessed file.
+# The hook must not depend on the repository: it sources the copy of
+# shell-layout.sh install.sh puts in ~/.local/share/virtual-paradise, and a
+# missing copy makes the layout steps no-ops rather than guesses.
 
 set -uo pipefail
 
@@ -27,108 +21,11 @@ THEME_NAME="${1:-}"
 VP_DATA="${XDG_DATA_HOME:-$HOME/.local/share}/virtual-paradise"
 VP_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/virtual-paradise"
 
-# ---------------------------------------------------------------------------
-# Plugin state helpers
-# ---------------------------------------------------------------------------
-# Every `omarchy plugin enable/disable` walks the whole plugin catalogue, and
-# the hook used to make about thirty of those calls on every theme change and
-# every login - three seconds of pure no-ops, because the state was already
-# correct. Asking the shell once what is enabled and only touching the
-# difference turns that into a single query in the common case.
-_PLUGIN_STATE=""
-_PLUGIN_STATE_LOADED=0
-
-_load_plugin_state() {
-  [[ $_PLUGIN_STATE_LOADED -eq 1 ]] && return 0
-  _PLUGIN_STATE_LOADED=1
-  command -v omarchy >/dev/null 2>&1 || return 0
-  _PLUGIN_STATE="$(omarchy plugin list --json 2>/dev/null || true)"
-  return 0
-}
-
-# Is a plugin currently enabled?
-#   0 = enabled, 1 = known to be disabled, 2 = unknown (no readable state)
-_plugin_state_of() {
-  local id="$1"
-  _load_plugin_state
-  [[ -n $_PLUGIN_STATE ]] || return 2
-  if printf '%s' "$_PLUGIN_STATE" | jq -e --arg id "$id" \
-    'any(.[]; .id == $id and .enabled == true)' >/dev/null 2>&1; then
-    return 0
-  fi
-  return 1
-}
-
-# Is a plugin installed at all? This is the difference between "enable the
-# replacement" and "fall back to the stock widget"; the old hook disabled the
-# stock plugin unconditionally, so a failed external install left the bar with
-# no widget at all. Unknown state (no shell to ask) is treated as installed.
-_plugin_installed() {
-  _load_plugin_state
-  [[ -z $_PLUGIN_STATE ]] && return 0
-  jq -e --arg id "$1" 'any(.[]; .id == $id)' <<<"$_PLUGIN_STATE" >/dev/null 2>&1
-}
-
-# Enable a plugin, suppressing errors. A plugin that is already enabled is
-# left alone.
-_plugin_enable() {
-  local id="$1" state
-  _plugin_state_of "$id"; state=$?
-  [[ $state -eq 0 ]] && return 0
-  omarchy plugin enable "$id" >/dev/null 2>&1 || true
-  _PLUGIN_STATE_LOADED=0
-  return 0
-}
-
-# Disable a plugin, suppressing errors. A plugin that is already disabled is
-# left alone.
-_plugin_disable() {
-  local id="$1" state
-  _plugin_state_of "$id"; state=$?
-  [[ $state -eq 1 ]] && return 0
-  omarchy plugin disable "$id" >/dev/null 2>&1 || true
-  _PLUGIN_STATE_LOADED=0
-  return 0
-}
-
-# Enable the replacement and disable the stock widget only when the replacement
-# is actually installed. Otherwise keep the stock widget enabled.
-_plugin_replace() {
-  local custom="$1" stock="${2:-}"
-  if _plugin_installed "$custom"; then
-    _plugin_enable "$custom"
-    [[ -n $stock ]] && _plugin_disable "$stock"
-  else
-    [[ -n $stock ]] && _plugin_enable "$stock"
-  fi
-  return 0
-}
-
-_restart_shell() {
-  if command -v omarchy-restart-shell >/dev/null 2>&1; then
-    omarchy-restart-shell >/dev/null 2>&1 || true
-  elif command -v omarchy >/dev/null 2>&1; then
-    omarchy restart shell >/dev/null 2>&1 || true
-  fi
-}
-
-# Run one function from the installed override layer. Missing libs are a no-op:
-# the hook is not allowed to fail a theme switch.
-_po() {
-  local fn="$1"
-  [[ -f "$VP_DATA/plugin-overrides.sh" ]] || return 0
-  PARADISE_CONFIG_DIR="$CFG" \
-  PARADISE_STATE_DIR="$VP_STATE" \
-  PARADISE_REPO_DIR="$VP_DATA" \
-    bash -c '. "$1"; "$2"' _ "$VP_DATA/plugin-overrides.sh" "$fn" >/dev/null 2>&1 || true
-}
-
-# Run one function from the installed shell-layout rules and return its stdout.
+# Run one function from the installed shell-layout rules.
 _layout() {
-  local fn="$1"
   [[ -f "$VP_DATA/shell-layout.sh" ]] || return 0
   VP_CONFIG_DIR="$CFG" VP_STATE_DIR="$VP_STATE" \
-    bash -c '. "$1"; "$2"' _ "$VP_DATA/shell-layout.sh" "$fn" 2>/dev/null || true
+    bash -c '. "$1"; shift; "$@"' _ "$VP_DATA/shell-layout.sh" "$@" 2>/dev/null || true
 }
 
 # ---------------------------------------------------------------------------
@@ -141,113 +38,15 @@ fi
 # ---------------------------------------------------------------------------
 # 2. Enter / leave Virtual Paradise
 # ---------------------------------------------------------------------------
-# 2a0. The background service is stock in both directions: Omarchy renders
-# video wallpapers itself (since 4.5), so the theme retired its clone. A copy left over
-# from an older install is disabled here - two IPC handlers on the same
-# "background" target made the shell drop one with a warning.
-if command -v omarchy >/dev/null 2>&1; then
-  _plugin_enable "omarchy.background"
-  _plugin_disable "${USER:-$(id -un)}.background"
-fi
-
 if [[ "$THEME_NAME" == "virtual-paradise" ]]; then
   # ── ENTERING ──────────────────────────────────────────────────────────────
 
-  # 2a. Plugin state: enable ours, disable the stock ones we replace. Every
-  # replacement is conditional on the custom plugin existing, so a failed
-  # external install falls back to the stock widget instead of removing it.
-  if command -v omarchy >/dev/null 2>&1; then
-    u="${USER:-$(id -un)}"
-
-    # The specialized widgets stay enabled - their services power the Tools
-    # dropdown - but their bar entries are rewritten hidden below.
-    _plugin_enable "io.github.jeffcortez23.omarchy-projector-cast"
-    _plugin_enable "io.github.randazraik.xray"
-    _plugin_enable "io.github.grichard99.omaproton-vpn"
-    _plugin_enable "io.github.kristoferlund.webcam"
-
-    # Omarchy 4.6's Display panel configures the monitors; it sits behind the
-    # Tools menu like the other specialised widgets.
-    _plugin_enable "omarchy.monitor"
-
-    # Plugins the installer retired (the third-party notification bell, the
-    # hyprmoncfg panel) are switched off if an older install left them behind.
-    _plugin_disable "jankeesvw.notification-center"
-    _plugin_disable "crmne.hyprmoncfg"
-
-    # Vitals supersedes both the memory widget and harshith.system-monitor. If
-    # it is missing, keep the stock memory widget instead of an empty slot.
-    if _plugin_installed "io.github.woogy7.vitals"; then
-      _plugin_enable "io.github.woogy7.vitals"
-      _plugin_disable "harshith.system-monitor"
-      _plugin_disable "${u}.memory"
-      _plugin_disable "omarchy.memory"
-    else
-      _plugin_enable "harshith.system-monitor"
-      _plugin_enable "omarchy.memory"
-    fi
-
-    _plugin_replace "onlyvishesh.power-manager" "omarchy.power"
-    _plugin_installed "onlyvishesh.power-manager" && _plugin_disable "${u}.power"
-
-    _plugin_replace "io.github.erikburdett.wavebar" "omarchy.media"
-
-    _plugin_replace "ssupt.audio-control" "omarchy.audio"
-    _plugin_installed "ssupt.audio-control" && _plugin_disable "${u}.audio"
-
-    _plugin_enable "ssupt.bluetooth-audio"
-    _plugin_installed "ssupt.bluetooth-audio" && _plugin_disable "${u}.bluetooth"
-    # The stock Bluetooth widget stays off: ssuppt.bluetooth-audio lives
-    # hidden behind the Tools menu, and a stray omarchy.bluetooth entry kept
-    # reappearing in centerEnd.
-    _plugin_disable "omarchy.bluetooth"
-
-    _plugin_replace "io.github.tyrichards.workspaces-jap" "omarchy.workspaces"
-    _plugin_installed "io.github.tyrichards.workspaces-jap" && _plugin_disable "${u}.workspaces"
-
-    # Voxtype Aura is only useful with the omarchy-voxtype package: without
-    # its status helper the service retries and the overlay cannot report
-    # state. Leave it off until the helper exists.
-    if command -v omarchy-voxtype-status >/dev/null 2>&1; then
-      _plugin_enable "io.github.adamcbrewer.voxtype-aura"
-    else
-      _plugin_disable "io.github.adamcbrewer.voxtype-aura"
-    fi
-
-    # The bar itself. If the first-party copy is missing, keep omarchy.bar
-    # enabled; shell.json may still name the island bar and Omarchy's
-    # activeBarId will fall back without us rewriting the user's layout.
-    if _plugin_installed "${u}.island-bar"; then
-      _plugin_enable "${u}.island-bar"
-      _plugin_disable "omarchy.bar"
-      _plugin_disable "mscurtescu.island-bar"
-    else
-      _plugin_enable "omarchy.bar"
-    fi
-
-    for _uw in clock weather cputemp indicators active-window menu tools system-update network microphone; do
-      _plugin_replace "${u}.${_uw}" "omarchy.${_uw}"
-    done
-    unset _uw
-
-    # Overlay plugins and the theme lock: no stock equivalent for the first
-    # four, and the lock replaces omarchy.lock.
-    _plugin_replace "${u}.lock" "omarchy.lock"
-    for _overlay in edge-glow hex-spotlight window-death; do
-      _plugin_installed "${u}.${_overlay}" && _plugin_enable "${u}.${_overlay}"
-    done
-    unset _overlay
-
-    # The world clock is merged into the clock's calendar dropdown now, so
-    # the standalone Elsewhen panel stays off while the theme is active.
-    _plugin_disable "omarchy.elsewhen"
-  fi
-
-  # 2b. Apply the tracked override layer. The old hook copied overrides without
-  # recording them, so switching away left the plugins permanently patched and
-  # `omarchy plugin update` could no longer fast-forward. The shared layer
-  # records every touched file and reverts it on the leaving branch.
-  _po po_apply_all
+  # 2a. Bar layout (three-way ownership, lib/shell-layout.sh), the plugin
+  # state an older release left, and the overlays. Omarchy reloads shell.json
+  # by itself, so nothing is restarted here.
+  _layout vp_layout_enter >/dev/null
+  _layout vp_layout_retire >/dev/null
+  _layout vp_overlays on >/dev/null
 
   # 2c. Fastfetch config. Keep the user's copy so leaving the theme can put it
   # back instead of deleting whatever was there.
@@ -258,30 +57,6 @@ if [[ "$THEME_NAME" == "virtual-paradise" ]]; then
       cp "$CFG/fastfetch/config.jsonc" "$CFG/fastfetch/config.jsonc.paradise.bak" 2>/dev/null || true
     fi
     cp "$CFG/fastfetch/virtual-paradise.jsonc" "$CFG/fastfetch/config.jsonc" 2>/dev/null || true
-  fi
-
-  # 2d. Bar layout. Three-way ownership: missing/stock/previous-theme/applied
-  # layouts may be replaced; a user-customised layout is preserved.
-  _layout_result="$(_layout vp_layout_enter)"
-  if [[ "$_layout_result" == "applied" ]]; then
-    _restart_shell
-    sleep 1
-  fi
-  unset _layout_result
-
-  # An enabled bar widget is auto-added to shell.json: keep the Tools
-  # dropdown's widgets as hidden entries (shared rule in shell-layout.sh).
-  _layout vp_layout_hide_tools >/dev/null
-
-  # Re-assert voxtype after a shell layout reload, which can rebuild the
-  # plugin registry from shell.json. Only on with the omarchy-voxtype
-  # package: without its status helper the overlay cannot report state.
-  if command -v omarchy >/dev/null 2>&1 && _plugin_installed "io.github.adamcbrewer.voxtype-aura"; then
-    if command -v omarchy-voxtype-status >/dev/null 2>&1; then
-      _plugin_enable "io.github.adamcbrewer.voxtype-aura"
-    else
-      _plugin_disable "io.github.adamcbrewer.voxtype-aura"
-    fi
   fi
 
   # 2e. GTK styling. Keep the pre-theme CSS so leaving the theme can restore
@@ -348,54 +123,9 @@ if [[ "$THEME_NAME" == "virtual-paradise" ]]; then
 else
   # ── LEAVING ───────────────────────────────────────────────────────────────
 
-  # 2a. Plugin state: disable ours, enable stock ones.
-  if command -v omarchy >/dev/null 2>&1; then
-    u="${USER:-$(id -un)}"
-
-    _plugin_disable "crmne.hyprmoncfg"
-    _plugin_disable "io.github.jeffcortez23.omarchy-projector-cast"
-    _plugin_disable "omarchy.elsewhen"
-    _plugin_disable "harshith.system-monitor"
-    _plugin_enable "omarchy.memory"
-    _plugin_enable "omarchy.monitor"
-    _plugin_disable "onlyvishesh.power-manager"
-    _plugin_enable "omarchy.power"
-    _plugin_disable "io.github.erikburdett.wavebar"
-    _plugin_enable "omarchy.media"
-    # Disable ours, THEN enable the stock one. Chaining with `||` meant the
-    # fallback only ran when the disable *failed*, leaving no audio widget.
-    _plugin_disable "ssupt.audio-control"
-    _plugin_enable "omarchy.audio"
-    _plugin_disable "ssupt.bluetooth-audio"
-    _plugin_enable "omarchy.bluetooth"
-    _plugin_disable "io.github.tyrichards.workspaces-jap"
-    _plugin_enable "omarchy.workspaces"
-    _plugin_disable "io.github.adamcbrewer.voxtype-aura"
-    _plugin_disable "mscurtescu.island-bar"
-    _plugin_enable "omarchy.bar"
-
-    for _uw in clock weather cputemp indicators active-window menu tools system-update network microphone; do
-      _plugin_disable "${u}.${_uw}"
-      _plugin_enable "omarchy.${_uw}"
-    done
-    unset _uw
-
-    _plugin_disable "${u}.lock"
-    _plugin_enable "omarchy.lock"
-    for _overlay in edge-glow hex-spotlight window-death; do
-      _plugin_disable "${u}.${_overlay}"
-    done
-    unset _overlay
-
-    _plugin_enable "omarchy.agents"
-    _plugin_enable "omarchy.keyboard-layout"
-    _plugin_enable "omarchy.tray"
-  fi
-
-  # 2b. Revert the tracked override layer. This must happen while leaving the
-  # theme, not only on uninstall: otherwise the plugins stay patched and their
-  # next `omarchy plugin update` cannot fast-forward.
-  _po po_revert_all
+  # 2a. The overlays go; the layout goes back to the stock one when it is
+  # still the theme's (below).
+  _layout vp_overlays off >/dev/null
 
   # 2c. Restore the user's Fastfetch config, or remove the theme copy only when
   # it is still byte-identical to what the theme shipped.
@@ -440,9 +170,5 @@ else
 
   # 2f. Restore the stock shell layout only if the live file is still the theme
   # layout or the last layout this theme applied. A user edit survives.
-  _layout_result="$(_layout vp_layout_leave)"
-  if [[ "$_layout_result" == "restored" ]]; then
-    _restart_shell
-  fi
-  unset _layout_result
+  _layout vp_layout_leave >/dev/null
 fi

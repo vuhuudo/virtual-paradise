@@ -8,12 +8,12 @@
 #  Steps:
 #    1  packages, default apps, GPU and fan drivers
 #    2  target directories
-#    3  the theme's plugins, the external plugins and the island bar
+#    3  the theme's plugins: the Paradise bar, Tools, CPU temp, overlays
 #    4  bar layout (shell.json) and the Omarchy menu entries
 #    5  Hyprland look'n'feel, input, keybindings, autostart, window rules
-#    6  helper scripts, the self-contained uninstaller, the plugin updater
-#    7  Cava, btop, fastfetch, Micro, Yazi, Bat, tmux, GTK and Qt themes
-#    8  the Omarchy theme, wallpapers, theme hooks and systemd units
+#    6  helper scripts and the self-contained uninstaller
+#    7  Cava, btop, fastfetch, Micro and Qt themes
+#    8  the Omarchy theme, wallpapers, the theme hook and the opt-in timer
 #    9  the greetd login/boot splash palette (sudo)
 #   10  zsh, shell aliases and the terminal error hook
 #   11  Claude Code and the agent skills (lib/step-agent.sh)
@@ -30,10 +30,6 @@ if [[ ${1:-} == diagnose ]]; then
   exec "$REPO_DIR/bin/vp-diagnose.sh" "$@"
 fi
 
-# The override layer (lib/plugin-overrides.sh) is shared with the plugin
-# updater, which reverts and re-applies exactly the same layer around
-# `omarchy plugin update` (a dirty checkout cannot fast-forward).
-export PARADISE_REPO_DIR="$REPO_DIR"
 # shellcheck source=lib/shell-layout.sh
 . "$REPO_DIR/lib/shell-layout.sh"
 # shellcheck source=lib/install-helpers.sh
@@ -41,7 +37,6 @@ export PARADISE_REPO_DIR="$REPO_DIR"
 # shellcheck source=lib/omarchy-menu.sh
 . "$REPO_DIR/lib/omarchy-menu.sh"
 THEME_NAME="virtual-paradise"
-IS_HOOK=0
 ENABLE_BOOT=1
 BOOT_ONLY=0
 USER_ONLY=0
@@ -53,7 +48,7 @@ FORCE_SHELL_LAYOUT=0
 for arg in "$@"; do
   case "$arg" in
     -h|--help)
-      printf 'Usage: %s [--no-boot] [--boot-only] [--user-only|--no-sudo] [--no-autologin] [--force-shell-layout] [--hook]\n' "$0"
+      printf 'Usage: %s [--no-boot] [--boot-only] [--user-only|--no-sudo] [--no-autologin] [--force-shell-layout] [--no-agent|--agent-only]\n' "$0"
       printf '\nInstalls the Virtual☆Paradise theme (Omarchy 4.6 or newer).\n\n'
       printf '  --no-boot        skip the login/boot splash setup (needs sudo)\n'
       printf '  --boot-only      only refresh the greetd login/boot splash colors (needs sudo)\n'
@@ -63,16 +58,11 @@ for arg in "$@"; do
       printf '  --force-shell-layout  replace a customised shell.json with the theme layout\n'
       printf '  --no-agent       skip Claude Code and the agent skills\n'
       printf '  --agent-only     only install or refresh Claude Code and the agent skills\n'
-      printf '  --hook           re-apply the overrides and the bar layout only (for scripts)\n'
       printf '  --dry-run        refused on purpose: there is no preview mode\n'
       printf '\nDiagnostics:\n'
       printf '  %s diagnose [--output FILE|--upload]\n' "$0"
       printf '                   print a read-only support report (no sudo, no changes)\n'
       exit 0
-      ;;
-    --hook)
-      IS_HOOK=1
-      ENABLE_BOOT=0
       ;;
     --no-boot)
       ENABLE_BOOT=0
@@ -143,8 +133,8 @@ else
     if sudo -n true 2>/dev/null; then
       HAVE_SUDO=1
       SUDO_CMD="sudo"
-    elif [[ -t 0 && $IS_HOOK -eq 0 ]]; then
-      echo -e "\033[38;2;0;245;212m🔑 Virtual☆Paradise needs sudo for the island bar, hardware drivers and the login splash.\033[0m"
+    elif [[ -t 0 ]]; then
+      echo -e "\033[38;2;0;245;212m🔑 Virtual☆Paradise needs sudo for packages, hardware drivers and the login splash.\033[0m"
       echo -e "\033[2m   Please enter your sudo password:\033[0m"
       if sudo -v; then
         HAVE_SUDO=1
@@ -152,10 +142,10 @@ else
       else
         echo -e "\033[38;2;255;0;42m❌ Sudo authentication failed. Aborting.\033[0m"; exit 1;
       fi
-    elif [[ $IS_HOOK -eq 0 ]]; then
+    else
       echo -e "\033[38;2;255;92;234mℹ️ Sudo credentials not cached in non-interactive session; running in user-space mode.\033[0m"
     fi
-    if [[ $HAVE_SUDO -eq 1 && $IS_HOOK -eq 0 ]]; then
+    if [[ $HAVE_SUDO -eq 1 ]]; then
       # Keep the sudo timestamp alive until the install completes. `$!` must be
       # captured in this shell: a "( ... & )" wrapper starts no job of its own,
       # so the loop leaked past exit.
@@ -186,19 +176,14 @@ LOCAL_BIN="$HOME/.local/bin"
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}"
 BACKUP_TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
 
-# Theme-owned paths, resolved once the target user/home is known. The override
-# layer caches these when it is sourced, so it must be sourced *after* them:
-# under `sudo ./install.sh` HOME is still /root when this file starts.
+# Theme-owned paths, resolved once the target user/home is known: under
+# `sudo ./install.sh` HOME is still /root when this file starts.
 VP_CONFIG_DIR="$CONFIG_DIR"
 VP_STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/virtual-paradise"
 VP_DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/virtual-paradise"
 # The helper scripts, the uninstaller and the QML readers use this fixed path
 # for the theme's runtime state (backups, variant baseline, login shell).
 VP_HOME_STATE="$HOME/.local/state/virtual-paradise"
-export PARADISE_CONFIG_DIR="$VP_CONFIG_DIR"
-export PARADISE_STATE_DIR="$VP_STATE_DIR"
-# shellcheck source=lib/plugin-overrides.sh
-. "$REPO_DIR/lib/plugin-overrides.sh"
 
 # Step libraries: hardware/packages, shell & window rules, plugins, login.
 # shellcheck source=lib/system.sh
@@ -215,18 +200,16 @@ export PARADISE_STATE_DIR="$VP_STATE_DIR"
 # ------------------------------------------------------------------------------
 # Banner
 # ------------------------------------------------------------------------------
-if [[ $IS_HOOK -eq 0 ]]; then
-  if command -v python3 &>/dev/null && [[ -f "$REPO_DIR/bin/paradise_banner.py" ]]; then
-    python3 "$REPO_DIR/bin/paradise_banner.py" 2>/dev/null || true
-  fi
-  echo -e "${C_CYAN}===================================================================================================================${C_RESET}"
-  echo -e "${C_BOLD}${C_CYAN}  🌸 Virtual☆Paradise${C_RESET} ${C_GREEN}— Cyberpunk Rice & Theme Installer${C_RESET}"
-  echo -e "${C_DIM}  Target User: ${C_PINK}${CURRENT_USER}${C_RESET} ${C_DIM}| Platform: Omarchy 4.6 / Hyprland${C_RESET}"
-  echo -e "${C_CYAN}===================================================================================================================${C_RESET}"
-  if ! omarchy_has_native_splash; then
-    log_warn "Omarchy 4.6 was not detected. This release targets Omarchy 4.6 or newer;"
-    log_warn "the desktop theme installs, but the login/boot splash step is skipped."
-  fi
+if command -v python3 &>/dev/null && [[ -f "$REPO_DIR/bin/paradise_banner.py" ]]; then
+  python3 "$REPO_DIR/bin/paradise_banner.py" 2>/dev/null || true
+fi
+echo -e "${C_CYAN}===================================================================================================================${C_RESET}"
+echo -e "${C_BOLD}${C_CYAN}  🌸 Virtual☆Paradise${C_RESET} ${C_GREEN}— Cyberpunk Rice & Theme Installer${C_RESET}"
+echo -e "${C_DIM}  Target User: ${C_PINK}${CURRENT_USER}${C_RESET} ${C_DIM}| Platform: Omarchy 4.6 / Hyprland${C_RESET}"
+echo -e "${C_CYAN}===================================================================================================================${C_RESET}"
+if ! omarchy_has_native_splash; then
+  log_warn "Omarchy 4.6 was not detected. This release targets Omarchy 4.6 or newer;"
+  log_warn "the desktop theme installs, but the login/boot splash step is skipped."
 fi
 
 # ------------------------------------------------------------------------------
@@ -251,17 +234,6 @@ if [[ $AGENT_ONLY -eq 1 ]]; then
 fi
 
 # ------------------------------------------------------------------------------
-# --hook: only the tracked override layer and the bar layout. Packages,
-# configs, the login splash, helper scripts and shell rc edits are skipped, so
-# a hook run cannot touch the network or rewrite a user's setup.
-# ------------------------------------------------------------------------------
-if [[ $IS_HOOK -eq 1 ]]; then
-  po_apply_all
-  vp_layout_enter >/dev/null 2>&1 || true
-  exit 0
-fi
-
-# ------------------------------------------------------------------------------
 # 1. Hardware detection & dependency installation
 # ------------------------------------------------------------------------------
 log_step "1" "$TOTAL_STEPS" "Detecting hardware & installing required system packages..."
@@ -279,7 +251,6 @@ mkdir -p \
   "$CONFIG_DIR/omarchy/backgrounds/$THEME_NAME" \
   "$CONFIG_DIR/omarchy/plugins" \
   "$CONFIG_DIR/omarchy/hooks/theme-set.d" \
-  "$CONFIG_DIR/omarchy/hooks/post-update.d" \
   "$CONFIG_DIR/omarchy/extensions" \
   "$CONFIG_DIR/hypr" \
   "$CONFIG_DIR/cava" \
@@ -292,11 +263,9 @@ mkdir -p \
 log_sub "Directories verified under $CONFIG_DIR and $LOCAL_BIN"
 
 # ------------------------------------------------------------------------------
-# 3. The theme's plugins, the external plugins and the island bar
+# 3. The theme's plugins (lib/step-plugins.sh)
 # ------------------------------------------------------------------------------
-# Set to 1 only when the first-party bar copy and its enablement succeed.
-BAR_INSTALL_OK=0
-INSTALL_AND_ENABLE_PLUGINS
+INSTALL_THEME_PLUGINS
 
 # ------------------------------------------------------------------------------
 # 4. Bar layout (shell.json) & Omarchy menu entries
@@ -312,7 +281,8 @@ if [[ ! -f "$CONFIG_DIR/omarchy/shell-default.json" ]]; then
   if [[ -f "$OMARCHY_SHELL_DEFAULT_SRC" ]]; then
     cp "$OMARCHY_SHELL_DEFAULT_SRC" "$CONFIG_DIR/omarchy/shell-default.json"
   elif [[ -f "$CONFIG_DIR/omarchy/shell.json" ]] \
-    && ! grep -qE '__USER__\.|woogy7\.vitals' "$CONFIG_DIR/omarchy/shell.json"; then
+    && ! vp_layout_names_retired "$CONFIG_DIR/omarchy/shell.json" \
+    && ! grep -q 'paradise-bar' "$CONFIG_DIR/omarchy/shell.json"; then
     cp "$CONFIG_DIR/omarchy/shell.json" "$CONFIG_DIR/omarchy/shell-default.json"
   else
     log_warn "No pristine Omarchy shell.json found; shell-default.json not created."
@@ -347,12 +317,14 @@ if [[ -f "$REPO_DIR/shell/shell.json" ]]; then
     log_warn "Could not create a temporary file for the shell layout."
   fi
 
-  # Writing shell.json can reset plugin enablement: enforce the set again.
-  if command -v omarchy &>/dev/null; then
-    po_apply_all
-    ENFORCE_PLUGIN_SET
-  fi
 fi
+# Whatever the layout decision: drop what older releases left in shell.json
+# (their plugins, the disabled stock lock screen) and run the overlays.
+vp_layout_retire >/dev/null || log_warn "Could not clean older plugin state out of shell.json."
+vp_overlays on >/dev/null || log_warn "Could not enable the theme overlays in shell.json."
+# The applied marker mirrors what the theme last wrote, overlays included.
+vp_layout_same "$CONFIG_DIR/omarchy/shell.json" "$(vp_layout_applied)" \
+  && cp "$CONFIG_DIR/omarchy/shell.json" "$(vp_layout_applied)"
 
 # Omarchy 4.6 reads one user menu file and hot-reloads it. The rows from 1.x's
 # extensions/paradise.json were never loaded, so that file goes.
@@ -484,17 +456,12 @@ if [[ -f "$CONFIG_DIR/hypr/hyprland.lua" ]]; then
   extract_rules_block "$CONFIG_DIR/hypr/hyprland.lua" || true
   VP_RULES_BLOCK="$(cat << 'EOF'
 -- Virtual Paradise Add-on Window Rules
-o.window({ initial_title = "Voxtype Config" }, { float = true, size = { 880, 580 }, center = true })
-o.window({ title = "Voxtype Config" }, { float = true, size = { 880, 580 }, center = true })
-o.window({ initial_title = "GNOME Network Displays" }, { float = true, size = { 720, 560 }, center = true })
-o.window({ title = "GNOME Network Displays" }, { float = true, size = { 720, 560 }, center = true })
-o.window({ class = "org.gnome.NetworkDisplays" }, { float = true, size = { 720, 560 }, center = true })
 o.window({ class = "org.gnome.Nautilus", title = "File Operation Progress" }, { float = true })
 o.window({ class = "org.gnome.Nautilus", title = ".*Properties.*" }, { float = true })
 EOF
 )"
   insert_rules_block "$CONFIG_DIR/hypr/hyprland.lua"
-  log_sub "Configured floating window rules for Voxtype, Cast Screen & Nautilus"
+  log_sub "Configured floating window rules for Nautilus dialogs"
 fi
 
 # 5.7 The compositor runs as the user: a config left unreadable (mode 600, or
@@ -541,6 +508,8 @@ rm -f \
   "$LOCAL_BIN"/{toggle_btop.sh,vp-effects.sh,ambient_glitch.qml,scanline_overlay.qml} \
   "$LOCAL_BIN"/{vp_death_daemon.sh,vp_death_daemon.qml,vp-login-art.sh,vp-plymouth-art.sh} \
   "$LOCAL_BIN"/toggle_live_wallpaper.sh "$LOCAL_BIN"/curtain_transition.qml \
+  "$LOCAL_BIN"/{cast_screen.sh,cast-screen,update-plugins.sh,paradise-plugin-update} \
+  "$LOCAL_BIN"/{notify-plugin-updates.sh,audio-backend-watchdog.sh,toggle_voxtype_config.sh} \
   2>/dev/null || true
 
 if [[ -d "$REPO_DIR/bin" ]]; then
@@ -548,7 +517,6 @@ if [[ -d "$REPO_DIR/bin" ]]; then
   chmod +x "$LOCAL_BIN"/*.sh "$LOCAL_BIN"/*.py "$LOCAL_BIN"/momoisay "$LOCAL_BIN"/momoisay.real 2>/dev/null || true
   ln -nsf "$LOCAL_BIN/paradise_banner.sh" "$LOCAL_BIN/paradise-banner"
   ln -nsf "$LOCAL_BIN/virtual_matrix.py" "$LOCAL_BIN/virtual_matrix"
-  ln -nsf "$LOCAL_BIN/cast_screen.sh" "$LOCAL_BIN/cast-screen"
   ln -nsf "$LOCAL_BIN/vp-diagnose.sh" "$LOCAL_BIN/paradise-diagnose"
 
   # Artwork the glitch curtains and the session splash read next to their
@@ -564,7 +532,7 @@ if [[ -d "$REPO_DIR/bin" ]]; then
   # The real script runs from the theme's data directory, where the libs and
   # payload it needs are mirrored next to it, so it can restore the shell
   # config and remove the legacy login themes even when the repository is gone.
-  for payload in lib hypr fastfetch micro plugins bin overrides shell; do
+  for payload in lib hypr fastfetch micro plugins bin shell; do
     sync_tree "$REPO_DIR/$payload" "$VP_DATA_DIR/$payload" mirror
   done
   unset payload
@@ -580,28 +548,10 @@ EOF
   log_sub "Installed helper tools (rice_layout, momoisay, transition, paradise-banner, ...)"
 fi
 
-# The installed updater, the theme hook and the post-update hook run without
-# the repository, so the shared libraries they source sit flat in the data
-# directory as well.
-if [[ -f "$REPO_DIR/bin/update-plugins.sh" ]]; then
-  mkdir -p "$VP_DATA_DIR"
-  for shared_lib in plugin-overrides.sh lock.sh shell-layout.sh omarchy-env.sh; do
-    cp "$REPO_DIR/lib/$shared_lib" "$VP_DATA_DIR/$shared_lib"
-  done
-  unset shared_lib
-  ln -nsf "$LOCAL_BIN/update-plugins.sh" "$LOCAL_BIN/paradise-plugin-update"
-  log_sub "Installed plugin updater (paradise-plugin-update --check | --apply | --rollback | --status)"
-
-  # Record the revisions that just landed: `omarchy plugin add` clones
-  # upstream HEAD, so pinning gives --rollback a known-good target.
-  if [[ -n "${CURRENT_USER:-}" ]] && command -v git &>/dev/null; then
-    if RUN_AS_INSTALL_USER "$LOCAL_BIN/paradise-plugin-update" --pin >/dev/null 2>&1; then
-      log_sub "Pinned installed plugin revisions"
-    else
-      log_warn "Could not pin plugin revisions; run 'paradise-plugin-update --pin' later."
-    fi
-  fi
-fi
+# The theme hook runs without the repository, so the layout rules it sources
+# sit flat in the data directory.
+mkdir -p "$VP_DATA_DIR"
+cp "$REPO_DIR/lib/shell-layout.sh" "$REPO_DIR/lib/lock.sh" "$VP_DATA_DIR/"
 
 # ------------------------------------------------------------------------------
 # 7. Component themes (Cava, btop, fastfetch logos, Micro, Qt, sounds)
@@ -659,9 +609,9 @@ log_step "8" "$TOTAL_STEPS" "Installing theme assets, live wallpapers & hooks...
 THEME_DEST="$CONFIG_DIR/omarchy/themes/$THEME_NAME"
 if [[ "$REPO_DIR" != "$THEME_DEST" ]]; then
   # Only what the theme itself needs. theme/ and config/terminal|editor are
-  # flattened into the root below; config/ (GTK, Yazi, Bat, tmux) and
-  # overrides/ are read back by the theme-set hook. Everything installed to
-  # its own place stays out.
+  # flattened into the root below; config/ (GTK, Yazi, Bat, tmux) is read
+  # back by the theme-set hook. Everything installed to its own place stays
+  # out.
   #
   # backgrounds/ is excluded on purpose: ~160 MB of video. Omarchy stages the
   # whole theme directory on every theme switch (that took over 15 s), and it
@@ -728,48 +678,28 @@ if [[ -d "$REPO_DIR/backgrounds" ]]; then
   log_sub "Installed wallpapers to $WALLPAPER_DEST"
 fi
 
-# Theme-set hook: plugin state, overrides, GTK/tool themes, icons and the
-# live wallpaper whenever the active theme changes.
-if [[ -f "$REPO_DIR/lib/theme-set-hook.sh" ]]; then
-  cp "$REPO_DIR/lib/theme-set-hook.sh" "$CONFIG_DIR/omarchy/hooks/theme-set.d/virtual-paradise.sh"
-  chmod +x "$CONFIG_DIR/omarchy/hooks/theme-set.d/virtual-paradise.sh"
-  log_sub "Installed the theme-set hook for plugin & widget lifecycle management"
-fi
+# Theme-set hook: bar layout, overlays, GTK/tool themes and icons whenever
+# the active theme changes.
+cp "$REPO_DIR/lib/theme-set-hook.sh" "$CONFIG_DIR/omarchy/hooks/theme-set.d/virtual-paradise.sh"
+chmod +x "$CONFIG_DIR/omarchy/hooks/theme-set.d/virtual-paradise.sh"
+log_sub "Installed the theme-set hook"
 
-# Post-update hook: `omarchy update` runs it as the user after packages and
-# migrations. It verifies the island bar, repairs it from the user-owned copy
-# when it can, re-applies the overrides and never edits a package-owned file.
-if [[ -f "$REPO_DIR/lib/post-update-hook.sh" ]]; then
-  cp "$REPO_DIR/lib/post-update-hook.sh" "$CONFIG_DIR/omarchy/hooks/post-update.d/virtual-paradise.sh"
-  chmod +x "$CONFIG_DIR/omarchy/hooks/post-update.d/virtual-paradise.sh"
-  log_sub "Installed the post-update repair hook (island bar, overrides, shell layout)"
-fi
-
-# systemd user units. The plugin check only reports (applying an update
-# restarts the shell, so that stays a typed action); the audio watchdog acts
-# unattended because the audio panel cannot recover a wedged backend itself.
-# The day/night variant changes the desktop behind the user's back, so it is
-# installed but left disabled. 1.x also shipped a wallpaper rotation timer;
-# with one wallpaper there is nothing to rotate, so it is removed.
-if [[ -d "$REPO_DIR/systemd" ]]; then
-  mkdir -p "$CONFIG_DIR/systemd/user"
+# systemd user units. Only the day/night variant timer is left; it changes the
+# desktop behind the user's back, so it is installed but disabled. Timers an
+# older release enabled (plugin check, audio watchdog, wallpaper rotation)
+# are stopped and removed.
+mkdir -p "$CONFIG_DIR/systemd/user"
+for timer in paradise-wallpaper-rotate paradise-plugin-check paradise-audio-watchdog; do
   command -v systemctl &>/dev/null \
-    && { systemctl --user disable --now paradise-wallpaper-rotate.timer >/dev/null 2>&1 || true; }
-  rm -f "$CONFIG_DIR"/systemd/user/paradise-wallpaper-rotate.{service,timer}
-  cp "$REPO_DIR"/systemd/paradise-*.{service,timer} "$CONFIG_DIR/systemd/user/"
-  if command -v systemctl &>/dev/null; then
-    systemctl --user daemon-reload >/dev/null 2>&1 || true
-    for timer in paradise-plugin-check.timer paradise-audio-watchdog.timer; do
-      if systemctl --user enable --now "$timer" >/dev/null 2>&1; then
-        log_sub "Enabled $timer"
-      else
-        log_sub "$timer installed but not enabled; enable with: systemctl --user enable --now $timer"
-      fi
-    done
-    unset timer
-    log_sub "Day/night variant installed (opt-in, disabled):"
-    log_sub "  systemctl --user enable --now paradise-variant-by-time.timer"
-  fi
+    && { systemctl --user disable --now "$timer.timer" >/dev/null 2>&1 || true; }
+  rm -f "$CONFIG_DIR/systemd/user/$timer".{service,timer}
+done
+unset timer
+cp "$REPO_DIR"/systemd/paradise-*.{service,timer} "$CONFIG_DIR/systemd/user/"
+if command -v systemctl &>/dev/null; then
+  systemctl --user daemon-reload >/dev/null 2>&1 || true
+  log_sub "Day/night variant installed (opt-in, disabled):"
+  log_sub "  systemctl --user enable --now paradise-variant-by-time.timer"
 fi
 
 # ------------------------------------------------------------------------------
@@ -908,8 +838,7 @@ rm -rf "$CACHE_DIR/omarchy/theme-selector" 2>/dev/null || true
 
 if command -v omarchy &>/dev/null; then
   # OMARCHY_THEME_WAIT=1: return only after the app retints and the theme hook
-  # ran, so the plugin set below is enforced last and the splash check reads
-  # the colors this switch wrote.
+  # ran, so the splash check reads the colors this switch wrote.
   RUN_AS_INSTALL_USER env OMARCHY_THEME_WAIT=1 omarchy theme set "$THEME_NAME" 2>/dev/null || true
 
   if [[ $ENABLE_BOOT -eq 1 && $HAVE_SUDO -eq 1 ]] && omarchy_has_native_splash; then
@@ -918,9 +847,6 @@ if command -v omarchy &>/dev/null; then
 
   RUN_AS_INSTALL_USER omarchy theme bg cache 2>/dev/null || true
   RUN_AS_INSTALL_USER omarchy restart shell 2>/dev/null || true
-
-  # The restart can race plugin discovery: enforce the plugin set last.
-  ENFORCE_PLUGIN_SET
 fi
 
 if command -v hyprctl &>/dev/null; then
@@ -932,7 +858,6 @@ echo -e "${C_CYAN}────────────────────�
 echo -e " ${C_BOLD}Useful shortcuts:${C_RESET}"
 echo -e "   ${C_GREEN}SUPER + ALT + Q${C_RESET}         ➔ Rice layout (fastfetch, btop, Cava, Matrix)"
 echo -e "   ${C_GREEN}SUPER + ALT + C${C_RESET}         ➔ Toggle Cooler Boost"
-echo -e "   ${C_GREEN}SUPER + SHIFT + K${C_RESET}       ➔ Cast screen (wireless display)"
 echo -e "   ${C_GREEN}SUPER + Q / SUPER + W${C_RESET}   ➔ Close window with the red glitch death"
 echo -e "   ${C_GREEN}SUPER + SPACE${C_RESET}           ➔ Omarchy menu ➔ Virtual☆Paradise"
 echo -e "   ${C_GREEN}ffa${C_RESET}                     ➔ Fastfetch with the anime Braille logo"

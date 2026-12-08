@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Report Omarchy first-party plugins whose upstream moved under our forks.
 
-Nine plugins under `plugins/` are forks of `omarchy.*` plugins (the manifest
-records `omarchy.clonedFrom`). Upstream fixes do not reach a fork on their own:
+A plugin under `plugins/` that records `omarchy.clonedFrom` in its manifest
+is a fork of an `omarchy.*` plugin (in 3.0, only the Paradise bar). Upstream fixes do not reach a fork on their own:
 the background fork was missing the black-desktop workaround and the Style
 refresh for months, and nothing said so.
 
@@ -66,7 +66,9 @@ def upstream_files(stock_name: str) -> dict[str, str]:
     Omarchy spreads one plugin across the tree - the clock lives in
     `plugins/panels/clock/`, `plugins/bar/widgets/Clock.qml` and its manifest -
     so the match is by base name (case-folded, extension dropped) anywhere
-    under the stock root, plus everything inside a directory of that name.
+    under the stock root, plus the files directly inside a directory of that
+    name. Not its subdirectories: the bar's directory also holds every
+    first-party widget, which a fork of the bar does not copy.
     """
     wanted = re.sub(r"[^a-z0-9]", "", stock_name.lower())
     out: dict[str, str] = {}
@@ -75,15 +77,17 @@ def upstream_files(stock_name: str) -> dict[str, str]:
         return re.sub(r"[^a-z0-9]", "", text.lower())
 
     def keep(path: Path) -> bool:
-        return path.is_file() and not any(p in SKIP_DIRS for p in path.parts)
+        rel = path.relative_to(STOCK).parts
+        # A dotted top-level name is an id (user.island-bar), not Omarchy's.
+        return path.is_file() and "." not in rel[0] and not any(p in SKIP_DIRS for p in rel)
 
     for path in sorted(STOCK.rglob("*")):
         if keep(path):
             stem = path.name.split(".")[0]
-            if normalized(stem) == wanted or normalized(stem).startswith(wanted):
+            if normalized(stem) == wanted:
                 out[str(path.relative_to(STOCK))] = hash_file(path)
         elif path.is_dir() and normalized(path.name) == wanted:
-            for nested in sorted(path.rglob("*")):
+            for nested in sorted(path.glob("*")):
                 if keep(nested):
                     out[str(nested.relative_to(STOCK))] = hash_file(nested)
     return out

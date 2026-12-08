@@ -139,12 +139,53 @@ $(basename "$f"): qmllint timed out"
         | grep -E 'incompatible-type|Cannot assign|unavailable' || true)
       [[ -n $out ]] && qmlbad="$qmlbad
 $(basename "$f"): $out"
-    done < <(find "$REPO_DIR/bars" "$REPO_DIR/plugins" "$REPO_DIR/bin" "$REPO_DIR/sddm" -name '*.qml' 2>/dev/null)
+    # plugins/paradise-bar/Bar.qml is Omarchy's own bar copied verbatim plus a
+    # few marked lines; qmllint misreads Quickshell's flag types in it
+    # (PopupAdjustment, Edges), so only the theme's own QML is linted.
+    done < <(find "$REPO_DIR/plugins" "$REPO_DIR/bin" -name '*.qml' \
+               ! -path '*/paradise-bar/Bar.qml' 2>/dev/null)
     rm -rf "$qmli"
     check "qmllint reports no QML type errors" \
       "$([[ -z $qmlbad ]] && echo 0 || echo 1)" "$qmlbad"
   else
     printf '  %sSKIP%s qmllint not installed\n' "$DIM" "$OFF"
+  fi
+
+  # Every plugin file must compile against the installed Omarchy shell
+  # modules, as the shell would load it. A throwaway Quickshell instance only
+  # creates the components and quits: no window, no bar logic, nothing that
+  # touches the running session.
+  qs_bin="$(command -v quickshell || true)"
+  if [[ -n $qs_bin && -d /usr/share/omarchy/shell/Commons ]]; then
+    qsw="$(mktemp -d)"
+    mkdir -p "$qsw/config" "$qsw/plugins"
+    for item in /usr/share/omarchy/shell/*; do
+      [[ ${item##*/} == shell.qml ]] || ln -s "$item" "$qsw/config/${item##*/}"
+    done
+    cp -R "$REPO_DIR/plugins/." "$qsw/plugins/"
+    find "$qsw/plugins" -type f -exec sed -i 's/__USER__\./tester./g' {} +
+    qs_files="$(cd "$qsw/plugins" && find . -name '*.qml' | sed 's|^\./||' | sort | jq -R . | jq -s -c .)"
+    cat >"$qsw/config/shell.qml" <<EOF
+import QtQuick
+import Quickshell
+ShellRoot {
+  Component.onCompleted: {
+    var files = $qs_files
+    for (var i = 0; i < files.length; i++) {
+      var c = Qt.createComponent("file://$qsw/plugins/" + files[i])
+      console.log((c.status === Component.Ready ? "QSCOMPILE ok " : "QSCOMPILE bad ") + files[i] + " " + c.errorString())
+    }
+    Qt.quit()
+  }
+}
+EOF
+    qs_out="$(timeout 60 "$qs_bin" -p "$qsw/config" 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep 'QSCOMPILE' || true)"
+    rm -rf "$qsw"
+    check "every plugin QML file compiles against the Omarchy shell" \
+      "$([[ -n $qs_out ]] && ! grep -q 'QSCOMPILE bad' <<<"$qs_out" && echo 0 || echo 1)" \
+      "$(grep 'QSCOMPILE bad' <<<"$qs_out")"
+  else
+    printf '  %sSKIP%s plugin compile check (Quickshell or Omarchy not installed)\n' "$DIM" "$OFF"
   fi
 
   # The read-only diagnose report is the support tool; it must run without
@@ -294,184 +335,72 @@ $(basename "$f"): $out"
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TC-2  Override layer: entry points resolve, files land where QML will load them.
+# TC-2  The Paradise bar: Omarchy's own bar with islands, as a user plugin.
+#
+# 2.x shipped a heavily modified copy of an older bar into
+# /usr/share/omarchy (sudo, plus a post-update hook to repair it) so that
+# third-party widgets could reach their services. 3.0 has no third-party
+# widgets: the bar is Omarchy 4.6's Bar.qml with a few marked edits, installed
+# like any user plugin, and the islands are the popup surface from shell.toml.
 # ─────────────────────────────────────────────────────────────────────────────
 if want tc2; then
-  section "TC-2  Override layer targets"
+  section "TC-2  The Paradise bar"
+
+  bar="$REPO_DIR/plugins/paradise-bar"
+  check "the bar is a bar-kind clone of omarchy.bar" \
+    "$(jq -e '.id == "__USER__.paradise-bar" and .kinds == ["bar"]
+              and .entryPoints.bar == "Bar.qml" and .omarchy.clonedFrom == "omarchy.bar"' \
+         "$bar/manifest.json" >/dev/null && echo 0 || echo 1)"
+  check "islands sit behind the left, right and center groups" \
+    "$(grep -q 'Island { target: leftModules }' "$bar/Bar.qml" \
+      && grep -q 'Island { target: rightModules }' "$bar/Bar.qml" \
+      && grep -q 'Island { target: centerSpan; vertical: root.vertical }' "$bar/Bar.qml" \
+      && grep -q 'Island { target: leftModulesV; vertical: true }' "$bar/Bar.qml" \
+      && echo 0 || echo 1)"
+  # Rebasing on a newer Omarchy bar is copying the stock file and re-applying
+  # the marked additions, so the copy may only add lines. Compared against the
+  # Omarchy release the copy was taken from (its header says which).
+  stock=/usr/share/omarchy/shell/plugins/bar/Bar.qml
+  if [[ -f $stock ]] && grep -q "omarchy $(pacman -Q omarchy 2>/dev/null | awk '{print $2}'))" "$bar/Bar.qml"; then
+    bar_diff="$(diff "$stock" "$bar/Bar.qml" || true)"
+    check "the bar only adds lines to Omarchy's own" \
+      "$(! grep -q '^<' <<<"$bar_diff" && [[ $(grep -c '^>' <<<"$bar_diff") -le 40 ]] && echo 0 || echo 1)" \
+      "$(grep '^[<>]' <<<"$bar_diff" | head -20)"
+  else
+    printf '  %sSKIP%s the bar copy is from another Omarchy release than the installed one\n' "$DIM" "$OFF"
+  fi
+  check "the islands are the theme's popup surface" \
+    "$(grep -q 'Commons.Color.popups.background' "$bar/Island.qml" \
+      && grep -q 'Border.surfaceSpec("popups", "border"' "$bar/Island.qml" && echo 0 || echo 1)"
+  check "an island never animates on its own" \
+    "$(! grep -qE 'Timer|FrameAnimation|NumberAnimation|running:' "$bar/Island.qml" && echo 0 || echo 1)"
 
   root="$(new_sandbox tc2)"
-  mkdir -p "$root/home/.config/omarchy/plugins"
   build_shims "$root/bin"
-
-  # ssupt.audio-control ships QML under a versioned runtime/<hash>/ tree. An
-  # override copied to the plugin root would load nothing, so this is the case
-  # most likely to break silently.
-  A="$root/home/.config/omarchy/plugins/ssupt.audio-control"
-  HASH=abc123
-  mkdir -p "$A/runtime/$HASH/qml/panels" "$A/runtime/$HASH/qml/core"
-  # Upstream files exist before the override layer touches them. Recording them
-  # as modifications (rather than creations) is what exercises the backup path
-  # for a plugin that is not a git checkout.
-  printf '// pristine panel\n' >"$A/runtime/$HASH/qml/panels/Panel.qml"
-  printf '// pristine model\n' >"$A/runtime/$HASH/qml/core/Model.js"
-  cat >"$A/manifest.json" <<EOF
-{"schemaVersion":1,"id":"ssupt.audio-control","kinds":["bar-widget"],
- "entryPoints":{"barWidget":"runtime/$HASH/qml/panels/Panel.qml",
-                "service":"runtime/$HASH/qml/core/Service.qml"}}
-EOF
-
-  # The power-manager polls idle state every five seconds and prints a DEBUG
-  # line on each poll. The override layer keeps the poll and drops the log.
-  P="$root/home/.config/omarchy/plugins/onlyvishesh.power-manager"
-  mkdir -p "$P"
-  cat >"$P/Panel.qml" <<'EOF'
-Item {
-  Timer {
-    onTriggered: { console.log("IDLE DEBUG - State:", root.currentStateKey, "Mins:", root.idleSleepMins, "Countdown:", root.idleCountdown); idleStatusProc.running = true }
-  }
-}
-EOF
-
-  # The Bluetooth panel declares a Connections target that can be undefined
-  # while the bar is rebuilt; the override keeps it null.
-  B="$root/home/.config/omarchy/plugins/ssupt.bluetooth-audio"
-  mkdir -p "$B"
-  cat >"$B/Panel.qml" <<'EOF'
-Connections {
-  target: root.audioPluginRegistry
-  function onPluginsChanged() {}
-}
-EOF
-
-  out=$( PATH="$root/bin:$PATH" HOME="$root/home" XDG_CONFIG_HOME="$root/home/.config" XDG_STATE_HOME="$root/home/.local/state" XDG_DATA_HOME="$root/home/.local/share" \
-         PARADISE_REPO_DIR="$REPO_DIR" PARADISE_CONFIG_DIR="$root/home/.config" \
-         bash -c ". '$REPO_DIR/lib/plugin-overrides.sh'; po_apply_all" 2>&1 )
-  check "po_apply_all exits cleanly" "$?" "$out"
-
-  # The Connections.target guard used to match its own output, so every
-  # re-apply appended another "? root.audioPluginRegistry : null".
-  for _ in 1 2; do
-    ( PATH="$root/bin:$PATH" HOME="$root/home" XDG_CONFIG_HOME="$root/home/.config" XDG_STATE_HOME="$root/home/.local/state" XDG_DATA_HOME="$root/home/.local/share" \
-      PARADISE_REPO_DIR="$REPO_DIR" PARADISE_CONFIG_DIR="$root/home/.config" \
-      bash -c ". '$REPO_DIR/lib/plugin-overrides.sh'; po_apply_all" >/dev/null 2>&1 )
-  done
-  check "re-applying the Bluetooth guard does not grow the line" \
-    "$(grep -qx '  target: root.audioPluginRegistry ? root.audioPluginRegistry : null' "$B/Panel.qml" && echo 0 || echo 1)" \
-    "$(grep 'target:' "$B/Panel.qml")"
-
-  if [[ -f "$A/runtime/$HASH/qml/panels/Panel.qml" ]]; then
-    diff -q "$REPO_DIR/overrides/ssupt.audio-control/Panel.qml" \
-            "$A/runtime/$HASH/qml/panels/Panel.qml" >/dev/null
-    check "audio Panel.qml override landed on the runtime entry point" $?
-  else
-    fail "audio Panel.qml override landed on the runtime entry point" "not found under runtime/$HASH"
-  fi
-
-  if [[ -f "$A/runtime/$HASH/qml/core/Model.js" ]]; then
-    diff -q "$REPO_DIR/overrides/ssupt.audio-control/Model.js" \
-            "$A/runtime/$HASH/qml/core/Model.js" >/dev/null
-    check "audio Model.js override matches the repo copy" $?
-  else
-    fail "audio Model.js override matches the repo copy" "not found under runtime/$HASH/qml/core"
-  fi
-
-  ! grep -q 'IDLE DEBUG' "$P/Panel.qml"
-  check "the power-manager debug log is removed" $?
-  grep -q 'idleStatusProc.running = true' "$P/Panel.qml"
-  check "the power-manager status poll is kept" $?
-  grep -q 'target: root.audioPluginRegistry ? root.audioPluginRegistry : null' "$B/Panel.qml"
-  check "the Bluetooth Connections target is guarded" $?
-
-  # A plugin that is not installed yet must degrade, not abort. Under `set -e`
-  # the old code killed the whole installer here.
-  absent=$( PATH="$root/bin:$PATH" HOME="$root/home" XDG_CONFIG_HOME="$root/home/.config" XDG_STATE_HOME="$root/home/.local/state" XDG_DATA_HOME="$root/home/.local/share" \
-            PARADISE_REPO_DIR="$REPO_DIR" PARADISE_CONFIG_DIR="$root/home/.config" \
-            bash -c "set -euo pipefail; . '$REPO_DIR/lib/plugin-overrides.sh'; po_resolve_entrypoint '$root/home/.config/omarchy/plugins/nope' barWidget || true" 2>&1 )
-  check "po_resolve_entrypoint on a missing plugin is survivable" 0 "$absent"
-
-  # --pin records the installed revisions. `omarchy plugin add` clones upstream
-  # HEAD with no pin, so without this a fresh install has no rollback target.
-  G="$root/home/.config/omarchy/plugins/gitplugin"
-  mkdir -p "$G"
-  ( cd "$G" && git init -q && git config user.email t@t && git config user.name t \
-    && echo a >a.qml && git add -A && git commit -qm one )
-  pinout=$( PATH="$root/bin:$PATH" HOME="$root/home" XDG_CONFIG_HOME="$root/home/.config" XDG_STATE_HOME="$root/home/.local/state" XDG_DATA_HOME="$root/home/.local/share" \
-            PARADISE_REPO_DIR="$REPO_DIR" PARADISE_CONFIG_DIR="$root/home/.config" \
-            PARADISE_STATE_DIR="$root/home/.local/state/virtual-paradise" \
-            bash "$REPO_DIR/bin/update-plugins.sh" --pin 2>&1 )
-  check "update-plugins --pin exits cleanly" "$?" "$pinout"
-  lock="$root/home/.local/state/virtual-paradise/plugin-versions.lock"
-  want_sha=$(git -C "$G" rev-parse HEAD)
-  if [[ -s $lock ]] && grep -q "gitplugin $want_sha" "$lock"; then
-    ok "--pin records the installed revision"
-  else
-    fail "--pin records the installed revision" "lockfile: $(cat "$lock" 2>/dev/null)"
-  fi
-
-  # --verify compares each checkout with the lockfile, so CI or a timer can
-  # catch a plugin that moved without a recorded review.
-  verify_ok=$( PATH="$root/bin:$PATH" HOME="$root/home" XDG_CONFIG_HOME="$root/home/.config" XDG_STATE_HOME="$root/home/.local/state" XDG_DATA_HOME="$root/home/.local/share" \
-    PARADISE_REPO_DIR="$REPO_DIR" PARADISE_CONFIG_DIR="$root/home/.config" \
-    PARADISE_STATE_DIR="$root/home/.local/state/virtual-paradise" \
-    bash "$REPO_DIR/bin/update-plugins.sh" --verify 2>&1; echo "rc=$?" )
-  check "verify accepts the pinned revision" \
-    "$(grep -q 'rc=0' <<<"$verify_ok" && echo 0 || echo 1)" "$verify_ok"
-
-  ( cd "$G" && echo b >b.qml && git add -A && git commit -qm two )
-  verify_bad=$( PATH="$root/bin:$PATH" HOME="$root/home" XDG_CONFIG_HOME="$root/home/.config" XDG_STATE_HOME="$root/home/.local/state" XDG_DATA_HOME="$root/home/.local/share" \
-    PARADISE_REPO_DIR="$REPO_DIR" PARADISE_CONFIG_DIR="$root/home/.config" \
-    PARADISE_STATE_DIR="$root/home/.local/state/virtual-paradise" \
-    bash "$REPO_DIR/bin/update-plugins.sh" --verify 2>&1; echo "rc=$?" )
-  check "verify reports drift after HEAD moves" \
-    "$(grep -q 'rc=1' <<<"$verify_bad" && echo 0 || echo 1)" "$verify_bad"
-
-  # State file must list exactly what was patched, so revert can restore it.
-  state="$root/home/.local/state/virtual-paradise/overrides.state"
-  if [[ -s $state ]]; then
-    grep -q "ssupt.audio-control" "$state"
-    check "override state records the audio plugin" $?
-    awk -F'\t' 'NF!=3 || $1 !~ /^(modified|created)$/ {bad=1} END{exit bad+0}' "$state"
-    check "override state rows are well formed" $?
-  else
-    fail "override state records the audio plugin" "state file empty or missing"
-  fi
-
-  # The shared lock is reentrant: an install can call the override layer from
-  # inside another locked step, and a plain non-reentrant flock would deadlock
-  # the same process.
-  lockout=$( HOME="$root/home" XDG_STATE_HOME="$root/home/.local/state" \
-    VP_STATE_DIR="$root/home/.local/state/virtual-paradise" \
-    bash -c '. "$1/lib/lock.sh"; vp_lock && vp_lock && vp_unlock && vp_unlock && echo ok' _ "$REPO_DIR" 2>&1 )
-  check "the shared lock is reentrant" \
-    "$([[ "$lockout" == ok ]] && echo 0 || echo 1)" "$lockout"
-  check "the shared lock file exists" \
-    "$([[ -f "$root/home/.local/state/virtual-paradise/virtual-paradise.lock" ]] && echo 0 || echo 1)"
-
-  # The update path reverts the layer, updates plugins, then re-applies it.
-  # If re-applying after a revert does not land the override again, every
-  # plugin update would quietly strip the theming.
-  po_cycle=$( PATH="$root/bin:$PATH" HOME="$root/home" XDG_CONFIG_HOME="$root/home/.config" XDG_STATE_HOME="$root/home/.local/state" XDG_DATA_HOME="$root/home/.local/share" \
-    PARADISE_REPO_DIR="$REPO_DIR" PARADISE_CONFIG_DIR="$root/home/.config" \
-    bash -c ". '$REPO_DIR/lib/plugin-overrides.sh'; po_revert_all; po_apply_all; \
-      diff -q '$REPO_DIR/overrides/ssupt.audio-control/Panel.qml' \
-        '$A/runtime/$HASH/qml/panels/Panel.qml'" 2>&1 )
-  check "override layer survives revert then re-apply" "$?" "$po_cycle"
-
-  # Revert must put the non-git runtime file back to its pristine content, not
-  # delete it: the plugin has no git checkout to restore from, so the backup
-  # taken by the override layer is the only copy of upstream's file.
-  PATH="$root/bin:$PATH" HOME="$root/home" XDG_CONFIG_HOME="$root/home/.config" XDG_STATE_HOME="$root/home/.local/state" XDG_DATA_HOME="$root/home/.local/share" \
-    PARADISE_REPO_DIR="$REPO_DIR" PARADISE_CONFIG_DIR="$root/home/.config" \
-    bash -c ". '$REPO_DIR/lib/plugin-overrides.sh'; po_revert_all" >/dev/null 2>&1
-  if [[ -f "$A/runtime/$HASH/qml/panels/Panel.qml" ]]; then
-    ok "revert leaves the runtime file in place"
-  else
-    fail "revert leaves the runtime file in place" "file was deleted"
-  fi
-  grep -qx '// pristine panel' "$A/runtime/$HASH/qml/panels/Panel.qml" 2>/dev/null
-  check "revert restores a non-git plugin from its backup" $?
-  grep -q 'IDLE DEBUG' "$P/Panel.qml" 2>/dev/null
-  check "revert restores the power-manager debug line" $?
+  H="$root/home"
+  run_installer "$root"
+  check "install exits 0" $?
+  installed="$H/.config/omarchy/plugins/$USER.paradise-bar"
+  check "the bar is installed as a user plugin" \
+    "$(jq -e --arg id "$USER.paradise-bar" '.id == $id' "$installed/manifest.json" >/dev/null 2>&1 \
+      && [[ -f $installed/Island.qml && -f $installed/BarModel.js ]] && echo 0 || echo 1)"
+  check "the installer never writes Omarchy's first-party plugin directory" \
+    "$(! grep -rqE '(cp|mv|install|tee)[^#]*/usr/share/omarchy/shell/plugins' \
+         "$REPO_DIR/install.sh" "$REPO_DIR/lib" && echo 0 || echo 1)"
+  live="$H/.config/omarchy/shell.json"
+  check "shell.json selects the Paradise bar" \
+    "$(jq -e --arg id "$USER.paradise-bar" '.bar.id == $id' "$live" >/dev/null && echo 0 || echo 1)"
+  # Every widget is Omarchy's own except the theme's two.
+  foreign="$(jq -r --arg u "$USER" '[.bar.layout[][] | .id]
+      | map(select(startswith("omarchy.") or . == ($u + ".cputemp") or . == ($u + ".tools") | not))[]' "$live")"
+  check "the bar holds Omarchy's widgets plus cputemp and Tools" \
+    "$([[ -z $foreign ]] && echo 0 || echo 1)" "$foreign"
+  check "the three overlays are enabled" \
+    "$(jq -e --arg u "$USER" '[.plugins[].id] | index($u + ".edge-glow") and index($u + ".hex-spotlight")
+          and index($u + ".window-death")' "$live" >/dev/null && echo 0 || echo 1)"
+  check "nothing is fetched from another repository" \
+    "$(! grep -q 'plugin add' "$root/shim.log" && ! grep -rq 'omarchy plugin add\|git clone .*omarchy-' \
+         "$REPO_DIR/install.sh" "$REPO_DIR/lib" && echo 0 || echo 1)"
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -525,27 +454,16 @@ if want tc3; then
   check "a reinstall prunes a theme wallpaper that is gone" \
     "$([[ ! -f "$bg/old-theme.mp4" ]] && echo 0 || echo 1)"
 
-  # --hook is the light path: overrides + layout only, never a full install.
-  rm -rf "$root/home/.config/omarchy/themes/virtual-paradise"
-  hook_rc=$( ( cd "$REPO_DIR" \
-    && PATH="$root/bin:$PATH" HOME="$root/home" \
-       XDG_CONFIG_HOME="$root/home/.config" XDG_STATE_HOME="$root/home/.local/state" XDG_DATA_HOME="$root/home/.local/share" \
-       SHIM_LOG="$root/shim.log" timeout 120 bash ./install.sh --hook ) >/dev/null 2>&1; echo $? )
-  check "--hook exits 0" "$([[ "$hook_rc" == "0" ]] && echo 0 || echo 1)" "rc=$hook_rc"
-  check "--hook does not run the full install" \
-    "$([[ ! -d "$root/home/.config/omarchy/themes/virtual-paradise" ]] && echo 0 || echo 1)"
   check "the diagnose report is installed as paradise-diagnose" \
     "$([[ -L "$root/home/.local/bin/paradise-diagnose" ]] && echo 0 || echo 1)"
 
-  # The Island Bar must be offered as a first-party plugin and never silently
-  # left half-installed in the user-writable dir.
   check "no __USER__ placeholder survives into the installed shell.json" \
     "$(grep -q '__USER__' "$root/home/.config/omarchy/shell.json" && echo 1 || echo 0)"
 
   # A renamed or dropped widget file must not linger in the installed plugin
   # dir, where Quickshell would keep loading it. Derive the user rather than
   # assuming one, or the guard below silently skips the case on any other host.
-  installed_clock="$root/home/.config/omarchy/plugins/${USER:-$(id -un)}.clock"
+  installed_clock="$root/home/.config/omarchy/plugins/${USER:-$(id -un)}.tools"
   if [[ -d $installed_clock ]]; then
     touch "$installed_clock/Removed.qml" "$installed_clock/stale.json"
     run_installer "$root" >/dev/null 2>&1
@@ -560,14 +478,6 @@ if want tc3; then
   check "installer removes helper scripts the theme no longer ships" \
     "$([[ ! -e "$root/home/.local/bin/widgets.sh" ]] && echo 0 || echo 1)"
 
-  python3 - "$root/home/.config/omarchy/shell.json" <<'PY'
-import json, sys
-d = json.load(open(sys.argv[1]))
-ids = [e.get("id") for s in ("left", "center", "right") for e in d["bar"]["layout"][s]]
-missing = [i for i in ("io.github.woogy7.vitals",) if i not in ids]
-sys.exit(1 if missing else 0)
-PY
-  check "shell.json references the Vitals widget" $?
 
   python3 - "$root/home/.config/omarchy/shell.json" <<'PY'
 import json, sys
@@ -579,51 +489,18 @@ sys.exit(0 if bar.get("transparent") is True else 1)
 PY
   check "bar.transparent is true in the shipped layout" $?
 
-  # The world clock is merged into the clock's calendar dropdown; the
-  # third-party notification bell left the layout (the stock service owns
-  # notifications now).
-  python3 - "$root/home/.config/omarchy/shell.json" <<'PY'
-import json, sys
-d = json.load(open(sys.argv[1]))
-ids = [e.get("id") for s in ("left", "center", "right") for e in d["bar"]["layout"][s]]
-clock = next(e for e in d["bar"]["layout"]["center"] if str(e.get("id", "")).endswith("clock"))
-ok = ("omarchy.elsewhen" not in ids
-      and "jankeesvw.notification-center" not in ids
-      and isinstance(clock.get("worldZones"), list) and len(clock.get("worldZones")) > 0)
-sys.exit(0 if ok else 1)
-PY
-  check "the clock carries the world clock and no standalone panel does" $?
-
-  # The minimal layout: the right island keeps the five essentials plus the
-  # Tools button, the specialized widgets are mounted hidden behind it,
-  # indicators only take space while one is active, and the active-window
-  # label is capped.
-  python3 - "$root/home/.config/omarchy/shell.json" <<'PY'
-import json, sys
-d = json.load(open(sys.argv[1]))
-right = d["bar"]["layout"]["right"]
-# The installer renders __USER__, but the CI container has no USER in the
-# environment. Derive the prefix from the installed layout instead of the
-# test process so the assertion is about the theme, not the runner.
-net = next(e for e in right if str(e.get("id", "")).endswith(".network"))
-user = str(net.get("id", ""))[:-len(".network")]
-visible = [e.get("id") for e in right if not e.get("hidden")]
-hidden = [e.get("id") for e in right if e.get("hidden")]
-want = ["omarchy.tray", user + ".network", "ssupt.audio-control",
-        "onlyvishesh.power-manager", user + ".system-update", user + ".tools"]
-special = ["io.github.randazraik.xray", "io.github.grichard99.omaproton-vpn",
-           "io.github.kristoferlund.webcam", "omarchy.monitor",
-           "io.github.jeffcortez23.omarchy-projector-cast", "ssupt.bluetooth-audio"]
-indicators = next(e for e in d["bar"]["layout"]["center"] if str(e.get("id", "")).endswith("indicators"))
-active = next(e for e in d["bar"]["layout"]["left"] if str(e.get("id", "")).endswith("active-window"))
-ok = (visible == want
-      and hidden == special
-      and not any(e.get("fold") for e in right)
-      and indicators.get("alwaysShow") is False
-      and 0 < int(active.get("maxWidth", 999)) <= 200)
-sys.exit(0 if ok else 1)
-PY
-  check "the shipped layout is the minimal one" $?
+  # The layout: Omarchy's widgets in their usual places, the clock in the
+  # middle, the theme's two widgets beside them, the active-window label capped.
+  live="$root/home/.config/omarchy/shell.json"
+  check "the shipped layout keeps the clock in the centre island" \
+    "$(jq -e '[.bar.layout.center[].id] == ["omarchy.clock"]' "$live" >/dev/null && echo 0 || echo 1)"
+  check "the right island ends with the Tools button" \
+    "$(jq -e --arg u "${USER:-$(id -un)}" '.bar.layout.right[-1].id == ($u + ".tools")' "$live" >/dev/null && echo 0 || echo 1)"
+  check "the active-window label is capped" \
+    "$(jq -e '[.bar.layout.left[] | select(.id == "omarchy.active-window") | .maxWidth] | .[0] > 0 and .[0] <= 200' \
+         "$live" >/dev/null && echo 0 || echo 1)"
+  check "no widget is hidden away in the layout" \
+    "$(! jq -e '[.bar.layout[][] | select(.hidden == true)] | length > 0' "$live" >/dev/null && echo 0 || echo 1)"
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -766,14 +643,16 @@ if want tc5; then
   # here rather than in TC-4 where uninstall has already removed it.
   stray=""
   for junk in install.sh uninstall.sh README.md LICENSE .gitignore tests .github .githooks tools CONTRIBUTING.md \
-              plugins bars bin lib shell systemd sddm plymouth micro cava fastfetch; do
+              plugins bin lib shell systemd micro cava fastfetch; do
     [[ -e "$root/xdg/omarchy/themes/virtual-paradise/$junk" ]] && stray="$stray $junk"
   done
   check "theme payload has no repo boilerplate" \
     "$([[ -z $stray ]] && echo 0 || echo 1)" "found:$stray"
 
   check "systemd units landed under XDG_CONFIG_HOME" \
-    "$([[ -f "$root/xdg/systemd/user/paradise-audio-watchdog.timer" ]] && echo 0 || echo 1)"
+    "$([[ -f "$root/xdg/systemd/user/paradise-variant-by-time.timer" ]] && echo 0 || echo 1)"
+  check "the theme plugins landed under XDG_CONFIG_HOME" \
+    "$([[ -f "$root/xdg/omarchy/plugins/${USER:-$(id -un)}.paradise-bar/manifest.json" ]] && echo 0 || echo 1)"
   check "theme-set hook landed under XDG_CONFIG_HOME" \
     "$([[ -f "$root/xdg/omarchy/hooks/theme-set.d/virtual-paradise.sh" ]] && echo 0 || echo 1)"
 
@@ -794,17 +673,6 @@ if want tc5; then
   check "uninstall removes the theme under XDG" \
     "$([[ -d "$root/xdg/omarchy/themes/virtual-paradise" ]] && echo 1 || echo 0)"
 
-  # Regression: the override layer caches its paths at source time, so it must
-  # be initialised after the target user's home is known. Sourcing it at the top
-  # of install.sh made a plain `sudo ./install.sh` patch /root/.config and leave
-  # the user's plugins untouched.
-  cfg_line="$(grep -n 'export PARADISE_CONFIG_DIR=' "$REPO_DIR/install.sh" | head -1 | cut -d: -f1)"
-  src_line="$(grep -nF '. "$REPO_DIR/lib/plugin-overrides.sh"' "$REPO_DIR/install.sh" | head -1 | cut -d: -f1)"
-  check "the override layer initialises after the user home is known" \
-    "$([[ -n $cfg_line && -n $src_line && $cfg_line -lt $src_line ]] && echo 0 || echo 1)" \
-    "config=$cfg_line source=$src_line"
-  check "the override state honours XDG_STATE_HOME" \
-    "$(grep -q 'XDG_STATE_HOME' "$REPO_DIR/lib/plugin-overrides.sh" && echo 0 || echo 1)"
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -831,10 +699,10 @@ if want tc6; then
     "$(strip_ansi "$root/install.log" | tail -3)"
 
   check "the Paradise layout is in place" \
-    "$(grep -q 'woogy7.vitals' "$C/shell.json" && echo 0 || echo 1)"
+    "$(grep -q 'paradise-bar' "$C/shell.json" && echo 0 || echo 1)"
 
   if [[ -f "$C/shell-default.json" ]]; then
-    grep -qE '__USER__\.|woogy7\.vitals' "$C/shell-default.json"
+    grep -qE '__USER__\.|paradise-bar' "$C/shell-default.json"
     if [[ $? -eq 0 ]]; then
       fail "shell-default.json is not seeded from our own layout" \
         "it is a copy of the Paradise template"
@@ -856,8 +724,11 @@ if want tc6; then
   uninstall_plain="$(strip_ansi "$root/uninstall.log")"
   grep -q 'Preserving' <<<"$uninstall_plain"
   check "uninstall says it preserved shell.json" $?
-  diff -q "$root/before-uninstall" "$C/shell.json" >/dev/null
-  check "preserved shell.json is untouched" $?
+  # Kept means the bar layout stays; the theme's overlays still go.
+  check "the preserved shell.json keeps its bar layout" \
+    "$([[ "$(jq -S -c .bar "$root/before-uninstall")" == "$(jq -S -c .bar "$C/shell.json")" ]] && echo 0 || echo 1)"
+  check "the preserved shell.json loses the theme overlays" \
+    "$(! grep -q 'edge-glow' "$C/shell.json" && echo 0 || echo 1)"
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1009,12 +880,11 @@ fi
 # ─────────────────────────────────────────────────────────────────────────────
 # TC-8  The theme-set hook, both directions.
 #
-# This is the most intricate code in the repo - ~150 lines generated through a
-# quoted heredoc - and the only place that decides which widgets exist on the
-# bar. It had a live bug: leaving the theme chained
-# `disable ssupt.audio-control || enable omarchy.audio`, so the stock widget was
-# only enabled when the disable *failed*, and switching away from Virtual
-# Paradise left the bar with no audio widget at all.
+# Entering applies the bar layout (when it is still the theme's to change)
+# and the overlays; leaving takes the overlays out and restores the stock
+# layout. Both work on shell.json directly, which Omarchy reloads by itself: the
+# 2.x hook made ~30 `omarchy plugin` calls per switch and once left the bar
+# without an audio widget when one of them was chained wrong.
 # ─────────────────────────────────────────────────────────────────────────────
 if want tc8; then
   section "TC-8  Theme-set hook"
@@ -1035,30 +905,25 @@ if want tc8; then
         SHIM_LOG="$root/shim.log" timeout 120 bash "$hook" "$1" >/dev/null 2>&1 )
   }
 
-  run_hook "virtual-paradise"
-  grep -q 'plugin enable ssupt.audio-control' "$root/shim.log"
-  check "entering the theme enables the custom audio widget" $?
-  grep -q 'plugin disable omarchy.audio' "$root/shim.log"
-  check "entering the theme disables the stock audio widget" $?
-  grep -q 'plugin enable omarchy.monitor' "$root/shim.log"
-  check "entering the theme enables Omarchy's Display panel behind the Tools menu" $?
-  grep -q 'plugin disable crmne.hyprmoncfg' "$root/shim.log" \
-    && ! grep -q 'plugin enable crmne.hyprmoncfg' "$root/shim.log"
-  check "entering the theme switches the retired hyprmoncfg off" $?
-
+  live="$root/home/.config/omarchy/shell.json"
+  me="${USER:-$(id -un)}"
   run_hook "Catppuccin"
-  grep -q 'plugin disable ssupt.audio-control' "$root/shim.log"
-  check "leaving the theme disables the custom audio widget" $?
-  # The regression: with `disable A || enable B`, B only ran when A failed, so
-  # this line never appeared while the disable succeeded.
-  grep -q 'plugin enable omarchy.audio' "$root/shim.log"
-  check "leaving the theme enables the stock audio widget" $?
-  grep -q 'plugin enable omarchy.bar' "$root/shim.log"
-  check "leaving the theme restores the stock bar" $?
-
+  check "leaving the theme takes the overlays out" \
+    "$(! grep -q "$me.edge-glow" "$live" && echo 0 || echo 1)"
+  if [[ -f "$root/home/.config/omarchy/shell-default.json" ]]; then
+    check "leaving the theme restores the stock layout" \
+      "$(jq -e --arg id "$me.paradise-bar" '(.bar.id // "") != $id' "$live" >/dev/null && echo 0 || echo 1)"
+  fi
+  run_hook "virtual-paradise"
+  check "entering the theme brings the overlays back" \
+    "$(jq -e --arg id "$me.window-death" '[.plugins[].id] | index($id)' "$live" >/dev/null && echo 0 || echo 1)"
+  check "entering the theme selects the Paradise bar again" \
+    "$(jq -e --arg id "$me.paradise-bar" '.bar.id == $id' "$live" >/dev/null && echo 0 || echo 1)"
+  check "a theme switch makes no omarchy plugin calls" \
+    "$(! grep -q 'plugin \(enable\|disable\)' "$root/shim.log" && echo 0 || echo 1)"
   run_hook "Tokyo Night"
-  grep -q 'plugin enable omarchy.audio' "$root/shim.log"
-  check "the restore path also runs for other themes" $?
+  check "the leaving path also runs for other themes" \
+    "$(! grep -q "$me.edge-glow" "$live" && echo 0 || echo 1)"
 
   # Data-loss regression: the user's fastfetch and GTK files must come back
   # after leaving the theme, instead of being deleted or left overwritten.
@@ -1100,7 +965,7 @@ if want tc9; then
         "$REPO_DIR/plugins" "$REPO_DIR/lib/theme-set-hook.sh" && echo 0 || echo 1)"
   check "an upgrade removes the old switcher and disables the timer" \
     "$(grep -q '"$LOCAL_BIN"/toggle_live_wallpaper.sh' "$REPO_DIR/install.sh" \
-      && grep -q 'disable --now paradise-wallpaper-rotate.timer' "$REPO_DIR/install.sh" \
+      && grep -q 'for timer in paradise-wallpaper-rotate' "$REPO_DIR/install.sh" \
       && echo 0 || echo 1)"
 fi
 
@@ -1390,22 +1255,6 @@ PY
   check "the custom palette records every role" $?
   check "the custom variant is recorded" \
     "$(grep -qx 'custom' "$home/.local/state/virtual-paradise/current_variant" && echo 0 || echo 1)"
-  check "the bar exposes the palette to its widgets" \
-    "$(grep -q 'palette.json' "$REPO_DIR/bars/island-bar/Bar.qml" \
-      && grep -q 'readonly property color accentColor' "$REPO_DIR/bars/island-bar/Bar.qml" \
-      && for w in clock cputemp weather microphone; do \
-           grep -q 'root.bar.accentColor' "$REPO_DIR/plugins/$w/BarWidget.qml" || exit 1; \
-         done; echo 0)"
-  check "the bar API forwards the palette to every widget" \
-    "$(grep -q 'property color accentColor' "$REPO_DIR/bars/island-bar/VpPluginBarApi.qml" \
-      && for role in secondary green warm pink hot paletteForeground; do \
-           grep -q "property color $role" "$REPO_DIR/bars/island-bar/VpPluginBarApi.qml" || exit 1; \
-           grep -q "api.$role = Qt.binding" "$REPO_DIR/bars/island-bar/Bar.qml" || exit 1; \
-         done; echo 0)"
-  check "the bar applies palette writes without a restart" \
-    "$(grep -q 'function applyPalette' "$REPO_DIR/bars/island-bar/Bar.qml" \
-      && grep -q 'if (value === root.paletteRaw) return' "$REPO_DIR/bars/island-bar/Bar.qml" \
-      && echo 0 || echo 1)"
 
   # The live path: the panel calls vp-palette.sh on every swatch click, so the
   # bar recolors from palette.json without waiting for the debounced theme files
@@ -1551,16 +1400,11 @@ PY
       "$home/.local/state/virtual-paradise/palette.json" || image_theme_rc=1
   fi
   check "palette can be derived from an image path" "$image_theme_rc"
-  check "the bar watches palette writes instead of polling" \
-    "$(grep -q 'id: paletteView' "$REPO_DIR/bars/island-bar/Bar.qml" \
-      && ! grep -q 'paletteView.reload' "$REPO_DIR/bars/island-bar/Bar.qml" \
-      && echo 0 || echo 1)"
   check "both palette writers notify the in-place watcher" \
     "$(grep -q 'printf .%s. .\$payload. >\"\$STATE_DIR/palette.json\"' "$REPO_DIR/bin/theme-switcher.sh" \
       && grep -q 'handle.write(payload)' "$REPO_DIR/bin/vp-palette.sh" && echo 0 || echo 1)"
   check "palette readers share the writer lock" \
-    "$(for f in vp-theme.sh vp-terminal-palette.sh vp-wallpaper-tint.sh \
-                vp-login-art.sh vp-plymouth-art.sh; do \
+    "$(for f in vp-theme.sh vp-terminal-palette.sh vp-wallpaper-tint.sh; do \
          grep -q 'flock -s' "$REPO_DIR/bin/$f" || exit 1; \
        done; echo 0)"
 
@@ -1706,7 +1550,7 @@ EOF
   check "the window rules load before hyprmoncfg's rules (rules line ${rules_line:-none}, hyprmoncfg line ${moncfg_line:-none})" \
     "$([[ -n $rules_line && -n $moncfg_line && $rules_line -lt $moncfg_line ]] && echo 0 || echo 1)"
   check "the window rules are still installed" \
-    "$(grep -q 'o.window({ initial_title = "Voxtype Config"' "$installed_hyprland" && echo 0 || echo 1)"
+    "$(grep -q 'o.window({ class = "org.gnome.Nautilus", title = "File Operation Progress" }' "$installed_hyprland" && echo 0 || echo 1)"
   check "the block is refreshed, so the retired Btop rules are gone" \
     "$(grep -q 'Btop Monitor' "$installed_hyprland" && echo 1 || echo 0)"
   check "the rule block is installed exactly once" \
@@ -1741,8 +1585,6 @@ if want tc14; then
     "$(grep -q 'omarchy_export_env' "$REPO_DIR/uninstall.sh" && echo 0 || echo 1)"
   check "the installer hands OMARCHY_PATH to the user commands" \
     "$(grep -q 'OMARCHY_PATH="\$OMARCHY_PATH"' "$REPO_DIR/lib/install-helpers.sh" && echo 0 || echo 1)"
-  check "the plugin updater resolves OMARCHY_PATH for the timer" \
-    "$(grep -q 'omarchy-env.sh' "$REPO_DIR/bin/update-plugins.sh" && echo 0 || echo 1)"
 
   # sudo resets the Hyprland instance and the session bus as well: without
   # them `hyprctl reload` cannot find the compositor and the theme's Hyprland
@@ -2069,7 +1911,7 @@ if want tc16; then
       && grep -q 'keepLoaded' "$REPO_DIR/plugins/window-death/manifest.json" && echo 0 || echo 1)"
   check "the installer retires the old death daemon" \
     "$(! grep -q 'vp_death_daemon.sh' "$REPO_DIR/hypr/autostart.lua" \
-      && grep -q 'vp_death_daemon.qml' "$REPO_DIR/lib/step-plugins.sh" \
+      && grep -q 'vp_death_daemon.qml' "$REPO_DIR/install.sh" \
       && [[ ! -e "$REPO_DIR/bin/vp_death_daemon.qml" ]] \
       && ! grep -q 'vp_death_daemon' "$REPO_DIR/bin/window_death.sh" && echo 0 || echo 1)"
   # The first beat's payload names a file that is never written; binding the
@@ -2129,12 +1971,6 @@ if want tc16; then
     "$([[ -n $old_key && -n $new_key && $old_key != "$new_key" ]] && echo 0 || echo 1)" \
     "old=${old_key:-none} new=${new_key:-none}"
 
-  # The plugin state is read once, and only the difference is applied: about
-  # thirty no-op `omarchy plugin` calls were three seconds of every login.
-  check "the theme-set hook reads the plugin state once" \
-    "$(grep -q 'omarchy plugin list --json' "$REPO_DIR/lib/theme-set-hook.sh" && echo 0 || echo 1)"
-  check "the theme-set hook skips plugins that are already in place" \
-    "$(grep -q '_plugin_state_of' "$REPO_DIR/lib/theme-set-hook.sh" && echo 0 || echo 1)"
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -2332,127 +2168,91 @@ EOF
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TC-18  Post-update repair hook.
+# TC-18  Upgrade from 2.x: what the old release left is retired, nothing else.
 #
-# `omarchy update` can leave the first-party bar half-copied or missing. The
-# hook must repair it from the user-owned copy when it can, and otherwise leave
-# shell.json alone and let Omarchy's activeBarId fall back to the stock bar.
+# 2.x cloned eleven external plugins, forked ten of Omarchy's widgets (its own
+# lock screen among them) and switched the stock ones off in shell.json. Left
+# as it was, an upgraded machine would keep `omarchy.lock` in
+# disabledPlugins and lose its lock screen with the fork gone. The upgrade
+# removes exactly the theme's old plugins and state; a plugin the user added
+# (a symlinked one included) and a stock plugin the user disabled stay.
 # ─────────────────────────────────────────────────────────────────────────────
 if want tc18; then
-  section "TC-18  Post-update repair hook"
+  section "TC-18  Upgrade from 2.x"
 
   root="$(new_sandbox tc18)"
-  cfg="$root/home/.config/omarchy"
-  data="$root/home/.local/share/virtual-paradise"
-  state="$root/home/.local/state/virtual-paradise"
-  plugins="$root/plugins"
-  bar="$plugins/tester.island-bar"
-  mkdir -p "$cfg" "$data/island-bar" "$state" "$plugins" "$root/bin"
-
-  cat >"$cfg/shell.json" <<'EOF'
-{
-  "bar": {
-    "id": "tester.island-bar",
-    "layout": { "left": [], "center": [], "right": [] }
-  }
-}
-EOF
-  shell_before="$(md5sum "$cfg/shell.json" | cut -d' ' -f1)"
-
-  cat >"$data/island-bar/manifest.json" <<'EOF'
-{"schemaVersion":1,"id":"tester.island-bar","kinds":["bar"],"entryPoints":{"bar":"Bar.qml"}}
-EOF
-  printf '// repaired bar\n' >"$data/island-bar/Bar.qml"
-  printf 'Bar.qml\nmanifest.json\n' >"$data/island-bar/.paradise-files"
-
-  # The first-party copy is present but broken: the manifest is valid and the
-  # entry file is missing. This is the half-copied state an update can leave.
-  mkdir -p "$bar"
-  cp "$data/island-bar/manifest.json" "$bar/manifest.json"
-  printf 'Bar.qml\nmanifest.json\n' >"$bar/.paradise-files"
-
-  # A sudo that actually runs the command (with -n stripped), so the repair path
-  # is exercised without touching the real /usr/share.
-  cat >"$root/bin/sudo" <<'EOF'
-#!/usr/bin/env bash
-[[ ${1:-} == -n ]] && shift
-exec "$@"
-EOF
-  chmod +x "$root/bin/sudo"
-
-  cat >"$root/bin/omarchy" <<'EOF'
-#!/usr/bin/env bash
-printf '%s\n' "$*" >>"${SHIM_LOG:-/dev/null}"
-if [[ ${1:-} == plugin && ${2:-} == list && ${3:-} == --json ]]; then
-  printf '[]\n'
-  exit 0
-fi
-exit 0
-EOF
-  chmod +x "$root/bin/omarchy"
-
-  for tool in omarchy-shell hyprctl notify-send; do
-    cat >"$root/bin/$tool" <<'EOF'
-#!/usr/bin/env bash
-printf '%s\n' "$*" >>"${SHIM_LOG:-/dev/null}"
-exit 0
-EOF
-    chmod +x "$root/bin/$tool"
+  build_shims "$root/bin"
+  H="$root/home"
+  P="$H/.config/omarchy/plugins"
+  S="$H/.local/state/virtual-paradise"
+  D="$H/.local/share/virtual-paradise"
+  mkdir -p "$P" "$S/overrides-backup" "$D/island-bar" "$H/.config/omarchy/hooks/post-update.d"
+  for id in "$USER.lock" "$USER.clock" "$USER.network" "$USER.island-bar" \
+            ssupt.audio-control io.github.woogy7.vitals io.github.erikburdett.wavebar; do
+    mkdir -p "$P/$id" && printf '{"id":"%s"}\n' "$id" >"$P/$id/manifest.json"
   done
-
-  run_post_update() {
-    ( PATH="$root/bin:$PATH" \
-      HOME="$root/home" \
-      XDG_CONFIG_HOME="$root/home/.config" \
-      XDG_DATA_HOME="$root/home/.local/share" \
-      XDG_STATE_HOME="$root/home/.local/state" \
-      USER=tester \
-      PARADISE_FIRST_PARTY_DIR="$plugins" \
-      SHIM_LOG="$root/hook.log" \
-      bash "$REPO_DIR/lib/post-update-hook.sh" >"$root/hook.out" 2>&1 )
-  }
-
-  : >"$root/hook.log"
-  run_post_update
-  check "post-update hook exits cleanly" $?
-  check "post-update hook repairs a broken island bar" \
-    "$([[ -f $bar/Bar.qml ]] && echo 0 || echo 1)"
-  check "the repaired bar has the expected entry point" \
-    "$(grep -qx '// repaired bar' "$bar/Bar.qml" && echo 0 || echo 1)"
-  check "the repair enables the first-party bar" \
-    "$(grep -q 'plugin enable tester.island-bar' "$root/hook.log" && echo 0 || echo 1)"
-  check "the repair does not rewrite shell.json" \
-    "$([[ $(md5sum "$cfg/shell.json" | cut -d' ' -f1) == "$shell_before" ]] && echo 0 || echo 1)"
-  check "the repaired bar is no longer in fallback" \
-    "$([[ ! -f $state/bar-missing ]] && echo 0 || echo 1)"
-
-  # Now the repair is impossible: no usable sudo. The hook must still exit 0,
-  # leave the broken copy for the host fallback, and not touch shell.json.
-  rm -f "$bar/Bar.qml"
-  cat >"$root/bin/sudo" <<'EOF'
-#!/usr/bin/env bash
-exit 1
+  mkdir -p "$P/$USER.myplugin" "$root/elsewhere/panel"
+  printf '{"id":"%s.myplugin"}\n' "$USER" >"$P/$USER.myplugin/manifest.json"
+  ln -s "$root/elsewhere/panel" "$P/superwhisper-panel"
+  : >"$S/overrides.state"; : >"$S/plugin-versions.lock"
+  : >"$H/.config/omarchy/hooks/post-update.d/virtual-paradise.sh"
+  # The live state of a 2.x machine: its layout, the fork lock, the stock
+  # lock disabled, and one stock plugin the user turned off themselves.
+  cat >"$H/.config/omarchy/shell.json" <<EOF
+{"bar":{"id":"$USER.island-bar","position":"top","transparent":true,
+  "layout":{"left":[{"id":"$USER.menu"},{"id":"io.github.tyrichards.workspaces-jap"}],
+            "center":[{"id":"$USER.clock"},{"id":"io.github.woogy7.vitals"}],
+            "right":[{"id":"omarchy.tray"},{"id":"ssupt.audio-control"},{"id":"$USER.tools"}]}},
+ "plugins":[{"id":"$USER.edge-glow"},{"id":"$USER.lock"},{"id":"$USER.window-death"}],
+ "disabledPlugins":["omarchy.lock","omarchy.audio","omarchy.bluetooth","omarchy.dock"],
+ "cloneSourceRestores":["$USER.lock","ssupt.audio-control"],"version":1}
 EOF
-  chmod +x "$root/bin/sudo"
-  : >"$root/hook.log"
-  run_post_update
-  check "post-update hook survives an unrepairable bar" $?
-  check "the broken bar is left for the host fallback" \
-    "$([[ ! -f $bar/Bar.qml ]] && echo 0 || echo 1)"
-  check "fallback does not rewrite shell.json" \
-    "$([[ $(md5sum "$cfg/shell.json" | cut -d' ' -f1) == "$shell_before" ]] && echo 0 || echo 1)"
-  check "fallback records a notice once" \
-    "$([[ -f $state/bar-missing ]] && echo 0 || echo 1)"
-  check "fallback does not force-enable the broken bar" \
-    "$(grep -q 'plugin enable tester.island-bar' "$root/hook.log" && echo 1 || echo 0)"
+  cp /dev/null "$root/shim.log"
+
+  run_installer "$root"
+  check "the upgrade install exits 0" $?
+  live="$H/.config/omarchy/shell.json"
+
+  left=""
+  for id in "$USER.lock" "$USER.clock" "$USER.network" "$USER.island-bar" \
+            ssupt.audio-control io.github.woogy7.vitals io.github.erikburdett.wavebar; do
+    [[ -e $P/$id ]] && left="$left $id"
+  done
+  check "the old forks and external plugins are removed" "$([[ -z $left ]] && echo 0 || echo 1)" "left:$left"
+  check "a plugin the user added stays" \
+    "$([[ -f $P/$USER.myplugin/manifest.json && -L $P/superwhisper-panel && -d $root/elsewhere/panel ]] && echo 0 || echo 1)"
+  check "the stock lock screen is enabled again" \
+    "$(jq -e '(.disabledPlugins // []) | index("omarchy.lock") | not' "$live" >/dev/null && echo 0 || echo 1)"
+  check "a stock plugin the user disabled stays disabled" \
+    "$(jq -e '.disabledPlugins | index("omarchy.dock")' "$live" >/dev/null && echo 0 || echo 1)"
+  check "no retired plugin is named anywhere in shell.json" \
+    "$(! grep -qE "$USER\\.(lock|clock|menu|island-bar)\"|ssupt\\.|woogy7|tyrichards" "$live" && echo 0 || echo 1)" \
+    "$(cat "$live")"
+  # The old layout's widgets are gone, so it is the old theme's, not the
+  # user's: the 3.0 layout replaces it.
+  check "the 3.0 layout replaces the 2.x one" \
+    "$(jq -e --arg id "$USER.paradise-bar" '.bar.id == $id and ([.bar.layout.right[].id] | index("omarchy.network"))' \
+         "$live" >/dev/null && echo 0 || echo 1)"
+  check "the overlays are listed once" \
+    "$(jq -e --arg id "$USER.edge-glow" '[.plugins[] | select(.id == $id)] | length == 1' "$live" >/dev/null \
+      && echo 0 || echo 1)"
+  check "2.x's override, pin and repair state is removed" \
+    "$([[ ! -e $S/overrides.state && ! -e $S/plugin-versions.lock && ! -e $S/overrides-backup \
+        && ! -e $D/island-bar && ! -e $H/.config/omarchy/hooks/post-update.d/virtual-paradise.sh ]] \
+      && echo 0 || echo 1)"
+
+  snapshot="$(jq -S -c . "$live")"
+  run_installer "$root"
+  check "a second install leaves shell.json as it was" \
+    "$([[ "$(jq -S -c . "$live")" == "$snapshot" ]] && echo 0 || echo 1)"
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
 # TC-19  Stability guards.
 #
-# The stock tray is not patched, unit conditions live in [Unit], a stale-socket
-# cleanup is a success, and the theme hook falls back to the stock widget when a
-# replacement plugin is not installed.
+# The stock tray is not patched; the theme hook never fails a theme switch,
+# even without its installed layout rules, and never rewrites a shell.json it
+# cannot read (a broken file is the user's to fix, not ours to replace).
 # ─────────────────────────────────────────────────────────────────────────────
 if want tc19; then
   section "TC-19  Stability guards"
@@ -2462,318 +2262,30 @@ if want tc19; then
   check "uninstall.sh has no system tray patch" \
     "$(grep -q 'Tray\.qml' "$REPO_DIR/uninstall.sh" && echo 1 || echo 0)"
 
-  for unit in paradise-plugin-check.service paradise-audio-watchdog.service; do
-    condition_section="$(grep -qx unit < <(awk '
-      /^\[Unit\]/{s="unit"}
-      /^\[Service\]/{s="service"}
-      /^ConditionPathExists=/{print s}
-    ' "$REPO_DIR/systemd/$unit") && echo 0 || echo 1)"
-    check "$unit keeps ConditionPathExists in [Unit]" "$condition_section"
-  done
-
-  check "the audio watchdog treats stale-socket cleanup as success" \
-    "$(grep -q 'exit 0' < <(grep -A4 'no daemon process found' "$REPO_DIR/bin/audio-backend-watchdog.sh") \
-      && echo 0 || echo 1)"
-
-  # A socket nobody listens on (left by a crashed daemon of an older build)
-  # must be removed without killing the daemon that is running now.
-  wd="$(new_sandbox tc19-watchdog)"
-  wd_plugin="$wd/cfg/omarchy/plugins/ssupt.audio-control"
-  mkdir -p "$wd_plugin/bin" "$wd/run/omarchy-audio-control"
-  printf '#!/bin/sh\n' >"$wd_plugin/bin/omarchy-audio-service"
-  chmod +x "$wd_plugin/bin/omarchy-audio-service"
-  python3 -c 'import socket,sys; s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.close()' \
-    "$wd/run/omarchy-audio-control/backend-oldbuild.sock"
-  # The watchdog matches the exact command line, so the stand-in daemon is a
-  # `cat` (no arguments of its own) renamed to it, kept alive by a pipe.
-  ( sleep 10 | bash -c 'exec -a "$1 --plugin-daemon" cat' _ "$wd_plugin/bin/omarchy-audio-service" ) &
-  wd_group=$!
-  sleep 0.5
-  wd_daemon="$(pgrep -f "^$wd_plugin/bin/omarchy-audio-service --plugin-daemon$" | head -n 1)"
-  XDG_CONFIG_HOME="$wd/cfg" XDG_RUNTIME_DIR="$wd/run" \
-    bash "$REPO_DIR/bin/audio-backend-watchdog.sh" >/dev/null 2>&1
-  check "the watchdog removes a stale socket" \
-    "$([[ ! -e "$wd/run/omarchy-audio-control/backend-oldbuild.sock" ]] && echo 0 || echo 1)"
-  check "a stale socket does not get the live daemon killed" \
-    "$([[ -n $wd_daemon ]] && kill -0 "$wd_daemon" 2>/dev/null && echo 0 || echo 1)"
-  [[ -n $wd_daemon ]] && kill "$wd_daemon" 2>/dev/null
-  wait "$wd_group" 2>/dev/null
-
-  # Theme-hook fallback: the replacement plugin is not installed, so the stock
-  # audio widget must stay enabled. The old hook disabled it unconditionally,
-  # which is how leaving the theme produced a bar with no audio widget.
   root="$(new_sandbox tc19)"
+  build_shims "$root/bin"
   cfg="$root/home/.config"
-  data="$root/home/.local/share/virtual-paradise"
-  mkdir -p "$cfg" "$data" "$root/bin"
-  cat >"$root/bin/omarchy" <<'EOF'
-#!/usr/bin/env bash
-printf '%s\n' "$*" >>"${SHIM_LOG:-/dev/null}"
-if [[ ${1:-} == plugin && ${2:-} == list && ${3:-} == --json ]]; then
-  cat "${PLUGIN_STATE_FILE:-/dev/null}" 2>/dev/null || printf '[]\n'
-  exit 0
-fi
-exit 0
-EOF
-  chmod +x "$root/bin/omarchy"
-  cat >"$root/bin/pkill" <<'EOF'
-#!/usr/bin/env bash
-exit 0
-EOF
-  chmod +x "$root/bin/pkill"
-  cat >"$root/bin/pgrep" <<'EOF'
-#!/usr/bin/env bash
-exit 1
-EOF
-  chmod +x "$root/bin/pgrep"
-  cat >"$data/plugin-overrides.sh" <<'EOF'
-po_apply_all() { printf 'apply\n' >>"${VP_TEST_LOG:-/dev/null}"; }
-po_revert_all() { printf 'revert\n' >>"${VP_TEST_LOG:-/dev/null}"; }
-EOF
+  mkdir -p "$cfg/omarchy"
+  run_hook19() {
+    ( PATH="$root/bin:$PATH" HOME="$root/home" XDG_CONFIG_HOME="$cfg" \
+      XDG_DATA_HOME="$root/home/.local/share" XDG_STATE_HOME="$root/home/.local/state" \
+      SHIM_LOG="$root/shim.log" bash "$REPO_DIR/lib/theme-set-hook.sh" "$1" >/dev/null 2>&1 )
+  }
 
-  : >"$root/hook.log"
-  : >"$root/layer.log"
-  # The stock background service is off and a stale fork copy is on (the state
-  # an older install leaves behind): the hook must put the stock one back and
-  # disable the leftover, which kept a second IPC handler on "background".
-  printf '[{"id":"omarchy.audio","enabled":false},{"id":"omarchy.bluetooth","enabled":false},{"id":"omarchy.bar","enabled":false},{"id":"omarchy.background","enabled":false},{"id":"tester.background","enabled":true}]\n' \
-    >"$root/plugin-state.json"
-  ( PATH="$root/bin:$PATH" HOME="$root/home" XDG_CONFIG_HOME="$cfg" \
-    XDG_DATA_HOME="$root/home/.local/share" XDG_STATE_HOME="$root/home/.local/state" \
-    USER=tester SHIM_LOG="$root/hook.log" VP_TEST_LOG="$root/layer.log" \
-    PLUGIN_STATE_FILE="$root/plugin-state.json" \
-    bash "$REPO_DIR/lib/theme-set-hook.sh" virtual-paradise >/dev/null 2>&1 )
-  check "theme hook entering applies the tracked override layer" \
-    "$(grep -qx apply "$root/layer.log" 2>/dev/null && echo 0 || echo 1)"
-  check "theme hook entering keeps the stock audio widget" \
-    "$(grep -q 'plugin enable omarchy.audio' "$root/hook.log" && echo 0 || echo 1)"
-  check "theme hook entering does not disable the stock audio widget" \
-    "$(grep -q 'plugin disable omarchy.audio' "$root/hook.log" && echo 1 || echo 0)"
-  check "theme hook entering does not enable a missing replacement" \
-    "$(grep -q 'plugin enable ssupt.audio-control' "$root/hook.log" && echo 1 || echo 0)"
-  check "theme hook entering restores the stock background service" \
-    "$(grep -q 'plugin enable omarchy.background' "$root/hook.log" \
-      && grep -q 'plugin disable tester.background' "$root/hook.log" && echo 0 || echo 1)"
+  # No installed shell-layout.sh: the layout steps are no-ops.
+  run_hook19 virtual-paradise
+  check "the hook succeeds without its installed layout rules" $?
+  run_hook19 catppuccin
+  check "leaving succeeds without its installed layout rules" $?
 
-  : >"$root/hook.log"
-  # Leaving does the same in reverse for a stale copy: the stock service stays
-  # the one renderer.
-  printf '[{"id":"omarchy.audio","enabled":false},{"id":"omarchy.bluetooth","enabled":false},{"id":"omarchy.bar","enabled":false},{"id":"omarchy.background","enabled":false},{"id":"tester.background","enabled":true}]\n' \
-    >"$root/plugin-state.json"
-  ( PATH="$root/bin:$PATH" HOME="$root/home" XDG_CONFIG_HOME="$cfg" \
-    XDG_DATA_HOME="$root/home/.local/share" XDG_STATE_HOME="$root/home/.local/state" \
-    USER=tester SHIM_LOG="$root/hook.log" VP_TEST_LOG="$root/layer.log" \
-    PLUGIN_STATE_FILE="$root/plugin-state.json" \
-    bash "$REPO_DIR/lib/theme-set-hook.sh" catppuccin >/dev/null 2>&1 )
-  check "theme hook leaving reverts the tracked override layer" \
-    "$(grep -qx revert "$root/layer.log" 2>/dev/null && echo 0 || echo 1)"
-  check "theme hook leaving enables the stock audio widget" \
-    "$(grep -q 'plugin enable omarchy.audio' "$root/hook.log" && echo 0 || echo 1)"
-  check "theme hook leaving keeps the stock background service" \
-    "$(grep -q 'plugin enable omarchy.background' "$root/hook.log" \
-      && grep -q 'plugin disable tester.background' "$root/hook.log" && echo 0 || echo 1)"
-fi
-
-# ─────────────────────────────────────────────────────────────────────────────
-# TC-20  Hover glow.
-#
-# The per-widget halo is an opt-out effect: it follows the bar's gap-effects
-# switch, hides while a widget is being dragged, and can be disabled on its own
-# from shell.json. It must not depend on a new plugin or a package-owned file.
-# ─────────────────────────────────────────────────────────────────────────────
-if want tc20; then
-  section "TC-20  Hover glow"
-
-  glow="$REPO_DIR/bars/island-bar/HoverGlow.qml"
-  check "HoverGlow.qml ships with the island bar" \
-    "$([[ -f $glow ]] && echo 0 || echo 1)"
-  check "the hover glow is a shape-following ramp halo" \
-    "$(grep -q 'import QtQuick.Effects' "$glow" \
-      && grep -q 'RectangularShadow' "$glow" && grep -q 'blur:' "$glow" \
-      && grep -q 'root.accent' "$glow" \
-      && grep -q 'Color.accent !== undefined' "$glow" && echo 0 || echo 1)"
-  check "the hover glow fades instead of popping" \
-    "$(grep -q 'Behavior on opacity' "$glow" && echo 0 || echo 1)"
-  check "ModuleSlot instantiates the hover glow" \
-    "$(grep -q 'HoverGlow {' "$REPO_DIR/bars/island-bar/Bar.qml" && echo 0 || echo 1)"
-  check "the hover glow hides while a widget is dragged" \
-    "$(grep -q '!slot.dragSource' "$REPO_DIR/bars/island-bar/Bar.qml" && echo 0 || echo 1)"
-  check "the hover glow follows the bar effects switch" \
-    "$(grep -q 'hoverEffectsEnabled: islandsEnabled && gapEffects && hoverGlow' \
-      "$REPO_DIR/bars/island-bar/Bar.qml" && echo 0 || echo 1)"
-  check "the hover glow defaults off" \
-    "$(grep -q 'property bool hoverGlow: false' "$REPO_DIR/bars/island-bar/Bar.qml" \
-      && echo 0 || echo 1)"
-  check "the hover glow is opt-in from shell.json" \
-    "$(grep -q 'config.hoverGlow === true' "$REPO_DIR/bars/island-bar/Bar.qml" \
-      && echo 0 || echo 1)"
-fi
-
-# ─────────────────────────────────────────────────────────────────────────────
-# TC-21  Island chrome and gap effects.
-#
-# The bar reads as three floating pills, not one outlined plate: the hex layer
-# is an underlay with no fill or border, the islands carry the only rims, the
-# gap effect is a fixed comet stream, and the centre gets the focal treatment.
-# ─────────────────────────────────────────────────────────────────────────────
-if want tc21; then
-  section "TC-21  Island chrome and gap effects"
-
-  neon="$REPO_DIR/bars/island-bar/NeonBackdrop.qml"
-  island="$REPO_DIR/bars/island-bar/IslandBackdrop.qml"
-  gap="$REPO_DIR/bars/island-bar/GapGlow.qml"
-  bar="$REPO_DIR/bars/island-bar/Bar.qml"
-
-  check "the hex layer is an underlay, not a second plate" \
-    "$(grep -q 'patternOpacity' "$neon" \
-      && ! grep -q 'border.width' "$neon" \
-      && ! grep -q 'Qt.rgba(root.base' "$neon" && echo 0 || echo 1)"
-  # A full lattice repaint is ~15ms - the whole frame budget - so the drift
-  # stuttered. The pattern is painted once and blitted at the drift offset.
-  check "the hex drift moves a lattice painted once" \
-    "$(grep -q 'x: -root.phase' "$neon" \
-      && grep -q 'onClockTickChanged' "$neon" \
-      && ! grep -q 'onPhaseChanged' "$neon" && echo 0 || echo 1)"
-  check "the islands carry a glass gradient and a focal accent bloom" \
-    "$(grep -q 'gradient: Gradient' "$island" \
-      && grep -q 'glowStrength' "$island" \
-      && grep -q 'Qt.lighter(root.base' "$island" && echo 0 || echo 1)"
-  check "island width changes ease instead of snapping" \
-    "$(grep -q 'animateWidth' "$island" \
-      && grep -q 'Behavior on width' "$island" && echo 0 || echo 1)"
-  check "the gap effect is a bar-independent comet stream" \
-    "$(grep -q 'cometSpacing' "$gap" \
-      && grep -q 'cometOffset = (cometOffset + cometSpeed \* tickSeconds) % cometSpacing' "$gap" \
-      && ! grep -q 'Canvas {' "$gap" \
-      && ! grep -q 'Date.now()' "$gap" && echo 0 || echo 1)"
-  check "the centre island is the focal surface" \
-    "$(grep -q 'glowStrength: 0.20' "$bar" \
-      && grep -q 'animateWidth: true' "$bar" && echo 0 || echo 1)"
-  check "turning off the effects freezes the hex drift" \
-    "$(grep -q 'animated: root.gapEffects' "$bar" && echo 0 || echo 1)"
-  check "the bar gives the islands a wider gutter" \
-    "$(grep -q 'readonly property int islandPad: Style.space(8)' "$bar" \
-      && grep -q 'spacing: Style.space(5)' "$bar" && echo 0 || echo 1)"
-  check "the hover halo stays inside the island" \
-    "$(grep -q 'Keep the halo inside the island' "$bar" \
-      && grep -q 'radius: Math.min(width, height) / 2' "$bar" && echo 0 || echo 1)"
-  # The tray drawer grows the right island's row; anchored to the outer edge
-  # the row grows into the gap and the other icons stay put, instead of the
-  # whole row sliding while the host width animation catches up.
-  check "the right island row is anchored to the outer edge" \
-    "$(grep -q 'anchors.right: parent.right' < <(grep -A10 'id: rightModules$' "$bar") \
-      && ! grep -q 'x: root.islandPad' < <(grep -A10 'id: rightModules$' "$bar") \
-      && echo 0 || echo 1)"
-fi
-
-# ─────────────────────────────────────────────────────────────────────────────
-# TC-22  Rotating gradient chrome.
-#
-# The bar rim, the centre bloom and the Super+Space menu border all ride the
-# same slow spin and the same window-gradient token, so the chrome matches the
-# compositor's window borders. The menu hook must stay guarded: it reaches
-# into a package-owned plugin from the first-party bar, and an upstream rename
-# has to disable the effect, not break the menu.
-# ─────────────────────────────────────────────────────────────────────────────
-if want tc22; then
-  section "TC-22  Rotating gradient chrome"
-
-  island="$REPO_DIR/bars/island-bar/IslandBackdrop.qml"
-  ramp="$REPO_DIR/bars/island-bar/RimRamp.qml"
-  bar="$REPO_DIR/bars/island-bar/Bar.qml"
-
-  check "the shared ramp rides the window gradient token" \
-    "$(grep -q 'Border.surfaceSpec("hyprland", "active-border"' "$ramp" \
-      && echo 0 || echo 1)"
-  check "the rim angle turns slowly and linearly on the bar clock" \
-    "$(grep -q 'property real rimAngle' "$bar" \
-      && grep -q 'root.rimAngle = (root.rimAngle + 24 \* root.frameSeconds) % 360' "$bar" \
-      && ! grep -q 'NumberAnimation on rimAngle' "$bar" && echo 0 || echo 1)"
-  check "every island follows the bar rim angle" \
-    "$([[ $(grep -c 'rimAngle: root.rimAngle' "$bar") -eq 6 ]] && echo 0 || echo 1)"
-  check "the centre bloom samples the rim ramp" \
-    "$(grep -q 'ramp.colorAt' "$island" && echo 0 || echo 1)"
-  check "every panel border rides the same spin" \
-    "$(grep -q 'function applyPanelRims' "$bar" \
-      && grep -q 'panelLoaders' "$bar" \
-      && grep -q 'running: root.anyPanelOpen' "$bar" && echo 0 || echo 1)"
-  check "the panel hook fails soft on a missing property" \
-    "$(grep -q '!("borderSpec" in item)' "$bar" \
-      && grep -q '!spec.gradient.enabled' "$bar" && echo 0 || echo 1)"
-fi
-
-# ─────────────────────────────────────────────────────────────────────────────
-# TC-23  Hover chrome.
-#
-# The hover effect is a miniature window: a rotating gradient rim, a bloom
-# sampled from the shared ramp and a hex shimmer inside the pill. The chrome
-# is created by a Loader only while the halo is visible, and the bar passes
-# its own rim angle so the hover rim joins the same spin as the islands.
-# ─────────────────────────────────────────────────────────────────────────────
-if want tc23; then
-  section "TC-23  Hover chrome"
-
-  glow="$REPO_DIR/bars/island-bar/HoverGlow.qml"
-  bar="$REPO_DIR/bars/island-bar/Bar.qml"
-  ramp="$REPO_DIR/bars/island-bar/RimRamp.qml"
-
-  check "RimRamp.qml ships with the island bar" \
-    "$([[ -f $ramp ]] && echo 0 || echo 1)"
-  check "the hover rim rides the shared ramp and the bar angle" \
-    "$(grep -q 'RimRamp {' "$glow" \
-      && grep -q 'angle: root.barAngle' "$glow" \
-      && grep -q 'colors: ramp.colors' "$glow" && echo 0 || echo 1)"
-  check "the hover bloom samples the ramp" \
-    "$(grep -q 'ramp.colorAt' "$glow" && echo 0 || echo 1)"
-  check "the hover pill carries a clipped hex shimmer" \
-    "$(grep -q 'ctx.clip()' "$glow" \
-      && grep -q 'ctx.arcTo' "$glow" \
-      && grep -q 'hexW' "$glow" && echo 0 || echo 1)"
-  check "the chrome only exists while the halo is visible" \
-    "$(grep -q 'active: root.active || root.opacity > 0' "$glow" \
-      && grep -q 'sourceComponent: chrome' "$glow" && echo 0 || echo 1)"
-  check "the bar feeds its rim angle into the hover chrome" \
-    "$(grep -q 'barAngle: root.rimAngle' "$bar" && echo 0 || echo 1)"
-fi
-
-# ─────────────────────────────────────────────────────────────────────────────
-# TC-24  Bar border chrome.
-#
-# The bar border has to read as its own thing next to the hover chrome: one
-# scanner spark orbiting the whole bar, an inner hairline and a faint ramp
-# aura on every island. The empty omarchy.spacer must not come back into the
-# centre layout, where it showed up as a hoverable hole.
-# ─────────────────────────────────────────────────────────────────────────────
-if want tc24; then
-  section "TC-24  Bar border chrome"
-
-  bar="$REPO_DIR/bars/island-bar/Bar.qml"
-  island="$REPO_DIR/bars/island-bar/IslandBackdrop.qml"
-  light="$REPO_DIR/bars/island-bar/RimLight.qml"
-  shell="$REPO_DIR/shell/shell.json"
-
-  check "RimLight.qml ships with the island bar" \
-    "$([[ -f $light ]] && echo 0 || echo 1)"
-  check "the bar border runs a scanner spark" \
-    "$(grep -q 'RimLight {' "$bar" \
-      && grep -q 'lightEnabled: root.islandsEnabled && root.gapEffects' "$bar" \
-      && grep -q 'sparkSpeed' "$light" && echo 0 || echo 1)"
-  check "the scanner walks the rounded-rect perimeter" \
-    "$(grep -q 'function rimPoint' "$light" \
-      && grep -q 'total: 2 \* sx + 2 \* sy + 4 \* arc' "$light" && echo 0 || echo 1)"
-  check "the islands carry an inner hairline and a ramp aura" \
-    "$(grep -q 'Inner hairline' "$island" \
-      && grep -q 'glowStrength' "$island" \
-      && grep -q 'glowStrength: 0.10' "$bar" \
-      && grep -q 'glowStrength: 0.20' "$bar" && echo 0 || echo 1)"
-  check "the bar rim is a two-pixel gradient line with a ramp hairline" \
-    "$(grep -q 'widths: { top: 2' "$island" \
-      && grep -q 'ramp.colorAt' "$island" && echo 0 || echo 1)"
-  check "one spark orbits the whole bar" \
-    "$(grep -q 'sparkOffset = (sparkOffset + sparkSpeed \* tickSeconds) % loop.total' "$light" \
-      && ! grep -q 'spark < 2' "$light" && echo 0 || echo 1)"
-  check "the empty omarchy.spacer is gone from the centre layout" \
-    "$(grep -q 'omarchy.spacer' "$shell" && echo 1 || echo 0)"
+  mkdir -p "$root/home/.local/share/virtual-paradise"
+  cp "$REPO_DIR/lib/shell-layout.sh" "$REPO_DIR/lib/lock.sh" "$root/home/.local/share/virtual-paradise/"
+  printf '{ "bar": { broken\n' >"$cfg/omarchy/shell.json"
+  cp "$cfg/omarchy/shell.json" "$root/broken.json"
+  run_hook19 virtual-paradise
+  check "the hook succeeds on an unreadable shell.json" $?
+  check "an unreadable shell.json is left as it was" \
+    "$(cmp -s "$root/broken.json" "$cfg/omarchy/shell.json" && echo 0 || echo 1)"
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -2914,7 +2426,7 @@ if want tc27; then
       && ! grep -qF 'resolvedUrl("cursor_track.py")' "$spot" && echo 0 || echo 1)"
   check "the pointer glow is retired, and removed on upgrade" \
     "$([[ ! -e "$REPO_DIR/plugins/cursor-glow" ]] \
-      && grep -q 'background cursor-glow; do' "$REPO_DIR/lib/step-plugins.sh" && echo 0 || echo 1)"
+      && grep -q ' cursor-glow ' "$REPO_DIR/lib/shell-layout.sh" && echo 0 || echo 1)"
   check "the server takes the socket only when it is free" \
     "$(grep -q 'probe.connect' "$pub" \
       && grep -q 'os.unlink' "$pub" && echo 0 || echo 1)"
@@ -3074,321 +2586,78 @@ fi
 # ─────────────────────────────────────────────────────────────────────────────
 # TC-28  Fork drift and the documented tree.
 #
-# Nine plugins under plugins/ are forks of omarchy.* first-party plugins, and
-# upstream fixes do not reach a fork on their own (the background fork was
-# missing the black-desktop workaround). check-upstream-drift.py records the
-# upstream hashes and reports what changed; the fixture has to cover every
-# fork, and the tool has to notice a change. The README tree must also name
-# every top-level directory, or the map of the repo drifts from the repo.
+# The Paradise bar is a fork of omarchy.bar, and upstream fixes do not reach a
+# fork on their own. check-upstream-drift.py records the upstream hashes and
+# reports what changed; the fixture has to cover the fork, and the tool has to
+# notice a change. The README tree must also name every top-level directory,
+# or the map of the repo drifts from the repo.
 # ─────────────────────────────────────────────────────────────────────────────
 if want tc28; then
   section "TC-28  Fork drift and the documented tree"
 
   drift="$REPO_DIR/tools/check-upstream-drift.py"
-
   check "the drift tool ships with the repo" \
     "$([[ -f $drift ]] && echo 0 || echo 1)"
+  check "the drift baseline covers the bar's two upstream files" \
+    "$(jq -e '.plugins.bar | has("bar/Bar.qml") and has("bar/BarModel.js")' \
+         "$REPO_DIR/tests/fixtures/upstream-hashes.json" >/dev/null && echo 0 || echo 1)"
 
-  # Every fork has to be in the recorded baseline, or the tool cannot warn
-  # about it.
-  forks=$(python3 - "$REPO_DIR" <<'PY'
-import json, sys
-from pathlib import Path
-repo = Path(sys.argv[1])
-fixture = repo / "tests/fixtures/upstream-hashes.json"
-recorded = set(json.loads(fixture.read_text())["plugins"]) if fixture.is_file() else set()
-forks = set()
-for manifest in (repo / "plugins").glob("*/manifest.json"):
-    data = json.loads(manifest.read_text())
-    cloned = (data.get("omarchy") or {}).get("clonedFrom")
-    if cloned:
-        forks.add(str(cloned).split(".")[-1])
-print(0 if forks and forks <= recorded else 1)
-PY
-)
-  check "the drift baseline covers every fork" "$forks"
-
-  # Every top-level directory is named in the README tree.
   missing=""
   for d in "$REPO_DIR"/*/; do
     name="$(basename "$d")"
-    [[ $name == .git ]] && continue
     grep -q "── $name/" "$REPO_DIR/README.md" || missing="$missing $name"
   done
   check "the README tree names every top-level directory" \
     "$([[ -z $missing ]] && echo 0 || echo 1)" "missing:$missing"
 
-  # Functional: a fixture upstream tree, recorded, then nudged.
+  # Functional: a fixture upstream tree, recorded, then nudged. A widget
+  # inside the bar's directory is not part of the fork and must not count.
   root="$(new_sandbox tc28)"
   stock="$root/stock"
-  mkdir -p "$stock/background" "$stock/lock" "$stock/panels/clock" \
-    "$stock/panels/weather" "$stock/panels/bluetooth" "$stock/panels/network" \
-    "$stock/bar/widgets"
-  for pair in "background/Background.qml" "lock/Lock.qml" "panels/clock/Clock.qml" \
-              "panels/weather/Weather.qml" "panels/bluetooth/Bluetooth.qml" \
-              "panels/network/Network.qml" "bar/widgets/Indicators.qml" \
-              "bar/widgets/ActiveWindow.qml" "bar/widgets/SystemUpdate.qml"; do
-    printf '// upstream\n' >"$stock/$pair"
+  mkdir -p "$stock/bar/widgets"
+  for f in bar/Bar.qml bar/BarModel.js bar/widgets/Clock.qml; do
+    printf '// upstream\n' >"$stock/$f"
   done
-
-  out=$(OMARCHY_PLUGINS_DIR="$stock" VP_UPSTREAM_HASHES="$root/hashes.json" \
-    python3 "$drift" --update 2>&1)
+  out=$(OMARCHY_PLUGINS_DIR="$stock" VP_UPSTREAM_HASHES="$root/hashes.json" python3 "$drift" --update 2>&1)
   check "the drift tool records a baseline" \
     "$([[ -f "$root/hashes.json" ]] && echo 0 || echo 1)" "$out"
-  out=$(OMARCHY_PLUGINS_DIR="$stock" VP_UPSTREAM_HASHES="$root/hashes.json" \
-    python3 "$drift" 2>&1); rc=$?
-  check "a recorded baseline reports no drift" \
+  out=$(OMARCHY_PLUGINS_DIR="$stock" VP_UPSTREAM_HASHES="$root/hashes.json" python3 "$drift" 2>&1); rc=$?
+  check "a recorded baseline reports no drift" "$([[ $rc -eq 0 ]] && echo 0 || echo 1)" "$out"
+  printf '// changed\n' >>"$stock/bar/widgets/Clock.qml"
+  out=$(OMARCHY_PLUGINS_DIR="$stock" VP_UPSTREAM_HASHES="$root/hashes.json" python3 "$drift" 2>&1); rc=$?
+  check "a change to a widget the fork does not copy is not drift" \
     "$([[ $rc -eq 0 ]] && echo 0 || echo 1)" "$out"
-
-  printf '// upstream changed\n' >>"$stock/bar/widgets/SystemUpdate.qml"
-  out=$(OMARCHY_PLUGINS_DIR="$stock" VP_UPSTREAM_HASHES="$root/hashes.json" \
-    python3 "$drift" 2>&1); rc=$?
-  check "an upstream change is reported" \
-    "$([[ $rc -eq 1 ]] && echo 0 || echo 1)" "$out"
-  check "the report names the changed file" \
-    "$(grep -q 'SystemUpdate.qml changed upstream' <<<"$out" && echo 0 || echo 1)" "$out"
-
-  # ---- 4.5 parity: the new upstream surfaces are either forked or retired
-  # with a guard, so a package update cannot bring the old behaviour back.
-  for ind in PasswordlessSudo RemoteSession; do
-    check "the indicators fork ships $ind" \
-      "$([[ -f "$REPO_DIR/plugins/indicators/indicators/$ind.qml" ]] && echo 0 || echo 1)"
-  done
-  check "the indicators fork lists the 4.5 indicators" \
-    "$(grep -q 'PasswordlessSudo.*RemoteSession' "$REPO_DIR/plugins/indicators/Indicators.qml" && echo 0 || echo 1)"
-  check "the indicator manifest offers the 4.5 indicators" \
-    "$(grep -q '"PasswordlessSudo"' "$REPO_DIR/plugins/indicators/manifest.json" \
-      && grep -q '"RemoteSession"' "$REPO_DIR/plugins/indicators/manifest.json" && echo 0 || echo 1)"
-  check "the indicator base supports revealWhenInactive" \
-    "$(grep -q 'property bool revealWhenInactive' "$REPO_DIR/plugins/indicators/BarIndicator.qml" && echo 0 || echo 1)"
-
-  # The clock fork owns the DST-safe WallClock instead of Quickshell's
-  # SystemClock, which re-armed at 1 ms through the repeated DST hour.
-  check "the clock fork ships WallClock" \
-    "$([[ -f "$REPO_DIR/plugins/clock/WallClock.qml" ]] && echo 0 || echo 1)"
-  check "the clock fork uses WallClock, not SystemClock" \
-    "$(! grep -q 'SystemClock {' "$REPO_DIR/plugins/clock/BarWidget.qml" \
-      && ! grep -q 'SystemClock {' "$REPO_DIR/plugins/clock/Panel.qml" \
-      && grep -q 'WallClock {' "$REPO_DIR/plugins/clock/BarWidget.qml" && echo 0 || echo 1)"
-
-  # Floating-window titlebars read `lighter_background`; without it they fell
-  # back to the selection colour, a solid accent bar.
-  check "the palette has a raised titlebar surface" \
-    "$(grep -q '^lighter_background' "$REPO_DIR/theme/colors.toml" && echo 0 || echo 1)"
-
-  # The notification bell is retired: installer removes a stale copy, the
-  # hook does the same on a theme switch, and nothing re-adds it from git.
-  check "the installer retires the third-party notification bell" \
-    "$(grep -q 'jankeesvw.notification-center' < <(sed -n '/^vp_retired_plugins()/,/^}/p' "$REPO_DIR/lib/step-plugins.sh") \
-      && grep -q 'plugin remove "$id"' "$REPO_DIR/lib/step-plugins.sh" \
-      && ! grep -q 'omarchy-notification-center.git' "$REPO_DIR/lib/step-plugins.sh" && echo 0 || echo 1)"
-  check "the theme hook switches the notification bell off too" \
-    "$(grep -q '_plugin_disable "jankeesvw.notification-center"' "$REPO_DIR/lib/theme-set-hook.sh" && echo 0 || echo 1)"
-  check "the installer retires hyprmoncfg (its daemon was never enabled)" \
-    "$(grep -q 'crmne.hyprmoncfg' < <(sed -n '/^vp_retired_plugins()/,/^}/p' "$REPO_DIR/lib/step-plugins.sh") \
-      && ! grep -q 'omarchy-hyprmoncfg.git' "$REPO_DIR/lib/step-plugins.sh" \
-      && ! grep -q '"hyprmoncfg"' "$REPO_DIR/lib/system.sh" && echo 0 || echo 1)"
-  check "the uninstaller removes the notification bell" \
-    "$(grep -q 'plugin remove "jankeesvw.notification-center"' "$REPO_DIR/uninstall.sh" && echo 0 || echo 1)"
-
-  # The world clock is merged into the clock's calendar dropdown, so the
-  # standalone Elsewhen panel stays off while the theme is active.
-  check "the theme hook keeps the standalone world clock off" \
-    "$(grep -q '_plugin_disable "omarchy.elsewhen"' "$REPO_DIR/lib/theme-set-hook.sh" \
-      && ! grep -q '_plugin_enable "omarchy.elsewhen"' "$REPO_DIR/lib/theme-set-hook.sh" && echo 0 || echo 1)"
-  check "the clock panel carries the merged world clock" \
-    "$(grep -q 'worldZones' "$REPO_DIR/plugins/clock/Panel.qml" \
-      && grep -q 'WORLD CLOCK' "$REPO_DIR/plugins/clock/Panel.qml" && echo 0 || echo 1)"
-
-  # The minimal bar keeps the specialized widgets installed but switched off:
-  # enabling a bar-widget auto-adds it to shell.json, so the theme disables
-  # them and drops any stale entry.
-  check "the theme mounts the specialized widgets hidden for the Tools menu" \
-    "$(grep -q 'io.github.randazraik.xray|' "$REPO_DIR/lib/step-plugins.sh" \
-      && grep -q 'vp_plugins_enable omarchy.monitor' "$REPO_DIR/lib/step-plugins.sh" \
-      && grep -q '_plugin_enable "omarchy.monitor"' "$REPO_DIR/lib/theme-set-hook.sh" \
-      && grep -q '_plugin_enable "io.github.kristoferlund.webcam"' "$REPO_DIR/lib/theme-set-hook.sh" \
-      && echo 0 || echo 1)"
-  check "stale specialized bar entries are rewritten hidden by one shared helper" \
-    "$(grep -q 'vp_layout_hide_tools' "$REPO_DIR/lib/step-plugins.sh" \
-      && grep -q 'vp_layout_hide_tools' "$REPO_DIR/lib/theme-set-hook.sh" \
-      && grep -Fq '"hidden": True' "$REPO_DIR/lib/shell-layout.sh" \
-      && ! grep -q 'for widget_id in ids' "$REPO_DIR/lib/theme-set-hook.sh" && echo 0 || echo 1)"
-
-  # Functional: every layout section is cleaned (4.6 added centerBegin /
-  # centerEnd), retired ids go, and an unchanged layout is not rewritten.
-  hide_root="$(new_sandbox tc28-hide)"
-  mkdir -p "$hide_root/cfg/omarchy"
-  cat >"$hide_root/cfg/omarchy/shell.json" <<'EOF'
-{"bar": {"layout": {
-  "left": [{"id": "me.menu"}],
-  "centerEnd": [{"id": "omarchy.bluetooth"}, {"id": "io.github.randazraik.xray"}],
-  "right": [{"id": "crmne.hyprmoncfg", "hidden": true}, {"id": "omarchy.monitor"}]
-}}}
-EOF
-  hide_out="$(VP_CONFIG_DIR="$hide_root/cfg" VP_STATE_DIR="$hide_root/state" \
-    bash -c '. "$1"; vp_layout_hide_tools' _ "$REPO_DIR/lib/shell-layout.sh" 2>/dev/null)"
-  check "the Tools helper reports a rewritten layout" \
-    "$([[ $hide_out == changed ]] && echo 0 || echo 1)" "$hide_out"
-  check "the Tools helper cleans every section and drops retired ids" \
-    "$(python3 - "$hide_root/cfg/omarchy/shell.json" <<'PY'
-import json, sys
-d = json.load(open(sys.argv[1]))["bar"]["layout"]
-ids = [e["id"] for e in d["right"]]
-ok = (d["centerEnd"] == [] and d["left"] == [{"id": "me.menu"}]
-      and "crmne.hyprmoncfg" not in ids and "omarchy.bluetooth" not in ids
-      and all(e.get("hidden") for e in d["right"])
-      and ids.count("omarchy.monitor") == 1 and ids.count("io.github.randazraik.xray") == 1)
-sys.exit(0 if ok else 1)
-PY
-)"
-  cp "$hide_root/cfg/omarchy/shell.json" "$hide_root/before.json"
-  hide_out="$(VP_CONFIG_DIR="$hide_root/cfg" VP_STATE_DIR="$hide_root/state" \
-    bash -c '. "$1"; vp_layout_hide_tools' _ "$REPO_DIR/lib/shell-layout.sh" 2>/dev/null)"
-  check "an unchanged layout is not rewritten" \
-    "$([[ $hide_out == unchanged ]] && cmp -s "$hide_root/before.json" "$hide_root/cfg/omarchy/shell.json" && echo 0 || echo 1)"
-  check "the Tools menu ships the plugin rows" \
-    "$([[ -f "$REPO_DIR/plugins/tools/BarWidget.qml" ]] \
-      && grep -q 'io.github.randazraik.xray' "$REPO_DIR/plugins/tools/Panel.qml" \
-      && ! grep -q 'omarchy-dictation' "$REPO_DIR/plugins/tools/Panel.qml" \
-      && echo 0 || echo 1)"
-
-  # The stock Bluetooth widget stays off: ssuppt.bluetooth-audio is the one
-  # hidden behind the Tools menu, and a stray omarchy.bluetooth entry kept
-  # reappearing in centerEnd.
-  check "the stock Bluetooth widget stays off the theme bar" \
-    "$(grep -q '_plugin_disable "omarchy.bluetooth"' "$REPO_DIR/lib/theme-set-hook.sh" \
-      && grep -q 'vp_plugins_disable omarchy.bluetooth' "$REPO_DIR/lib/step-plugins.sh" \
-      && grep -q 'omarchy.bluetooth' < <(grep '^VP_TOOLS_RETIRED=' "$REPO_DIR/lib/shell-layout.sh") \
-      && echo 0 || echo 1)"
-
-  # Post-4.5 audit guards: null-bar reads, binding-loop-free service fetch,
-  # and the feedback-free active-window measurement.
-  check "the theme widgets guard a null bar" \
-    "$(python3 - "$REPO_DIR" <<'PY'
-import re, sys
-from pathlib import Path
-root = Path(sys.argv[1])
-pat = re.compile(r'(?<!root\.)(?<!bar \? )\bbar\.(foreground|fontFamily|urgent)\b')
-bad = []
-for area in ("plugins", "overrides"):
-    for qml in sorted((root / area).rglob("*.qml")):
-        for i, line in enumerate(qml.read_text().splitlines(), 1):
-            if pat.search(line):
-                bad.append(f"{qml.relative_to(root)}:{i}")
-print("\n".join(bad))
-sys.exit(1 if bad else 0)
-PY
-)"
-  check "the indicator services are fetched outside bindings" \
-    "$(for f in StayAwake NightLight Dnd RemoteSession; do \
-         grep -q 'onBarChanged: refreshService()' "$REPO_DIR/plugins/indicators/indicators/$f.qml" || exit 1; \
-       done; echo 0)"
-  check "the active-window label is measured without feedback" \
-    "$(grep -q 'TextMetrics' "$REPO_DIR/plugins/active-window/ActiveWindow.qml" \
-      && grep -q 'labelMetrics.advanceWidth' "$REPO_DIR/plugins/active-window/ActiveWindow.qml" \
-      && echo 0 || echo 1)"
-
-  # The package bar facade gates the first-party service proxies on the
-  # widget manifest carrying the "bar" kind, which no widget does, so the
-  # toggle indicators would go dead. The bar resolves them itself.
-  check "the bar hands widgets their first-party service proxies" \
-    "$([[ -f "$REPO_DIR/bars/island-bar/VpPluginBarApi.qml" ]] \
-      && grep -q 'function firstPartyService' "$REPO_DIR/bars/island-bar/VpPluginBarApi.qml" \
-      && grep -q 'VpPluginBarApi { }' "$REPO_DIR/bars/island-bar/Bar.qml" \
-      && grep -q 'pluginFirstPartyServiceFor' "$REPO_DIR/bars/island-bar/Bar.qml" \
-      && echo 0 || echo 1)"
-  check "the toggle indicators use the bar accessor" \
-    "$(for f in StayAwake NightLight Dnd RemoteSession; do \
-         grep -q 'root.firstPartyService(' "$REPO_DIR/plugins/indicators/indicators/$f.qml" || exit 1; \
-       done; echo 0)"
-  check "the dictation indicator falls back to the voxtype CLI" \
-    "$(grep -q 'voxtype status' "$REPO_DIR/plugins/indicators/indicators/Dictation.qml" && echo 0 || echo 1)"
+  printf '// changed\n' >>"$stock/bar/Bar.qml"
+  out=$(OMARCHY_PLUGINS_DIR="$stock" VP_UPSTREAM_HASHES="$root/hashes.json" python3 "$drift" 2>&1); rc=$?
+  check "a change to the stock Bar.qml is reported" \
+    "$([[ $rc -eq 1 ]] && grep -q 'Bar.qml changed upstream' <<<"$out" && echo 0 || echo 1)" "$out"
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TC-29  Shared frame clock, reduced motion, weather consent, accessibility
-#        and the multi-user greeter.
+# TC-29  Motion and accessibility.
+#
+# Nothing on the bar animates while idle: the islands are static and the CPU
+# pill only pulses while the CPU is hot. The theme's own bar widgets carry a
+# screen-reader name and role.
 # ─────────────────────────────────────────────────────────────────────────────
 if want tc29; then
-  section "TC-29  Motion, privacy and accessibility"
+  section "TC-29  Motion and accessibility"
 
-  bar="$REPO_DIR/bars/island-bar/Bar.qml"
+  cpu="$REPO_DIR/plugins/cputemp/BarWidget.qml"
+  check "the CPU pill only animates while the CPU is hot" \
+    "$(grep -q 'running: root.hot' "$cpu" \
+      && [[ $(grep -c 'Animation.Infinite' "$cpu") -eq 1 ]] && echo 0 || echo 1)"
+  check "the CPU temperature is read from one resolved sensor" \
+    "$(grep -q 'command: \["cat", root.thermalPath\]' "$cpu" && echo 0 || echo 1)"
 
-  # One 16 ms clock drives both gap canvases. Each used to own a timer, so the
-  # event loop woke twice per frame for the same picture.
-  check "the bar owns one shared frame clock" \
-    "$(grep -q 'property int frameTick' "$bar" \
-      && grep -q 'id: frameClock' "$bar" && echo 0 || echo 1)"
-  check "the rim scanner runs on the bar clock" \
-    "$(grep -q 'onClockTickChanged' "$REPO_DIR/bars/island-bar/RimLight.qml" \
-      && ! grep -q 'Timer {' "$REPO_DIR/bars/island-bar/RimLight.qml" \
-      && [[ $(grep -c 'clockTick: root.frameTick' "$bar") -ge 3 ]] && echo 0 || echo 1)"
-  check "the gap stream runs on the bar clock" \
-    "$(grep -q 'onClockTickChanged' "$REPO_DIR/bars/island-bar/GapGlow.qml" \
-      && ! grep -q 'Timer {' "$REPO_DIR/bars/island-bar/GapGlow.qml" && echo 0 || echo 1)"
-
-  # Reduced motion is opt-in: it stops the travel but keeps every effect and
-  # every colour, and it can come from shell.json or the environment.
-  check "reduced motion is read from shell.json or the environment" \
-    "$(grep -q 'VP_REDUCED_MOTION' "$bar" \
-      && grep -q 'config.reducedMotion === true' "$bar" && echo 0 || echo 1)"
-  check "reduced motion freezes the frame clock and the rim spin" \
-    "$(grep -q 'running: root.islandsEnabled && !root.reducedMotion && !root.barHidden' "$bar" \
-      && grep -q 'reducedMotion: root.reducedMotion' "$bar" && echo 0 || echo 1)"
-  check "reduced motion skips the hover pulse" \
-    "$(grep -q 'running: root.active && !root.reducedMotion' "$REPO_DIR/bars/island-bar/HoverGlow.qml" \
-      && grep -q 'enabled: !root.reducedMotion' "$REPO_DIR/bars/island-bar/HoverGlow.qml" \
-      && echo 0 || echo 1)"
-
-  weather="$REPO_DIR/plugins/weather/Panel.qml"
-
-  # Auto-detection sends a request wttr.in turns into an approximate location.
-  # It has to be opted into; a configured city or coordinates does not.
-  check "weather auto-location is opt-in" \
-    "$(grep -Fq 'setting("autoLocation", false)' "$weather" \
-      && grep -q 'needsLocationConsent: root.locationQuery === ""' "$weather" && echo 0 || echo 1)"
-  check "a refresh without consent never starts a weather request" \
-    "$(python3 - "$weather" <<'PY'
-import sys
-from pathlib import Path
-text = Path(sys.argv[1]).read_text()
-start = text.index("function refresh()")
-guard = text.index("if (root.needsLocationConsent)", start)
-fetch = text.index("forecastProc.running = true", start)
-loc = text.index("locationProc.running = true", start)
-sys.exit(0 if start < guard < fetch and start < guard < loc else 1)
-PY
-)"
-  check "the weather panel offers both consent paths" \
-    "$(grep -q 'USE MY LOCATION' "$weather" \
-      && grep -q 'SET CITY' "$weather" \
-      && grep -q 'persistSettings({ autoLocation: true })' "$weather" \
-      && echo 0 || echo 1)"
-  check "the weather bar shows no invented temperature" \
-    "$(! grep -q '27°C' "$REPO_DIR/plugins/weather/BarWidget.qml" \
-      && ! grep -q 'Local Weather' "$REPO_DIR/plugins/weather/BarWidget.qml" \
-      && echo 0 || echo 1)"
-  check "the weather bar widget exposes a screen-reader name" \
-    "$(grep -q 'Accessible.name: "Weather"' "$REPO_DIR/plugins/weather/BarWidget.qml" && echo 0 || echo 1)"
-
-  # Accessibility: the theme's own bar widgets and the fields a keyboard user
-  # lands in carry a name and a role.
   missingAcc=""
-  for _w in clock weather cputemp microphone menu tools; do
+  for _w in cputemp tools; do
     grep -q 'Accessible.name' "$REPO_DIR/plugins/$_w/BarWidget.qml" \
       && grep -q 'Accessible.role' "$REPO_DIR/plugins/$_w/BarWidget.qml" \
       || missingAcc="$missingAcc $_w"
   done
   check "every theme bar widget exposes a name and role" \
     "$([[ -z $missingAcc ]] && echo 0 || echo 1)" "missing:$missingAcc"
-  check "the clock panel labels its fields" \
-    "$(grep -q 'Accessible.name: "Birth year"' "$REPO_DIR/plugins/clock/Panel.qml" \
-      && grep -q 'Accessible.name: "Life expectancy"' "$REPO_DIR/plugins/clock/Panel.qml" \
-      && echo 0 || echo 1)"
-  check "the weather panel labels its location field" \
-    "$(grep -q 'Accessible.name: "Weather location search"' "$weather" && echo 0 || echo 1)"
-
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -3400,9 +2669,9 @@ if want tc30; then
   panel="$REPO_DIR/plugins/tools/Panel.qml"
   tools_widget="$REPO_DIR/plugins/tools/BarWidget.qml"
 
-  check "the tools panel carries a settings view" \
-    "$(grep -q 'property bool showSettings' "$panel" \
-      && grep -q 'SETTINGS' "$panel" && echo 0 || echo 1)"
+  check "the Tools panel opens straight on the theme studio" \
+    "$(! grep -q 'showSettings' "$panel" "$tools_widget" \
+      && grep -q 'PARADISE TOOLS' "$panel" && echo 0 || echo 1)"
   check "settings replaced the appearance toggles with a live color board" \
     "$(! grep -q 'label: "Gap effects"' "$panel" \
       && ! grep -q 'label: "Hover glow"' "$panel" \
@@ -3464,9 +2733,8 @@ if want tc30; then
   check "settings no longer offer the 4.5 login/boot artwork" \
     "$(! grep -qE 'vp-login-art\.sh|vp-plymouth-art\.sh|Tint login art|Tint boot art' "$panel" \
       && echo 0 || echo 1)"
-  check "the Tools menu opens Omarchy's Display panel, not hyprmoncfg" \
-    "$(grep -q 'id: "omarchy.monitor", label: "Displays"' "$panel" \
-      && ! grep -q 'crmne.hyprmoncfg' "$panel" && echo 0 || echo 1)"
+  check "the Tools panel lists no other plugins" \
+    "$(! grep -qE 'io\.github\.|ssupt\.|omarchy\.monitor' "$panel" && echo 0 || echo 1)"
   check "settings derive a palette from the wallpaper" \
     "$(grep -q 'function themeFromWallpaper' "$panel" \
       && grep -q 'theme-switcher.sh wallpaper' "$panel" \
@@ -3492,15 +2760,12 @@ if want tc30; then
   check "settings write bar options through vp-setting" \
     "$(grep -q 'function setBarOption' "$panel" \
       && grep -q 'vp-setting.sh set bar' "$panel" && echo 0 || echo 1)"
-  check "settings own weather auto-location" \
-    "$(grep -q 'function setWeatherAuto' "$panel" \
-      && grep -q 'weather.autoLocation' "$panel" && echo 0 || echo 1)"
-  check "settings offer diagnose, verify, repair and logs" \
-    "$(for action in diagnose verifyPins repairBar openLogs; do \
-         grep -q "function $action" "$panel" || exit 1; \
+  check "the panel offers diagnose and logs" \
+    "$(grep -q 'function diagnose' "$panel" && grep -q 'function openLogs' "$panel" && echo 0 || echo 1)"
+  check "the Tools widget exposes the palette IPC" \
+    "$(for fn in applyTheme undoTheme redoTheme resetTheme setRole generateTheme fromWallpaper; do \
+         grep -q "function $fn(" "$tools_widget" || { echo 1; exit; }; \
        done; echo 0)"
-  check "the tools widget exposes the settings IPC" \
-    "$(grep -q 'function settings(): void' "$tools_widget" && echo 0 || echo 1)"
   check "variant switches use the single-flight restart" \
     "$(grep -q 'vp-restart-shell.sh' "$panel" \
       && grep -q 'variantSwitching' "$panel" && echo 0 || echo 1)"
@@ -3524,7 +2789,7 @@ if want tc30; then
   "bar": {
     "layout": {
       "left": [],
-      "center": [{"id": "doe.weather", "unit": "metric"}],
+      "center": [{"id": "omarchy.clock"}],
       "right": []
     }
   }
@@ -3533,20 +2798,14 @@ EOF
   set_env=(HOME="$setting_root" XDG_CONFIG_HOME="$setting_root/.config"
     XDG_STATE_HOME="$setting_root/.local/state" PATH="$root/bin:$PATH"
     SHIM_LOG="$root/shim.log")
-  out=$(env "${set_env[@]}" bash "$REPO_DIR/bin/vp-setting.sh" set bar.gapEffects false 2>&1)
+  out=$(env "${set_env[@]}" bash "$REPO_DIR/bin/vp-setting.sh" set bar.liveTerminals false 2>&1)
   check "vp-setting sets a bar boolean" "$?" "$out"
-  got=$(env "${set_env[@]}" bash "$REPO_DIR/bin/vp-setting.sh" get bar.gapEffects 2>&1)
+  got=$(env "${set_env[@]}" bash "$REPO_DIR/bin/vp-setting.sh" get bar.liveTerminals 2>&1)
   check "vp-setting reads the value back" \
     "$([[ "$got" == false ]] && echo 0 || echo 1)" "$got"
-  out=$(env "${set_env[@]}" bash "$REPO_DIR/bin/vp-setting.sh" set weather.autoLocation true 2>&1)
-  check "vp-setting updates the weather entry" "$?" "$out"
-  python3 - "$setting_root/.config/omarchy/shell.json" <<'PY'
-import json, sys
-d = json.load(open(sys.argv[1]))
-w = next(e for e in d["bar"]["layout"]["center"] if e["id"].endswith(".weather"))
-raise SystemExit(0 if d["bar"].get("gapEffects") is False and w.get("autoLocation") is True else 1)
-PY
-  check "vp-setting keeps the layout and both values" $?
+  check "vp-setting keeps the layout" \
+    "$(jq -e '.bar.layout.center[0].id == "omarchy.clock" and .bar.liveTerminals == false' \
+         "$setting_root/.config/omarchy/shell.json" >/dev/null && echo 0 || echo 1)"
   env "${set_env[@]}" bash "$REPO_DIR/bin/vp-setting.sh" set bar.nope true >/dev/null 2>&1
   check "vp-setting rejects an unknown key" \
     "$([[ $? -ne 0 ]] && echo 0 || echo 1)"

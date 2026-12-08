@@ -2,9 +2,8 @@
 # ==============================================================================
 #  Virtual☆Paradise — one session-wide lock
 # ==============================================================================
-#  install, the theme-set hook, the post-update hook and the plugin updater all
-#  mutate the same override state, shell.json and plugin checkouts. A single
-#  flock keeps two of them from reverting or re-applying the layer at once.
+#  install, uninstall and the theme-set hook all rewrite shell.json. A single
+#  flock keeps two of them from replacing it at once.
 #
 #  The depth counter makes nested calls safe: an outer wrapper holds the lock
 #  and an inner one only bumps the depth instead of trying to re-lock the same

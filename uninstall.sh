@@ -159,6 +159,10 @@ if [[ -f "$REPO_DIR/lib/shell-layout.sh" ]]; then
     already) : ;;
   esac
   unset layout_result
+  # A kept layout must still lose the overlays and anything an older release
+  # left there (its plugins, a disabled stock lock screen).
+  VP_CONFIG_DIR="$CONFIG_DIR" vp_overlays off >/dev/null 2>&1 || true
+  VP_CONFIG_DIR="$CONFIG_DIR" vp_layout_retire >/dev/null 2>&1 || true
 else
   printf 'Preserving %s because the layout helper is unavailable.\n' \
     "$CONFIG_DIR/omarchy/shell.json"
@@ -186,10 +190,11 @@ if [[ -f "$wallpapers/.vp-files" ]]; then
 fi
 rmdir "$wallpapers" 2>/dev/null || true
 rm -f "$CONFIG_DIR/omarchy/hooks/theme-set.d/virtual-paradise.sh"
+# 2.x's post-update repair hook.
 rm -f "$CONFIG_DIR/omarchy/hooks/post-update.d/virtual-paradise.sh"
 
-# Plugin update check + audio backend watchdog. Stop the timers before removing
-# the units, otherwise systemd keeps re-running commands that no longer exist.
+# The day/night timer, and the timers of older releases. Stop them before
+# removing the units, otherwise systemd keeps re-running missing commands.
 if command -v systemctl &>/dev/null; then
   for paradise_timer in paradise-plugin-check.timer paradise-audio-watchdog.timer \
                         paradise-wallpaper-rotate.timer paradise-variant-by-time.timer; do
@@ -207,13 +212,7 @@ rm -f "$CONFIG_DIR/systemd/user/paradise-plugin-check.service" \
       "$CONFIG_DIR/systemd/user/paradise-variant-by-time.timer"
 systemctl --user daemon-reload >/dev/null 2>&1 || true
 
-# The override layer is recorded in a state file; drop it and restore any plugin
-# files it still has patched.
 VP_DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/virtual-paradise"
-if [[ -f "$VP_DATA_DIR/plugin-overrides.sh" ]]; then
-  bash -c '. "$1/plugin-overrides.sh"; po_revert_all' _ "$VP_DATA_DIR" \
-    >/dev/null 2>&1 || true
-fi
 # The data directory also carries the self-contained uninstaller payload, so it
 # is removed at the very end of the run - after the libraries below have been
 # sourced. Deleting it here used to pull them out from under the running script.
@@ -226,6 +225,7 @@ rm -f "$HOME/.local/state/virtual-paradise/overrides.state" \
       "$HOME/.local/state/virtual-paradise/zshrc.installed"
 rm -f /tmp/cooler_boost_state 2>/dev/null || true
 rm -rf "$HOME/.local/state/virtual-paradise/plugin-backups" \
+       "$HOME/.local/state/virtual-paradise/overrides-backup" \
        "$HOME/.local/state/virtual-paradise/theme-variant-orig"
 rm -f /tmp/virtual_paradise_wallpaper_ready /tmp/mpv-live.sock 2>/dev/null || true
 rm -f "${XDG_RUNTIME_DIR:-/tmp}/virtual_paradise_wallpaper_ready" \
@@ -235,18 +235,19 @@ rm -f "$HOME/.local/bin/paradise-plugin-update" \
       "$HOME/.local/bin/notify-plugin-updates.sh" \
       "$HOME/.local/bin/audio-backend-watchdog.sh"
 
+# The theme's plugins, and the ones an older release installed.
 if [[ -d "$REPO_DIR/plugins" ]]; then
   for plugin_source in "$REPO_DIR"/plugins/*; do
     [[ -d "$plugin_source" ]] || continue
     rm -rf "$CONFIG_DIR/omarchy/plugins/${CURRENT_USER}.$(basename "$plugin_source")"
   done
 fi
-
-# The background service clone was retired in favour of the stock plugin
-# (Omarchy renders video wallpapers itself), so an install from before that
-# leaves a copy the plugin loop above can no longer see.
-rm -rf "$CONFIG_DIR/omarchy/plugins/${CURRENT_USER}.background"
-RUN_AS_INSTALL_USER omarchy plugin enable "omarchy.background" 2>/dev/null || true
+if declare -F vp_retired_ids >/dev/null; then
+  while IFS= read -r plugin_id; do
+    [[ -n $plugin_id ]] && rm -rf "${CONFIG_DIR:?}/omarchy/plugins/$plugin_id"
+  done < <(vp_retired_ids)
+  unset plugin_id
+fi
 
 if [[ -d "$REPO_DIR/bin" ]]; then
   for bin_source in "$REPO_DIR"/bin/*; do
@@ -505,48 +506,17 @@ if [[ -d "$REPO_DIR/micro/colorschemes" ]]; then
   done
 fi
 
-if command -v omarchy &>/dev/null; then
-  # The theme's plugins and the external ones it enabled go off...
-  for plugin_id in "${CURRENT_USER}.island-bar" mscurtescu.island-bar crmne.hyprmoncfg \
-                   io.github.jeffcortez23.omarchy-projector-cast io.github.woogy7.vitals \
-                   io.github.randazraik.xray io.github.grichard99.omaproton-vpn harshith.system-monitor \
-                   onlyvishesh.power-manager ssupt.audio-control ssupt.bluetooth-audio \
-                   io.github.erikburdett.wavebar io.github.tyrichards.workspaces-jap \
-                   io.github.adamcbrewer.voxtype-aura io.github.kristoferlund.webcam; do
-    RUN_AS_INSTALL_USER omarchy plugin disable "$plugin_id" 2>/dev/null || true
-  done
-  for u_widget in clock weather cputemp indicators active-window menu tools system-update network microphone \
-                  lock cursor-glow edge-glow hex-spotlight window-death memory; do
-    RUN_AS_INSTALL_USER omarchy plugin disable "${CURRENT_USER}.${u_widget}" 2>/dev/null || true
-  done
-  RUN_AS_INSTALL_USER omarchy plugin remove "jankeesvw.notification-center" --yes 2>/dev/null || true
-  rm -rf "$CONFIG_DIR/omarchy/plugins/jankeesvw.notification-center"
-  pkill -f 'inotifywait.*omarchy/notifications' 2>/dev/null || true
-
-  # ...and Omarchy's own widgets come back.
-  for stock in bar monitor memory power audio bluetooth workspaces clock weather indicators active-window \
-               menu system-update network microphone lock agents keyboard-layout tray; do
-    RUN_AS_INSTALL_USER omarchy plugin enable "omarchy.${stock}" 2>/dev/null || true
-  done
-  unset plugin_id u_widget stock
-
-  RUN_AS_INSTALL_USER omarchy restart shell 2>/dev/null || true
+# 2.x's bar sat in Omarchy's first-party plugin directory.
+island_bar_dir="/usr/share/omarchy/shell/plugins/${CURRENT_USER}.island-bar"
+if [[ -d "$island_bar_dir" ]] && ! run_privileged rm -rf "$island_bar_dir"; then
+  printf 'Could not remove %s (needs sudo).\n' "$island_bar_dir"
+  printf '  sudo rm -rf %s\n' "$island_bar_dir"
 fi
 
-# Paradise Island Bar lives in Omarchy's bundled first-party plugin dir, so it
-# is not covered by the ~/.config/omarchy/plugins sweep above. Remove it and
-# let the shell fall back to the bundled bar before restarting again.
-island_bar_dir="/usr/share/omarchy/shell/plugins/${CURRENT_USER}.island-bar"
-if [[ -d "$island_bar_dir" ]]; then
-  if run_privileged rm -rf "$island_bar_dir"; then
-    if command -v omarchy &>/dev/null; then
-      RUN_AS_INSTALL_USER omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true
-      RUN_AS_INSTALL_USER omarchy restart shell >/dev/null 2>&1 || true
-    fi
-  else
-    printf 'Could not remove %s (needs sudo).\n' "$island_bar_dir"
-    printf '  sudo rm -rf %s\n' "$island_bar_dir"
-  fi
+# shell.json and the plugin directories are already Omarchy's again.
+if command -v omarchy &>/dev/null; then
+  RUN_AS_INSTALL_USER omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true
+  RUN_AS_INSTALL_USER omarchy restart shell 2>/dev/null || true
 fi
 
 # The stock system tray is deliberately not touched. The old drawer-reveal

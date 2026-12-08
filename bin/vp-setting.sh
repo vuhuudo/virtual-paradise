@@ -3,12 +3,8 @@
 #  Virtual☆Paradise — safe shell.json setting writer
 # ==============================================================================
 #  Usage:
-#    vp-setting.sh get bar.gapEffects
-#    vp-setting.sh set bar.gapEffects false
-#    vp-setting.sh set bar.hoverGlow true
-#    vp-setting.sh set bar.reducedMotion true
+#    vp-setting.sh get bar.liveTerminals
 #    vp-setting.sh set bar.liveTerminals false
-#    vp-setting.sh set weather.autoLocation true
 #
 #  The QML settings panel and scripts use this instead of writing shell.json
 #  directly. The write is serialised with flock and replaced atomically, so a
@@ -59,8 +55,7 @@ import tempfile
 
 path, mode, key, value, lock_path = sys.argv[1:6]
 
-BAR_KEYS = ("bar.gapEffects", "bar.hoverGlow", "bar.reducedMotion", "bar.liveTerminals")
-WEATHER_KEY = "weather.autoLocation"
+BAR_KEYS = ("bar.liveTerminals",)
 
 
 def fail(message):
@@ -79,24 +74,9 @@ def read_config():
     return data
 
 
-def weather_entry(data):
-    layout = (data.get("bar") or {}).get("layout") or {}
-    for section in ("left", "center", "right"):
-        entries = layout.get(section)
-        if not isinstance(entries, list):
-            continue
-        for entry in entries:
-            if isinstance(entry, dict) and str(entry.get("id", "")).endswith(".weather"):
-                return entry
-    return None
-
-
 def current(data):
     if key in BAR_KEYS:
         return (data.get("bar") or {}).get(key.split(".", 1)[1])
-    if key == WEATHER_KEY:
-        entry = weather_entry(data)
-        return entry.get("autoLocation") if entry else None
     fail(f"unsupported key: {key}")
 
 
@@ -138,11 +118,6 @@ with open(lock_path, "a+", encoding="utf-8") as lock:
         if not isinstance(bar, dict):
             fail("bar is not a JSON object")
         bar[key.split(".", 1)[1]] = wanted
-    elif key == WEATHER_KEY:
-        entry = weather_entry(data)
-        if entry is None:
-            fail("no weather entry in shell.json")
-        entry["autoLocation"] = wanted
     else:
         fail(f"unsupported key: {key}")
 

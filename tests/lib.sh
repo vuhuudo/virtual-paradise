@@ -63,7 +63,9 @@ fail() {
 
 check() {
   # check <name> <condition-exit-code> [detail]
-  if [[ $2 -eq 0 ]]; then ok "$1"; else fail "$1" "${3:-}"; fi
+  # Exactly "0" passes. `[[ "" -eq 0 ]]` is true, so a condition whose
+  # subshell exited early without printing used to count as a pass.
+  if [[ $2 == 0 ]]; then ok "$1"; else fail "$1" "${3:-}"; fi
 }
 
 section() { printf '\n%s%s%s\n' "$BOLD" "$1" "$OFF"; }

@@ -108,24 +108,12 @@ section "Installed state"
     || printf 'theme payload: missing\n'
   [[ -f "$cfg/omarchy/shell.json" ]] \
     && printf 'shell.json bar: %s\n' "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("bar",{}).get("id","?"))' "$cfg/omarchy/shell.json" 2>/dev/null || echo unreadable)"
-  state="${XDG_STATE_HOME:-$HOME/.local/state}/virtual-paradise"
-  printf 'override rows: %s\n' "$(grep -c . "$state/overrides.state" 2>/dev/null || echo 0)"
-  printf 'pinned plugins: %s\n' "$(grep -c . "$state/plugin-versions.lock" 2>/dev/null || echo 0)"
   if have omarchy; then
     omarchy plugin list --json 2>/dev/null \
       | python3 -c 'import json,sys; d=json.load(sys.stdin); print("plugins: %d (%d enabled)" % (len(d), sum(1 for p in d if p.get("enabled"))))' 2>/dev/null \
       || printf 'plugins: unreadable\n'
   fi
 } | tee -a "$REPORT"
-
-section "Plugin pin drift"
-if have "$HOME/.local/bin/paradise-plugin-update"; then
-  "$HOME/.local/bin/paradise-plugin-update" --verify 2>&1 | tee -a "$REPORT"
-elif [[ -x "$REPO_DIR/bin/update-plugins.sh" ]]; then
-  "$REPO_DIR/bin/update-plugins.sh" --verify 2>&1 | tee -a "$REPORT"
-else
-  echo "update-plugins.sh not found" | tee -a "$REPORT"
-fi
 
 section "Services and boot"
 {

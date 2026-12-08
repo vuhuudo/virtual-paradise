@@ -1,54 +1,11 @@
 {
   "plugins": {
-    "active-window": {
-      "bar/widgets/ActiveWindow.manifest.json": "b329d7bbec36086c2f72f904029229b71d4c3ad3afb96ce0ff3cf05b9eda9b80",
-      "bar/widgets/ActiveWindow.qml": "c14da43b569c4a028f0c51eb176ba9a9fe12701b705f3fa6569555ecdabf54ee"
-    },
-    "bluetooth": {
-      "panels/bluetooth/Model.js": "b34f3259c6553f20ce37619d2f390cd3293303266f89f2a6df0b6810da384417",
-      "panels/bluetooth/Panel.qml": "1e03d3ae942f4fe095a57252d1f8253a4de269428bc5444b75ac30da84e1b269",
-      "panels/bluetooth/manifest.json": "c15c51ab8a6cb82df8ebe3a5195b8d69c69d2ff9bbd00d748204d81a3ddc1d8a"
-    },
-    "clock": {
-      "panels/clock/BarWidget.qml": "e73f7a17f74ade40711dffa8262c1773b7bf74fd65a3047011317f588af9f3f6",
-      "panels/clock/Model.js": "8a2645eb75b22d4ee4b278e19b5092a91638f4b3af9a704999f7cd86d7f1091e",
-      "panels/clock/Panel.qml": "9eed7b315a07c61aeb57aa9ed7ae27b126eea91ecc66af0b5f49ce792ef56b7c",
-      "panels/clock/WallClock.qml": "369c0c5313a56b9963e6b1853ebf9294b666c3ec9aa9fa819f3becb024a5261d",
-      "panels/clock/manifest.json": "81d320cae7a86c14f961cf3586dbfeecbe689cd002e0a37a502a01c6da781d26"
-    },
-    "indicators": {
-      "bar/indicators/Dnd.qml": "f8621b970c192426f32ca015bfd2f6d327f518997f6ddff0f7043bdb532cfe9f",
-      "bar/indicators/NightLight.qml": "c20e31acbe0b763dbb6bd46f215d16fd74e1d5f7d8eb017e80dc39eb5e9ac838",
-      "bar/indicators/PasswordlessSudo.qml": "3c6fc9cb15081ca8bebbce3f712c1370969b7fe3b04520a73593b8e09c8a9b4e",
-      "bar/indicators/Reminder.qml": "51cef554abf4b4b28692cee73add20e2c34bd9883bfed74be10b5334d73f7c7b",
-      "bar/indicators/RemoteSession.qml": "c464abb97062bea847c596e26e1f92e0a9de0487fbcc855bcaf91ad400359b1b",
-      "bar/indicators/ScreenRecording.qml": "c68a8656764ccea79d052531c2f8603d36f815185bebf183f8bb80c3f18e1247",
-      "bar/indicators/StayAwake.qml": "80805a48636b7037649a905795e7fc57fc431618e3cda629548314f4cce2fa68",
-      "bar/widgets/Indicators.manifest.json": "b192e657959b2d5639cbccb2d59045723adc626a7760d358ed9df53643657228",
-      "bar/widgets/Indicators.qml": "1425a32ee64630d2ce083aba016209b4367b1d451d307549a05db596f9916893"
-    },
-    "lock": {
-      "lock/FingerprintModel.js": "6684762de3e3b88445a165344a9093e8faedb0647137199f16ffd1861db6f87c",
-      "lock/LockView.qml": "e5ec598e4dfafc0c6acb3ab8de1c3be810437ae943f6888fdcf1f92a6400876a",
-      "lock/Service.qml": "cf9da581ab749194d44d5f7f73dc028704373f59dd6b131a90b9c07419fed7c9",
-      "lock/manifest.json": "58af8610a79045dfc09b541a5c2fdfd2e8886624549a49114ba424b4833cc546",
-      "lock/poster.sh": "4941c8ae143a0ed0b226a6c54e1f94cbdd5937907cc01d0d0866c0cf34d916df"
-    },
-    "network": {
-      "panels/network/Model.js": "1562b0752495f693ef8231148f5e6d99c375d120852e9c312a2b47067aa9a8fa",
-      "panels/network/Panel.qml": "8beba301a1d87db144543ad888226099c3dd1c2999f2a52106964b5851959adb",
-      "panels/network/manifest.json": "cd18affe2e42fb65bf5fe624d78d843876d5bdb3e097ce954ee92dd327fe5419"
-    },
-    "system-update": {
-      "bar/widgets/SystemUpdate.manifest.json": "daf0806360b5c8ffd71a0d08d9ef0e0f69048ea85c4b10f45b4a8e30b4601328",
-      "bar/widgets/SystemUpdate.qml": "20b4b7b1e8e5a9e7ac87eac64d7c23edf98cbad72072bf64d88b35c260830950"
-    },
-    "weather": {
-      "panels/weather/BarWidget.qml": "ab3e32b97cf37847ff880a44013133eef9b9f04fe7258b692b30e7b24c6de4ca",
-      "panels/weather/Model.js": "3e7dee236b287a6b58fdb1ef9597a2e0bdbe014473795147e47ed97ff78ce579",
-      "panels/weather/Panel.qml": "55dfe63d84b5421a5e3cad0f619bc3e0a5b3b495a972b44af0fe3a32269ed829",
-      "panels/weather/manifest.json": "74a2a679dfab7df793d24d96322bdad8f087385756bd8f1c0cd63aef9243a87c"
+    "bar": {
+      "bar/Bar.qml": "c6de96efd2f7f52fe64e83c580a37b80a9f209560a3d6d0012f3c77d472986dd",
+      "bar/BarModel.js": "c54906d2e6ad196cfd22a8e4b9589d8fb5ed76f898d8b9b5e2a1593e0920236e",
+      "bar/README.md": "73146ea4fe851afb3e6c28ba47379503df9792ce92ddf9ff823a829bab046da3",
+      "bar/manifest.json": "cdb1e824279ff44d8e48d8aea4e17a4dd9c115d6cc8d3ddf5c964fba12b143bb"
     }
   },
-  "recorded": "2026-11-05"
+  "recorded": "2026-12-08"
 }

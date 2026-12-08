@@ -134,13 +134,6 @@ CHECK_AND_INSTALL_PACKAGES() {
     "fcitx5-qt"
     "fcitx5-configtool"
     "fcitx5-unikey"
-    "v4l-utils"
-    "gst-plugins-good"
-    "gst-plugins-bad"
-    "gst-plugins-ugly"
-    "gst-rtsp-server"
-    "protobuf-c"
-    "dnsmasq"
     "fzf"
     "bat"
     "eza"
@@ -156,15 +149,12 @@ CHECK_AND_INSTALL_PACKAGES() {
     "zsh-syntax-highlighting"
     "jq"
     "uv"
-    "socat"
     "git"
-    "psmisc"
     "ghostty"
     "nautilus"
     "wtype"
   )
   local AUR_PKGS=(
-    "gnome-network-displays"
     "voxtype-bin"
   )
 

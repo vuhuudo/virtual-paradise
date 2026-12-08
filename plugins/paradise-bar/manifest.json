@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "__USER__.paradise-bar",
+  "name": "Paradise Bar",
+  "version": "3.0.0",
+  "author": "Virtual☆Paradise",
+  "license": "MIT",
+  "description": "Omarchy's bar drawn as three floating neon islands.",
+  "kinds": [
+    "bar"
+  ],
+  "entryPoints": {
+    "bar": "Bar.qml"
+  },
+  "omarchy": {
+    "clonedFrom": "omarchy.bar"
+  }
+}

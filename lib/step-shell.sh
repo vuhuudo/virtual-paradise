@@ -149,7 +149,6 @@ alias banner="$HOME/.local/bin/paradise_banner.sh"
 alias rice="$HOME/.local/bin/rice_layout.sh"
 alias matrix="$HOME/.local/bin/virtual_matrix.py"
 alias boost="$HOME/.local/bin/toggle_cooler_boost.sh"
-alias cast="$HOME/.local/bin/cast_screen.sh"
 
 # Run Virtual Paradise Cyberpunk Banner on terminal startup (only in interactive shells)
 # The banner is cached and printed from the shell: rendering it with Python

@@ -187,7 +187,7 @@ base_secondary="$(role secondary)"
 base_tertiary="$(role tertiary)"
 
 move_pointer_to_center
-omarchy-shell doe.tools settings >/dev/null 2>&1 || fail "could not open Settings"
+omarchy-shell doe.tools open >/dev/null 2>&1 || fail "could not open Tools"
 sleep 0.9
 capture 01-settings.png
 

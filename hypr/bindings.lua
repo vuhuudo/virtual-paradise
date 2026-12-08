@@ -47,10 +47,6 @@ o.rebind("SUPER + W", "Close Window (Red Glitch Death)", "~/.local/bin/window_de
 -- Virtual☆Paradise menu and `screensaver.sh matrix`).
 o.bind("SUPER + backslash", "Screensaver", "omarchy launch screensaver")
 
--- 3. WIRELESS PROJECTION / CAST SCREEN
---------------------------------------------------------------------------------
-o.bind("SUPER + SHIFT + K", "Cast Screen (Wireless Display)", "~/.local/bin/cast_screen.sh")
-
 -- 4. WINDOW RESIZE SUBMAP
 --------------------------------------------------------------------------------
 -- Resize mode (press SUPER + R, then HJKL or arrows, ESC/RETURN to leave).

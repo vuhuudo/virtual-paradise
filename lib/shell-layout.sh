@@ -171,6 +171,9 @@ vp_layout_install_from() {
     # The plugin registry auto-added widgets into the stock sections while
     # plugins were being enabled. That is a broken bar, not a user edit.
     decision="applied"
+  elif vp_layout_names_retired "$live"; then
+    # An older release's layout: its widgets are gone, so is the edit.
+    decision="applied"
   fi
 
   if ! cp "$new_layout" "$theme"; then
@@ -219,7 +222,8 @@ _vp_layout_enter_unlocked() {
     && ! vp_layout_same "$live" "$default" \
     && ! vp_layout_same "$live" "$theme" \
     && ! vp_layout_same "$live" "$applied" \
-    && ! vp_layout_is_fallback "$live" "$theme"; then
+    && ! vp_layout_is_fallback "$live" "$theme" \
+    && ! vp_layout_names_retired "$live"; then
     printf 'preserved\n'
     return 0
   fi
@@ -312,76 +316,102 @@ vp_layout_leave() {
 }
 
 # ---------------------------------------------------------------------------
-# Tools dropdown widgets
+# Plugin state the theme owns inside shell.json
 # ---------------------------------------------------------------------------
-# The specialised plugins (X-Ray, VPN, webcam, Omarchy's Display panel,
-# projector cast, Bluetooth audio) stay enabled, because their services power the Tools dropdown, but they take
-# no room on the bar. Enabling a bar widget makes Omarchy add it to shell.json,
-# so every entry is rewritten to one `"hidden": true` entry in `right`. Stale
-# entries are dropped from every section, including the 4.6 centerBegin /
-# centerEnd sections, together with plugins the theme no longer ships.
-VP_TOOLS_HIDDEN=(
-  io.github.randazraik.xray
-  io.github.grichard99.omaproton-vpn
-  io.github.kristoferlund.webcam
-  omarchy.monitor
-  io.github.jeffcortez23.omarchy-projector-cast
-  ssupt.bluetooth-audio
-)
-VP_TOOLS_RETIRED=(omarchy.bluetooth crmne.hyprmoncfg)
+# Overlays the theme runs while it is active. A third-party non-bar plugin is
+# only loaded when it is listed in `plugins`.
+VP_OVERLAYS=(edge-glow hex-spotlight window-death)
 
-# Prints "changed" when shell.json was rewritten, "unchanged" otherwise. The
-# file is only replaced when the layout actually differs, because every write
-# makes the shell reload its configuration.
-_vp_layout_hide_tools_unlocked() {
-  local live
-  live="$(vp_layout_live)"
-  [[ -f $live ]] || return 0
-  command -v python3 >/dev/null 2>&1 || return 0
-  python3 - "$live" "${VP_TOOLS_HIDDEN[*]}" "${VP_TOOLS_RETIRED[*]}" <<'PY'
-import json, os, sys
+# What 1.x/2.x left in shell.json: their own forks and the external plugins
+# they installed (gone in 3.0), and the stock plugins they switched off in
+# favour of those (omarchy.lock among them: left disabled, the session would
+# have no lock screen).
+VP_RETIRED_OWN=(active-window audio background bluetooth clock cursor-glow dnd
+  indicators island-bar lock media memory menu microphone monitor network power
+  system-update weather workspaces)
+VP_RETIRED_EXTERNAL=(io.github.woogy7.vitals onlyvishesh.power-manager
+  ssupt.audio-control ssupt.bluetooth-audio io.github.erikburdett.wavebar
+  io.github.tyrichards.workspaces-jap io.github.randazraik.xray
+  io.github.grichard99.omaproton-vpn io.github.kristoferlund.webcam
+  io.github.jeffcortez23.omarchy-projector-cast io.github.adamcbrewer.voxtype-aura
+  jankeesvw.notification-center crmne.hyprmoncfg)
+VP_RESTORED_STOCK=(omarchy.lock omarchy.audio omarchy.bluetooth omarchy.background
+  omarchy.workspaces omarchy.power omarchy.media omarchy.memory omarchy.elsewhen
+  omarchy.clock omarchy.weather omarchy.indicators omarchy.active-window
+  omarchy.menu omarchy.system-update omarchy.network omarchy.microphone
+  omarchy.monitor omarchy.bar)
 
-path, hidden, retired = sys.argv[1], sys.argv[2].split(), sys.argv[3].split()
-try:
-    with open(path) as fh:
-        data = json.load(fh)
-except Exception:
-    sys.exit(0)
-if not isinstance(data, dict):
-    sys.exit(0)
-bar = data.setdefault("bar", {})
-layout = bar.setdefault("layout", {}) if isinstance(bar, dict) else None
-if not isinstance(layout, dict):
-    sys.exit(0)
+vp_user() { printf '%s\n' "${CURRENT_USER:-${USER:-$(id -un)}}"; }
 
-before = json.dumps(layout, sort_keys=True)
-drop = set(hidden) | set(retired)
-for section, entries in list(layout.items()):
-    if isinstance(entries, list):
-        layout[section] = [e for e in entries
-                           if not (isinstance(e, dict) and str(e.get("id", "")) in drop)
-                           and not (isinstance(e, str) and e in drop)]
-right = layout.setdefault("right", [])
-right.extend({"id": plugin_id, "hidden": True} for plugin_id in hidden)
-if json.dumps(layout, sort_keys=True) == before:
-    print("unchanged")
-    sys.exit(0)
-
-tmp = path + ".tmp"
-with open(tmp, "w") as fh:
-    json.dump(data, fh, indent=2, ensure_ascii=False)
-    fh.write("\n")
-    fh.flush()
-    os.fsync(fh.fileno())
-os.replace(tmp, path)
-print("changed")
-PY
+# Every retired plugin id, one per line.
+vp_retired_ids() {
+  local u name
+  u="$(vp_user)"
+  for name in "${VP_RETIRED_OWN[@]}"; do printf '%s.%s\n' "$u" "$name"; done
+  printf '%s\n' "${VP_RETIRED_EXTERNAL[@]}"
 }
 
-vp_layout_hide_tools() {
-  if declare -F vp_lock >/dev/null 2>&1; then vp_lock || true; fi
-  _vp_layout_hide_tools_unlocked "$@"
-  local rc=$?
-  if declare -F vp_unlock >/dev/null 2>&1; then vp_unlock || true; fi
-  return $rc
+# True when the bar in a layout file still names a retired plugin.
+vp_layout_names_retired() {
+  local gone
+  [[ -f $1 ]] || return 1
+  gone="$(vp_retired_ids | jq -R . | jq -s -c .)"
+  jq -e --argjson gone "$gone" '
+    [(.bar.id // ""), ((.bar.layout // {}) | .[]? | .[]? | if type == "object" then .id else . end)]
+    | any(.[]; . as $i | $gone | index($i))' "$1" >/dev/null 2>&1
+}
+
+# Rewrite shell.json through a jq filter; the file is replaced only when the
+# result differs, because every write makes the shell reload. Prints "changed"
+# or "unchanged".
+_vp_layout_jq() {
+  local live tmp
+  live="$(vp_layout_live)"
+  [[ -f $live ]] || { printf 'unchanged\n'; return 0; }
+  tmp="$(mktemp "$(dirname "$live")/.shell.json.XXXXXX")" || return 1
+  if ! jq "$@" "$live" >"$tmp" 2>/dev/null || [[ ! -s $tmp ]]; then
+    rm -f "$tmp"
+    return 1
+  fi
+  if [[ "$(jq -S -c . "$tmp")" == "$(jq -S -c . "$live")" ]]; then
+    rm -f "$tmp"
+    printf 'unchanged\n'
+    return 0
+  fi
+  mv -f "$tmp" "$live" && printf 'changed\n'
+}
+
+# Drop the retired plugins everywhere shell.json names them and re-enable the
+# stock plugins an older release switched off. Runs whether or not the layout
+# is the user's: an orphaned entry or a disabled lock screen is never a choice.
+vp_layout_retire() {
+  local gone stock bar
+  gone="$(vp_retired_ids | jq -R . | jq -s -c .)"
+  stock="$(printf '%s\n' "${VP_RESTORED_STOCK[@]}" | jq -R . | jq -s -c .)"
+  bar="$(vp_user).paradise-bar"
+  _vp_layout_jq --argjson gone "$gone" --argjson stock "$stock" --arg bar "$bar" '
+    def kept: select((if type == "object" then .id else . end) as $i | $gone | index($i) | not);
+    (if has("plugins") then .plugins |= map(kept) else . end)
+    | (if has("disabledPlugins") then .disabledPlugins -= $stock else . end)
+    | (if has("cloneSourceRestores") then .cloneSourceRestores -= $gone else . end)
+    | (if (.bar.layout | type) == "object"
+       then .bar.layout |= with_entries(.value |= (if type == "array" then map(kept) else . end))
+       else . end)
+    | (if (.bar.id // "") as $id | $gone | index($id) then .bar.id = $bar else . end)'
+}
+
+# Add ("on") or remove ("off") the theme overlays in `plugins`.
+vp_overlays() {
+  local ids u
+  u="$(vp_user)"
+  ids="$(printf "$u.%s\n" "${VP_OVERLAYS[@]}" | jq -R . | jq -s -c .)"
+  if [[ ${1:-on} == on ]]; then
+    _vp_layout_jq --argjson ids "$ids" '
+      .plugins = ((.plugins // []) + [$ids[] as $id
+        | select(any((.plugins // [])[]; (if type == "object" then .id else . end) == $id) | not)
+        | {id: $id}])'
+  else
+    _vp_layout_jq --argjson ids "$ids" '
+      if has("plugins") then .plugins |= map(select((if type == "object" then .id else . end) as $i | $ids | index($i) | not)) else . end'
+  fi
 }
