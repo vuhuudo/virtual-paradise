@@ -9,10 +9,14 @@ Based on Unimatrix by William Mannard.
 import argparse
 import curses
 import os
-import re
 import sys
 import time
 from random import choice, randint
+
+# No __pycache__ next to the scripts in ~/.local/bin.
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import vp_gradient  # noqa: E402  (the theme gradient, shared with theme-switcher.sh)
 
 help_msg = r'''
 USAGE
@@ -92,76 +96,13 @@ if args.no_bold:
 chars_len = len(chars) - 1
 GRADIENT_STEPS = 32
 
-def lerp(c1, c2, t):
-    return int(c1 + (c2 - c1) * t)
+# The theme gradient (bin/vp_gradient.py): ten stops of the active theme.
+GRADIENT_STOPS = vp_gradient.stops()
 
-def hex_to_curses_rgb(hex_str):
-    hex_str = hex_str.lstrip('#')
-    r = int(hex_str[0:2], 16)
-    g = int(hex_str[2:4], 16)
-    b = int(hex_str[4:6], 16)
-    return (int(r / 255.0 * 1000), int(g / 255.0 * 1000), int(b / 255.0 * 1000))
-
-def load_theme_gradient_colors():
-    theme_file = os.path.expanduser("~/.local/state/omarchy/current/theme.name")
-    active_theme = ""
-    if os.path.exists(theme_file):
-        try:
-            with open(theme_file, "r") as f:
-                active_theme = f.read().strip()
-        except Exception:
-            pass
-
-    if active_theme == "virtual-paradise" or not active_theme:
-        return (
-            (0, 960, 831),     # Miku Cyan (#00ffee)
-            (0, 1000, 533),    # Hacker Green (#00ff44)
-            (1000, 717, 835),  # Sakura Pink (#ff5cea)
-        )
-
-    colors_file = os.path.expanduser("~/.local/state/omarchy/current/theme/colors.toml")
-    colors = {}
-    if os.path.exists(colors_file):
-        try:
-            import re
-            with open(colors_file, "r") as f:
-                for line in f:
-                    m = re.match(r'^\s*([a-zA-Z0-9_]+)\s*=\s*"([^"]+)"', line)
-                    if m:
-                        colors[m.group(1)] = m.group(2)
-        except Exception:
-            pass
-
-    accent = colors.get("accent", "#89b4fa")
-    green = colors.get("green", colors.get("cyan", accent))
-    magenta = colors.get("magenta", colors.get("yellow", accent))
-
-    return (
-        hex_to_curses_rgb(accent),
-        hex_to_curses_rgb(green),
-        hex_to_curses_rgb(magenta),
-    )
-
-THEME_RGB1, THEME_RGB2, THEME_RGB3 = load_theme_gradient_colors()
 
 def get_gradient_rgb(ratio):
-    r1, g1, b1 = THEME_RGB1
-    r2, g2, b2 = THEME_RGB2
-    r3, g3, b3 = THEME_RGB3
-
-    if ratio <= 0.40:
-        t = ratio / 0.40
-        return (lerp(r1, r2, t * 0.5), lerp(g1, g2, t * 0.5), lerp(b1, b2, t * 0.5))
-    elif ratio <= 0.60:
-        t = (ratio - 0.40) / 0.20
-        return (
-            lerp(lerp(r1, r2, 0.5), r2, t),
-            lerp(lerp(g1, g2, 0.5), g2, t),
-            lerp(lerp(b1, b2, 0.5), b2, t),
-        )
-    else:
-        t = (ratio - 0.60) / 0.40
-        return (lerp(r2, r3, t), lerp(g2, g3, t), lerp(b2, b3, t))
+    """The gradient colour at `ratio`, in curses' 0-1000 range."""
+    return tuple(int(c / 255 * 1000) for c in vp_gradient.sample(GRADIENT_STOPS, ratio))
 
 class Canvas:
     def __init__(self, screen):
@@ -305,7 +246,7 @@ def _main(screen):
         except Exception:
             pass
 
-        # Initialize Gradient Color Pairs (40% Cyan -> 20% Green -> 40% Sakura Pink)
+        # Gradient colour pairs along the theme gradient (cyan → green → pink → magenta)
         can_change = curses.can_change_color()
         for i in range(GRADIENT_STEPS):
             pair_num = 10 + i

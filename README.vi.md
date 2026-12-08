@@ -43,9 +43,15 @@ khi có sudo; với `--user-only`, installer in ra lệnh để bạn tự gỡ.
 
 ## Tính năng chính
 
+- **Gradient**: **cyan → xanh lá → hồng → magenta**, giữa mỗi cặp là màu cầu
+  nối lấy theo điểm giữa OKLCH (aqua `#14febc`, mơ `#ffa85e`, orchid `#ff43f3`)
+  nên chuyển màu mượt, không bị xám đục như khi trộn RGB giữa xanh lá và hồng.
+  Khai báo một lần (`gradient` trong `theme/colors.toml`) và dùng chung cho viền
+  cửa sổ, đảo bar, popup, menu, màn khoá, Cava, Matrix và banner; mỗi palette
+  trong Paradise Tools có cầu nối tính từ chính màu của nó.
 - **Paradise bar**: bar của chính Omarchy 4.6, vẽ thành ba đảo nổi. Mỗi đảo là
-  bề mặt popup của theme (kính tối, viền gradient cyan → xanh lá → hồng trong
-  `theme/shell.toml`), nên bar, popup, menu, thông báo và màn hình khoá cùng một
+  bề mặt popup của theme (kính tối, viền gradient trong `theme/shell.toml`),
+  nên bar, popup, menu, thông báo và màn hình khoá cùng một
   kiểu. Đảo không tự vẽ lại, nên bar lúc nhàn rỗi không tốn CPU. Bar là plugin
   người dùng (`~/.config/omarchy/plugins/<user>.paradise-bar`), không cần sudo.
 - **Widget**: menu, workspace, cửa sổ đang mở, media, thời tiết, đồng hồ, nhiệt

@@ -14,7 +14,7 @@
 [![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=arch-linux&logoColor=white)](https://archlinux.org)
 [![Omarchy 4.6+](https://img.shields.io/badge/Omarchy-4.6%2B-8A2BE2?style=flat-square)](https://omarchy.org)
 [![Hyprland](https://img.shields.io/badge/Hyprland-Wayland-00ffee?style=flat-square)](https://hyprland.org)
-[![Tests](https://img.shields.io/badge/tests-463%20passed-00ff44?style=flat-square)](tests/)
+[![Tests](https://img.shields.io/badge/tests-466%20passed-00ff44?style=flat-square)](tests/)
 [![License](https://img.shields.io/badge/license-MIT-fff033?style=flat-square)](LICENSE)
 [![Version](https://img.shields.io/badge/version-3.0.0-ff00ff?style=flat-square)](VERSION)
 
@@ -35,8 +35,8 @@ and gradient rim on every surface.*
 ### 🏝️ The Paradise bar
 
 Omarchy 4.6's own bar, drawn as three floating islands. Each island is the
-theme's popup surface from `theme/shell.toml` - dark glass with the
-cyan → green → pink gradient rim - so the bar, its popups, the menus,
+theme's popup surface from `theme/shell.toml` - dark glass with the theme
+gradient as its rim - so the bar, its popups, the menus,
 notifications and the lock screen are one look. The islands are static: they
 never repaint on their own.
 
@@ -60,8 +60,18 @@ Omarchy's own background engine.
 
 ### 🎨 Every surface in one palette
 
-- **Hyprland**: spring animations, frosted blur on windows and shell layers, a
-  rotating cyan/green/pink gradient on every window border and its glow
+**The gradient** runs **cyan → green → pink → magenta**. Each pair is bridged
+by its OKLCH midpoint - aqua `#14febc`, apricot `#ffa85e`, orchid `#ff43f3` -
+because OKLCH keeps lightness and chroma even, while a plain RGB blend of green
+and pink (170° apart in hue) passes through grey. Hyprland and Omarchy's shell
+take ten evenly spaced stops, so the four main colours get ~17-22% each and
+every bridge ~11%. It is declared once (`gradient` in `theme/colors.toml`) and
+drawn by window borders and glow, the bar islands, popups, menus, the lock
+screen, Cava, the Matrix rain and the banner; every palette in Paradise Tools
+gets bridges computed from its own colours (`bin/vp_gradient.py`).
+
+- **Hyprland**: spring animations, frosted blur on windows and shell layers, the
+  gradient rotating around every window border and its glow
 - **Omarchy shell**: bar, popups, menus, launcher, notifications, polkit and the
   lock screen through `theme/shell.toml`
 - **Terminals**: Ghostty, Alacritty, Foot and Kitty, with a hex grid the
@@ -264,6 +274,7 @@ omarchy agent look theme ~/.config/omarchy/themes/virtual-paradise
 | `foreground` | Soft white `#eafbfa` |
 | `selection` | `#085355` (30% accent over the background) |
 | `red` / `green` / `yellow` / `magenta` | `#ff00ff` / `#00ff44` / `#fff033` / `#ff5cea` |
+| `gradient` | `#00ffee` ×2, `#14febc`, `#00ff44` ×2, `#ffa85e`, `#ff5cea`, `#ff43f3`, `#ff00ff` ×2 |
 
 ### Wallpapers
 
@@ -322,7 +333,7 @@ added stay. `--keep-backups` keeps `shell-default.json` and the snapshot;
 ./tests/run.sh tc2 tc18    # some of them
 ```
 
-463 assertions in 26 test cases. Every case runs in a sandbox HOME with shims
+466 assertions in 26 test cases. Every case runs in a sandbox HOME with shims
 for every command that could reach the live session; optional tools
 (`shellcheck`, `qmllint`, `quickshell`, `luac`) add checks when present. On an
 Omarchy machine TC-1 also compiles every plugin against the installed shell in
@@ -337,10 +348,10 @@ a throwaway Quickshell instance.
 | TC-5, TC-6 | XDG paths; no faked Omarchy default layout |
 | TC-8 | The theme hook in both directions, without plugin CLI calls |
 | TC-9, TC-10 | One wallpaper; the Omarchy menu rows |
-| TC-12 | Palette switching keeps every theme file in sync |
+| TC-12 | Palette switching keeps every theme file in sync; gradient bridges are OKLCH midpoints |
 | TC-13, TC-15 | No pinned font size or monitor rules; readable Hyprland configs |
 | TC-14 | Works under sudo and with a reset environment |
-| TC-16 | Login and theme-switch speed |
+| TC-16 | Login and theme-switch speed; every surface carries the declared gradient |
 | TC-17 | `shell.json` ownership |
 | TC-18 | Upgrade from 2.x: retires exactly what 2.x installed |
 | TC-19 | The hook never fails a switch or rewrites an unreadable `shell.json` |

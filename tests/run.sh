@@ -1320,6 +1320,35 @@ PY
   check "the terminal config followed the second switch" \
     "$(grep -q '^palette = 4=#89b4fa' "$theme/ghostty.conf" && echo 0 || echo 1)"
 
+  # The gradient bridges are OKLCH midpoints of the colours they join, so a
+  # palette switch has to recompute them: Catppuccin with the default's aqua,
+  # apricot and orchid between its own colours would look patched.
+  want_bridges="$(python3 "$REPO_DIR/bin/vp_gradient.py" bridges 89b4fa a6e3a1 f5c2e7 f5c2e7)"
+  got_bridges="$(for i in 1 2 3; do grep "^gradient_bridge_$i = " "$theme/colors.toml" | grep -oE '[0-9a-f]{6}'; done | tr '\n' ' ')"
+  check "a palette switch recomputes the gradient bridges" \
+    "$([[ "$got_bridges" == "$want_bridges " ]] \
+      && ! grep -qE '14febc|ffa85e|ff43f3' "$theme/shell.toml" "$theme/colors.toml" && echo 0 || echo 1)" \
+    "want [$want_bridges] got [$got_bridges]"
+
+  # Default's bridges are exactly the OKLCH midpoints of its main colours,
+  # and the one between green and pink keeps its colour: an sRGB blend of the
+  # two (~170° apart in hue) is the grey #7fad97.
+  check "the default bridges are the OKLCH midpoints of the main colours" \
+    "$(python3 "$REPO_DIR/bin/vp_gradient.py" bridges 00ffee 00ff44 ff5cea ff00ff \
+       | grep -qx "$(for i in 1 2 3; do grep "^gradient_bridge_$i = " "$REPO_DIR/theme/colors.toml" | grep -oE '[0-9a-f]{6}'; done | paste -sd' ')" \
+       && echo 0 || echo 1)"
+  check "the green to pink bridge is a colour, not grey" \
+    "$(python3 -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import vp_gradient as g
+mid, grey = g.oklch(g.mid("00ff44", "ff5cea"))[1], g.oklch("7fad97")[1]
+raise SystemExit(0 if mid > 2 * grey else 1)' "$REPO_DIR/bin" && echo 0 || echo 1)"
+  cava_home="$root/cava-home"
+  mkdir -p "$cava_home/.config/cava"
+  printf 'gradient_color_1 = x\ngradient_color_8 = y\n' >"$cava_home/.config/cava/config"
+  HOME="$cava_home" VP_SYNC_CAVA_NO_SIGNAL=1 python3 "$REPO_DIR/bin/sync_cava_theme.py" virtual-paradise >/dev/null 2>&1
+  check "Cava runs the theme gradient from cyan to magenta" \
+    "$(grep -q "gradient_color_1 = '#00ffee'" "$cava_home/.config/cava/config" \
+      && grep -q "gradient_color_8 = '#ff00ff'" "$cava_home/.config/cava/config" && echo 0 || echo 1)"
+
   run_switcher reset
   check "reset restores the original colors.toml" \
     "$(grep -q '^accent = "#00ffee"' "$theme/colors.toml" && echo 0 || echo 1)"
@@ -1689,19 +1718,14 @@ if want tc16; then
       && ! grep -q 'damping =' < <(grep 'type = "spring"' "$REPO_DIR/hypr/looknfeel.lua") \
       && grep -q 'dampening =' < <(grep 'type = "spring"' "$REPO_DIR/hypr/looknfeel.lua") \
       && echo 0 || echo 1)"
-  # The active window's shadow carries the same three-stop gradient as its
-  # border, so the glow reads as the border's light instead of a flat halo
-  # that drowns the gradient.
-  check "the active shadow carries the border's three-stop gradient" \
-    "$(grep -q 'rgba(00ffeebb)' "$REPO_DIR/hypr/looknfeel.lua" \
-      && grep -q 'rgba(ff5ceabb)' "$REPO_DIR/hypr/looknfeel.lua" && echo 0 || echo 1)"
-  # Every window carries the palette, not just the focused one: inactive
-  # windows keep the same three stops at a low alpha, on both the border
-  # and the shadow. A flat grey inactive border read as "some windows
-  # glow, some do not".
-  check "inactive windows keep the dim three-stop gradient" \
-    "$(grep -q 'rgba(00ffee3c)' "$REPO_DIR/hypr/looknfeel.lua" \
-      && grep -q 'rgba(00ffee1a)' "$REPO_DIR/hypr/looknfeel.lua" && echo 0 || echo 1)"
+  # Every window carries the gradient, not just the focused one: the border
+  # and the shadow, focused and inactive, all come from the one band() at
+  # their own alpha. A flat grey inactive border read as "some windows glow,
+  # some do not".
+  check "borders and shadows, focused and inactive, share the gradient" \
+    "$(for alphas in '"dd", "cc"' '"3c", "30"' '"bb", "99"' '"1a", "14"'; do \
+         grep -qF "colors = band($alphas)" "$REPO_DIR/hypr/looknfeel.lua" || { echo 1; exit; }; \
+       done; echo 0)"
   # The focused border cycles its colours: borderangle spins the gradient a
   # full turn every three seconds, linearly, forever.
   check "the focused border cycles its colours rainbow-style" \
@@ -1715,11 +1739,26 @@ if want tc16; then
       && grep -q 'leaf = "glowangle"' "$REPO_DIR/hypr/looknfeel.lua" \
       && [[ $(grep -c 'bezier = "linearSpin", style = "loop"' "$REPO_DIR/hypr/looknfeel.lua") -ge 3 ]] \
       && echo 0 || echo 1)"
-  # Hyprland caps a gradient at ten colours and spaces stops evenly, so the
-  # theme's 45/20/45 travel is built from four cyan, two green, four pink.
-  check "the gradient bands respect Hyprland's ten-colour cap" \
-    "$(grep -q 'return { cyan, cyan, cyan, cyan, green, green, pink, pink, pink, pink }' \
-      "$REPO_DIR/hypr/looknfeel.lua" && echo 0 || echo 1)"
+  # One gradient everywhere: the ten stops declared in colors.toml are the
+  # ones on the window border, the Omarchy border template, every shell
+  # surface and the border an error shake restores. Ten is Hyprland's and the
+  # shell's cap; an eleventh makes Hyprland's window rules error out.
+  declared="$(grep '^gradient = ' "$REPO_DIR/theme/colors.toml" | grep -oE '[0-9a-f]{6}' | tr '\n' ' ')"
+  stops_of() { grep -oE "$1" | grep -oE '[0-9a-f]{6}' | head -10 | tr '\n' ' '; }
+  surfaces=(
+    "$(sed -n '/^local function band/,/^end/p' "$REPO_DIR/hypr/looknfeel.lua" | stops_of 'c\("[0-9a-f]{6}"')"
+    "$(grep '^hyprland_active_border' "$REPO_DIR/theme/colors.toml" | stops_of 'rgba\([0-9a-f]{8}\)')"
+    "$(grep '^active-border ' "$REPO_DIR/theme/shell.toml" | stops_of 'rgba\([0-9a-f]{8}\)')"
+    "$(grep '^active-border-foreground' "$REPO_DIR/theme/shell.toml" | stops_of 'rgb\([0-9a-f]{6}\)')"
+    "$(grep -A3 'Step 4' "$REPO_DIR/bin/hypr_window_error_restore.sh" | stops_of 'rgba\([0-9a-f]{8}\)')"
+  )
+  mismatch=""
+  for surface in "${surfaces[@]}"; do
+    [[ $surface == "$declared" ]] || mismatch="$mismatch [$surface]"
+  done
+  check "every surface carries the ten declared gradient stops" \
+    "$([[ $(wc -w <<<"$declared") -eq 10 && -z $mismatch ]] && echo 0 || echo 1)" \
+    "declared [$declared] differs from:$mismatch"
   # Closing a window burns a neon glitch burst in its place. Omarchy closes on
   # SUPER + Q and SUPER + W; both are unbound first and then own the effect, so
   # exactly one action runs and the custom close is what either chord does.

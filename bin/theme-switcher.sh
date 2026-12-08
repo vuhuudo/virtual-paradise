@@ -16,6 +16,8 @@
 set -euo pipefail
 
 THEME_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/themes/virtual-paradise"
+# vp_gradient.py sits next to this script, in the repository and in ~/.local/bin.
+SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 STATE_DIR="$HOME/.local/state/virtual-paradise"
 CURRENT_VARIANT_FILE="$STATE_DIR/current_variant"
 ORIGINAL_DIR="$STATE_DIR/theme-variant-orig"
@@ -136,6 +138,19 @@ build_color_map() {
   old="$(toml_value "$source" selection)"
   if [[ -n $old && -z ${map[$old]:-} ]]; then
     map[$old]="$(mix_hex "$accent" "$background" "$SELECTION_MIX")"
+  fi
+
+  # The gradient bridges are the OKLCH midpoints of the colours they join
+  # (accent → tertiary → pink → secondary), so every palette gets its own
+  # instead of keeping the default's aqua, apricot and orchid.
+  local -a bridges=()
+  read -ra bridges <<<"$(python3 "$SCRIPT_DIR/vp_gradient.py" bridges \
+    "$accent" "$tertiary" "$pink" "$secondary" 2>/dev/null || true)"
+  if (( ${#bridges[@]} == 3 )); then
+    for index in 0 1 2; do
+      old="$(toml_value "$source" "gradient_bridge_$((index + 1))")"
+      [[ -n $old && -z ${map[$old]:-} ]] && map[$old]="${bridges[$index]}"
+    done
   fi
 
   for old in "${!map[@]}"; do

@@ -1,5 +1,6 @@
 # Virtual☆Paradise — Omarchy Shell Configuration (Quattro)
-# Translucent Frosted Glass with Neon Miku Cyan, Hacker Green, and Sakura Blossom highlights
+# Translucent frosted glass rimmed by the theme gradient: cyan → green → pink →
+# magenta with aqua, apricot and orchid bridges (see `gradient` in colors.toml)
 
 [bar]
 background       = "#0c0914"
@@ -11,8 +12,8 @@ size-horizontal  = 40
 size-vertical    = 34
 
 [hyprland]
-active-border            = "rgba(00ffeeee) rgba(00ffeeee) rgba(00ff44cc) rgba(ff5ceaee) rgba(ff5ceaee) 45deg"
-active-border-foreground = "rgb(00ffee) rgb(00ffee) rgb(00ff44) rgb(ff5cea) rgb(ff5cea) 45deg"
+active-border            = "rgba(00ffeeee) rgba(00ffeeee) rgba(14febcdd) rgba(00ff44cc) rgba(00ff44cc) rgba(ffa85edd) rgba(ff5ceaee) rgba(ff43f3ee) rgba(ff00ffee) rgba(ff00ffee) 45deg"
+active-border-foreground = "rgb(00ffee) rgb(00ffee) rgb(14febc) rgb(00ff44) rgb(00ff44) rgb(ffa85e) rgb(ff5cea) rgb(ff43f3) rgb(ff00ff) rgb(ff00ff) 45deg"
 
 [controls]
 normal-color        = "#5a3e85"

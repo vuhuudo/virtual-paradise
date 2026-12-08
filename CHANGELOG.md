@@ -8,6 +8,30 @@ Conventional Commits.
 
 ## [Unreleased]
 
+### Changed
+- **A four-colour gradient.** The theme gradient runs cyan → green → pink →
+  magenta instead of cyan 40% → green 20% → pink 40%, with each pair bridged
+  by its OKLCH midpoint: aqua `#14febc`, apricot `#ffa85e`, orchid `#ff43f3`.
+  The old green → pink blend passed through grey (`#7fad97`, the sRGB
+  midpoint of two hues ~170° apart); OKLCH keeps lightness and chroma even
+  along the shorter hue arc. Ten evenly spaced stops, the most Hyprland and
+  the shell take, give the main colours ~17-22% each and every bridge ~11%.
+- **Declared once.** `gradient` (and the three `gradient_bridge_*` keys) in
+  `colors.toml` feed the window border and glow (`band()` in
+  `hypr/looknfeel.lua`), the Omarchy border template, every shell surface
+  (`shell.toml`), the border an error shake restores, and - through the new
+  `bin/vp_gradient.py` - Cava, the Matrix rain and the banner, which each had
+  their own three-colour copy (the banner and the Matrix still had the 1.x
+  cyan `#00f5d4`).
+- **Every palette gets its own bridges.** `theme-switcher.sh` recomputes them
+  from the palette's accent, green, pink and secondary, so Catppuccin bridges
+  with its own peach instead of the default's apricot.
+
+### Added
+- Tests: TC-16 checks that every surface carries the ten declared stops; TC-12 that
+  the bridges are OKLCH midpoints, a switch recomputes them, the green → pink
+  bridge keeps its colour, and Cava runs from cyan to magenta.
+
 ## [3.0.0] - 2026-12-08
 
 Virtual☆Paradise 3.0 is Omarchy's own desktop in the theme's colours. The

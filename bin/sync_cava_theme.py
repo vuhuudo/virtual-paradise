@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-import os, sys, re
+import os, sys
+
+# No __pycache__ next to the scripts in ~/.local/bin.
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import vp_gradient  # noqa: E402  (the theme gradient, shared with theme-switcher.sh)
 
 def main():
     cava_path = os.path.expanduser("~/.config/cava/config")
@@ -20,20 +25,11 @@ def main():
     elif os.path.exists(system_theme_colors):
         target_colors = system_theme_colors
 
-    colors = {}
-    if os.path.exists(target_colors):
-        with open(target_colors, "r", encoding="utf-8", errors="ignore") as f:
-            for line in f:
-                m = re.match(r'^\s*([a-zA-Z0-9_]+)\s*=\s*"([^"]+)"', line)
-                if m:
-                    colors[m.group(1)] = m.group(2)
-
-    accent = colors.get("accent", "#00ffee")
-    green = colors.get("green", colors.get("tertiary", "#00ff44"))
-    magenta = colors.get("magenta", colors.get("pink", "#ff5cea"))
-    c1 = c2 = c3 = accent
-    c4 = c5 = green
-    c6 = c7 = c8 = magenta
+    # Cava takes eight evenly spaced colours, bottom to top: sample the theme
+    # gradient at eight points.
+    stops = vp_gradient.stops(target_colors)
+    c1, c2, c3, c4, c5, c6, c7, c8 = (
+        "#%02x%02x%02x" % vp_gradient.sample(stops, i / 7) for i in range(8))
 
     with open(cava_path, "r", encoding="utf-8", errors="ignore") as f:
         lines = f.readlines()

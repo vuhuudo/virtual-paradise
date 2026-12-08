@@ -245,8 +245,9 @@ fi
 
 if [[ -d "$REPO_DIR/bin" ]]; then
   for bin_source in "$REPO_DIR"/bin/*; do
-    rm -f "$LOCAL_BIN/$(basename "$bin_source")"
+    rm -rf "${LOCAL_BIN:?}/$(basename "$bin_source")"
   done
+  rm -rf "$LOCAL_BIN/__pycache__"
 fi
 
 # What install.sh puts in ~/.local/bin beside the scripts above: the short

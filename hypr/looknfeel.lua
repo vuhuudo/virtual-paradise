@@ -5,14 +5,19 @@
 --                 https://wiki.hypr.land/Configuring/Advanced-and-Cool/Animations/
 -- ==============================================================================
 
--- The theme gradient: cyan holds ~45% of the travel, green ~20%, pink ~45%.
--- Hyprland spaces gradient stops evenly AND caps a gradient at ten colours
--- (an eleventh makes window rules error out), so the bands are built from
--- repeated stops - four cyan, two green, four pink - which puts the blend
--- centres at ~39% and ~61%: the closest the ten-colour cap allows to the
--- theme's 45/20/45 layout.
-local function band(cyan, green, pink)
-  return { cyan, cyan, cyan, cyan, green, green, pink, pink, pink, pink }
+-- The theme gradient (`gradient` in the theme's colors.toml): cyan → green →
+-- pink → magenta, each pair bridged by its OKLCH midpoint - aqua, apricot,
+-- orchid - so no blend turns grey. Hyprland spaces gradient stops evenly AND
+-- caps a gradient at ten colours (an eleventh makes window rules error out),
+-- so the main colours are doubled where they need room: cyan ~17%, green
+-- ~22%, pink ~11%, magenta ~17%, each bridge ~11%. `a` is the alpha of every
+-- stop, `ag` the step lower green gets (it is the brightest of the four).
+local function band(a, ag)
+  local function c(hex, alpha) return "rgba(" .. hex .. alpha .. ")" end
+  return {
+    c("00ffee", a), c("00ffee", a), c("14febc", a), c("00ff44", ag), c("00ff44", ag),
+    c("ffa85e", a), c("ff5cea", a), c("ff43f3", a), c("ff00ff", a), c("ff00ff", a),
+  }
 end
 
 
@@ -30,16 +35,16 @@ hl.config({
     -- Multi-stop neon border
     border_size = 2,
 
-    -- Every window carries the theme gradient - cyan 45%, green 20%, pink
-    -- 45% - the focused one at full alpha, the rest as a dim trace, so no
-    -- window ever reads as "no glow" next to a neon edge.
+    -- Every window carries the theme gradient - the focused one at full
+    -- alpha, the rest as a dim trace, so no window ever reads as "no glow"
+    -- next to a neon edge.
     col = {
       active_border = {
-        colors = band("rgba(00ffeedd)", "rgba(00ff44cc)", "rgba(ff5ceadd)"),
+        colors = band("dd", "cc"),
         angle = 135,
       },
       inactive_border = {
-        colors = band("rgba(00ffee3c)", "rgba(00ff4430)", "rgba(ff5cea3c)"),
+        colors = band("3c", "30"),
         angle = 135,
       },
     },
@@ -84,7 +89,7 @@ hl.config({
     },
 
     -- 3D Shadows with Neon Accent
-    -- The shadow carries the same 45/20/45 gradient as the border, heavy
+    -- The shadow carries the same gradient as the border, heavy
     -- and proud: the glow around a window reads as the border's own light
     -- spilling out onto the wallpaper.
     shadow = {
@@ -92,11 +97,11 @@ hl.config({
       range = 30,               -- Wide enough to read as a glow, not an edge
       render_power = 4,
       color = {
-        colors = band("rgba(00ffeebb)", "rgba(00ff4499)", "rgba(ff5ceabb)"),
+        colors = band("bb", "99"),
         angle = 135,
       },
       color_inactive = {
-        colors = band("rgba(00ffee1a)", "rgba(00ff4414)", "rgba(ff5cea1a)"),
+        colors = band("1a", "14"),
         angle = 135,
       },
       offset = "0 4",           -- Slightly deeper offset
@@ -301,7 +306,7 @@ o.window({ class = "dialog" }, {
 -- Active windows get a subtle neon glow effect through enhanced border rendering
 -- The multi-stop gradient creates a flowing cyberpunk aesthetic
 local activeBorderGradient = {
-  colors = band("rgba(00ffeedd)", "rgba(00ff44cc)", "rgba(ff5ceadd)"),
+  colors = band("dd", "cc"),
   angle = 135,
 }
 

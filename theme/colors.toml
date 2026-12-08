@@ -100,6 +100,18 @@ error_red = "#ff1744"
 neon_red = "#ff003c"
 neon_warning = "#ff002a"
 
+# The theme gradient: cyan → green → pink → magenta (accent, green, the pink
+# role, secondary), each pair bridged by its OKLCH midpoint - aqua, apricot,
+# orchid - so no blend turns grey (bin/vp_gradient.py). Ten evenly spaced
+# stops are the most Hyprland and Omarchy's shell take: cyan ~17%, green ~22%,
+# pink ~11%, magenta ~17%, each bridge ~11%. theme-switcher.sh recomputes the
+# bridges for every palette; window borders, the bar islands, popups, menus,
+# the lock screen, Cava, the Matrix rain and the banner all draw this list.
+gradient_bridge_1 = "#14febc"
+gradient_bridge_2 = "#ffa85e"
+gradient_bridge_3 = "#ff43f3"
+gradient = "#00ffee #00ffee #14febc #00ff44 #00ff44 #ffa85e #ff5cea #ff43f3 #ff00ff #ff00ff"
+
 # Quattro shares these gradients between Hyprland and shell surfaces.
-hyprland_active_border = "rgba(00ffeeee) rgba(00ff44cc) rgba(ff5ceaee) 45deg"
+hyprland_active_border = "rgba(00ffeeee) rgba(00ffeeee) rgba(14febcdd) rgba(00ff44cc) rgba(00ff44cc) rgba(ffa85edd) rgba(ff5ceaee) rgba(ff43f3ee) rgba(ff00ffee) rgba(ff00ffee) 45deg"
 hyprland_inactive_border = "rgba(3b255caa)"

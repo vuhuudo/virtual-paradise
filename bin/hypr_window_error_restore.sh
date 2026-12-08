@@ -40,9 +40,9 @@ hyprctl eval "
 " &>/dev/null 2>&1
 sleep 0.055
 
-# Step 4: Full Miku Cyan / Hacker Green / Sakura Pink Theme Gradient & Restore Shadow
+# Step 4: back to the theme gradient (`gradient` in colors.toml) and the shadow
 hyprctl eval "
-  local d1 = hl.dsp.window.set_prop({ window = 'address:$addr', prop = 'active_border_color', value = 'rgba(00ffeeee) rgba(00ff44dd) rgba(ff5ceaee) 45deg' })
+  local d1 = hl.dsp.window.set_prop({ window = 'address:$addr', prop = 'active_border_color', value = 'rgba(00ffeeee) rgba(00ffeeee) rgba(14febcdd) rgba(00ff44cc) rgba(00ff44cc) rgba(ffa85edd) rgba(ff5ceaee) rgba(ff43f3ee) rgba(ff00ffee) rgba(ff00ffee) 45deg' })
   local d2 = hl.dsp.window.set_prop({ window = 'address:$addr', prop = 'inactive_border_color', value = 'rgba(182833aa)' })
   local d3 = hl.dsp.window.set_prop({ window = 'address:$addr', prop = 'no_shadow', value = 'false' })
   hl.dispatch(d1)
