@@ -75,8 +75,8 @@ jobs:
             exit 0
           fi
           # Full type checking needs the Omarchy Commons/Ui modules. Without
-          # them qmllint can loop on an unresolved component (network/Panel.qml
-          # did), so do not run it on the bare GitHub runner at all. The local
+          # them qmllint can loop on an unresolved component, so do not run it
+          # on the bare GitHub runner at all. The local
           # suite runs the same check on a real Omarchy install.
           if [[ ! -d /usr/share/omarchy/shell/Commons || ! -d /usr/share/omarchy/shell/Ui ]]; then
             echo "Omarchy QML modules not installed; skipping qmllint (run ./tests/run.sh on Omarchy)"
@@ -102,7 +102,9 @@ jobs:
               printf '::error file=%s::%s\n' "$f" "$out"
               bad=1
             fi
-          done < <(find bars plugins bin -name '*.qml')
+          # paradise-bar/Bar.qml is Omarchy's own bar copied verbatim plus a
+          # few marked lines; qmllint misreads Quickshell's flag types there.
+          done < <(find plugins bin -name '*.qml' ! -path '*/paradise-bar/Bar.qml')
           rm -rf "$tmp"
           exit $bad
 
@@ -221,10 +223,10 @@ jobs:
       - name: Install test dependencies
         run: |
           # rsync and diffutils are part of a normal Omarchy install (rsync is
-          # in lib/system.sh's package list, diff is used by the suite), but the
+          # in lib/step-system.sh's package list, diff is used by the suite), but the
           # archlinux image is minimal. Without them the installer's rsync calls
-          # and TC-2's diff -q fail for reasons that have nothing to do with the
-          # theme.
+          # and the suite's diff checks fail for reasons that have nothing to do
+          # with the theme.
           pacman -S --noconfirm \
             zsh bash python systemd shellcheck foot lua rsync diffutils jq
 

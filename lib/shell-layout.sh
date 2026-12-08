@@ -73,7 +73,7 @@ vp_layout_same() {
 }
 
 # True when the live bar is Omarchy's activeBarId fallback rather than a user
-# layout. When the first-party bar cannot load, the host swaps the bar id to
+# layout. When the Paradise bar cannot load, the host swaps the bar id to
 # `omarchy.bar` without asking; that transient state must not be mistaken for a
 # customisation and pinned forever.
 vp_layout_is_fallback() {
@@ -297,8 +297,9 @@ _vp_layout_leave_unlocked() {
   printf 'restored\n'
 }
 
-# Serialise layout writes with the override layer and the updater: a theme
-# switch and an install must not replace shell.json at the same moment.
+# Serialise layout writes between the installer, the uninstaller and the
+# theme hook: a theme switch and an install must not replace shell.json at the
+# same moment.
 vp_layout_enter() {
   if declare -F vp_lock >/dev/null 2>&1; then vp_lock || true; fi
   _vp_layout_enter_unlocked "$@"

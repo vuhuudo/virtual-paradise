@@ -163,10 +163,6 @@ omarchy_export_env
 # `hyprctl reload` cannot find the compositor.
 omarchy_resolve_session_env "$CURRENT_USER" || true
 
-# File helpers: replacing a config must not change its mode or its owner.
-# shellcheck source=lib/file-ops.sh
-. "$REPO_DIR/lib/file-ops.sh"
-
 trap cleanup_install EXIT INT TERM
 
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -184,8 +180,8 @@ VP_DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/virtual-paradise"
 VP_HOME_STATE="$HOME/.local/state/virtual-paradise"
 
 # Step libraries: hardware/packages, shell & window rules, plugins, login.
-# shellcheck source=lib/system.sh
-. "$REPO_DIR/lib/system.sh"
+# shellcheck source=lib/step-system.sh
+. "$REPO_DIR/lib/step-system.sh"
 # shellcheck source=lib/step-shell.sh
 . "$REPO_DIR/lib/step-shell.sh"
 # shellcheck source=lib/step-plugins.sh
@@ -539,7 +535,7 @@ log_sub "Component themes installed (Cava, Btop, Fastfetch, Micro, Qt)"
 # ------------------------------------------------------------------------------
 # 8. The Omarchy theme, wallpapers, hooks & systemd units
 # ------------------------------------------------------------------------------
-log_step "8" "$TOTAL_STEPS" "Installing theme assets, live wallpapers & hooks..."
+log_step "8" "$TOTAL_STEPS" "Installing the theme, the wallpaper and the theme hook..."
 THEME_DEST="$CONFIG_DIR/omarchy/themes/$THEME_NAME"
 if [[ "$REPO_DIR" != "$THEME_DEST" ]]; then
   # Only what the theme itself needs. theme/ and config/terminal|editor are

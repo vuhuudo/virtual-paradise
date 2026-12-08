@@ -75,7 +75,7 @@ tools/check-upstream-drift.py --update   # re-record after rebasing
 After an Omarchy update that changes the bar: copy the two stock files over
 the theme's copies, re-apply the `VP:` lines (`git diff` shows them), and run
 the tests. TC-2 fails if the copy changes anything but those added lines, and
-TC-28 fails when the baseline misses a change.
+TC-22 fails when the baseline misses a change.
 
 ## No third-party plugins
 

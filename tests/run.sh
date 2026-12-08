@@ -5,7 +5,7 @@
 #   ./tests/run.sh            run everything
 #   ./tests/run.sh tc2 tc4    run only the named cases
 #
-# Cases are numbered TC-1..TC-32 and each maps to one numbered section of the
+# Cases are numbered TC-1..TC-26 and each maps to one numbered section of the
 # README's test matrix, so the two cannot drift apart silently.
 
 set -uo pipefail
@@ -1113,7 +1113,7 @@ EOF
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TC-12  Palette switching: the theme files and the colors.toml stay in sync.
+# TC-11  Palette switching: the theme files and the colors.toml stay in sync.
 #
 # The theme ships its own ghostty.conf, foot.ini, alacritty.toml, shell.toml,
 # btop.theme, vscode-theme.json and gtk.css. Omarchy only renders a template
@@ -1122,8 +1122,8 @@ fi
 # alone changed almost nothing on screen; the switcher now rewrites every
 # palette-carrying file and can restore the original again.
 # ─────────────────────────────────────────────────────────────────────────────
-if want tc12; then
-  section "TC-12  Theme variant switching"
+if want tc11; then
+  section "TC-11  Theme variant switching"
 
   root="$(new_sandbox tc12)"
   home="$root/home"
@@ -1320,7 +1320,7 @@ STUB
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TC-13  Responsive typography and display layout.
+# TC-12  Responsive typography and display layout.
 #
 # Three things the theme must not do:
 #   - pin a font size. Ghostty applies a config-file include after the file
@@ -1334,8 +1334,8 @@ fi
 #     workspace change read as the cursor jumping, and with follow_mouse on
 #     the focus jumped with it.
 # ─────────────────────────────────────────────────────────────────────────────
-if want tc13; then
-  section "TC-13  Responsive typography and display layout"
+if want tc12; then
+  section "TC-12  Responsive typography and display layout"
 
   # 1. No terminal config may pin a font size or inflate the line box.
   for terminal in ghostty.conf kitty.conf foot.ini alacritty.toml; do
@@ -1428,7 +1428,7 @@ EOF
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TC-14  Omarchy environment: the installer works with a reset environment.
+# TC-13  Omarchy environment: the installer works with a reset environment.
 #
 # Omarchy sets OMARCHY_PATH in the user's shell. sudo resets the environment,
 # and the systemd user manager does not carry it either, so `sudo ./install.sh`
@@ -1437,8 +1437,8 @@ fi
 # found: /shell", and the installer ignored those errors - the run looked
 # successful while no plugin was enabled and the shell never restarted.
 # ─────────────────────────────────────────────────────────────────────────────
-if want tc14; then
-  section "TC-14  Omarchy environment under sudo and systemd"
+if want tc13; then
+  section "TC-13  Omarchy environment under sudo and systemd"
 
   root="$(new_sandbox tc14)"
 
@@ -1503,7 +1503,7 @@ STUB
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TC-15  The compositor can read the config the theme writes.
+# TC-14  The compositor can read the config the theme writes.
 #
 # A mktemp file is created with mode 600 and `mv` keeps that mode, so moving
 # a freshly built Hyprland config into place turned it into -rw-------. In a
@@ -1511,8 +1511,8 @@ fi
 # compositor answered "cannot open ~/.config/hypr/hyprland.lua: Permission
 # denied" in its error overlay.
 # ─────────────────────────────────────────────────────────────────────────────
-if want tc15; then
-  section "TC-15  Hyprland config permissions"
+if want tc14; then
+  section "TC-14  Hyprland config permissions"
 
   # A sudo run hands back only what it wrote: all of ~/.local would take over
   # rootless container storage owned by mapped sub-UIDs.
@@ -1548,7 +1548,7 @@ if want tc15; then
   printf 'before\n' >"$probe"
   chmod 640 "$probe"
   printf 'after\n' >"$staged"
-  ( . "$REPO_DIR/lib/file-ops.sh"; replace_file_preserving "$probe" "$staged" ) >/dev/null 2>&1
+  ( . "$REPO_DIR/lib/install-helpers.sh"; replace_file_preserving "$probe" "$staged" ) >/dev/null 2>&1
   check "replacing a file keeps its mode" \
     "$([[ $(stat -c '%a' "$probe" 2>/dev/null) == 640 ]] && echo 0 || echo 1)" \
     "mode $(stat -c '%a' "$probe" 2>/dev/null)"
@@ -1562,7 +1562,7 @@ if want tc15; then
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TC-16  Boot and login performance.
+# TC-15  Boot and login performance.
 #
 # Three things that used to cost seconds on every login and every theme
 # switch:
@@ -1572,8 +1572,8 @@ fi
 #     colour with ImageMagick, which rendered 250 animation frames;
 #   - the terminal banner was drawn by Python on every interactive shell.
 # ─────────────────────────────────────────────────────────────────────────────
-if want tc16; then
-  section "TC-16  Boot and login performance"
+if want tc15; then
+  section "TC-15  Boot and login performance"
 
   check "the wallpapers are installed outside the theme directory" \
     "$(grep -q 'WALLPAPER_DEST="\$CONFIG_DIR/omarchy/backgrounds/\$THEME_NAME"' "$REPO_DIR/install.sh" && echo 0 || echo 1)"
@@ -1826,15 +1826,15 @@ if want tc16; then
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TC-17  Shell layout ownership.
+# TC-16  Shell layout ownership.
 #
 # shell.json is user data. install.sh, the theme-set hook and the post-update
 # hook all have to agree on when it may be replaced: missing, stock, the previous
 # theme layout, or the layout this theme applied last. Anything else is a user
 # edit and must survive a theme round-trip.
 # ─────────────────────────────────────────────────────────────────────────────
-if want tc17; then
-  section "TC-17  Shell layout ownership"
+if want tc16; then
+  section "TC-16  Shell layout ownership"
 
   root="$(new_sandbox tc17)"
   cfg="$root/home/.config/omarchy"
@@ -2020,7 +2020,7 @@ EOF
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TC-18  Upgrade from 2.x: what the old release left is retired, nothing else.
+# TC-17  Upgrade from 2.x: what the old release left is retired, nothing else.
 #
 # 2.x cloned eleven external plugins, forked ten of Omarchy's widgets (its own
 # lock screen among them) and switched the stock ones off in shell.json. Left
@@ -2029,8 +2029,8 @@ fi
 # removes exactly the theme's old plugins and state; a plugin the user added
 # (a symlinked one included) and a stock plugin the user disabled stay.
 # ─────────────────────────────────────────────────────────────────────────────
-if want tc18; then
-  section "TC-18  Upgrade from 2.x"
+if want tc17; then
+  section "TC-17  Upgrade from 2.x"
 
   root="$(new_sandbox tc18)"
   build_shims "$root/bin"
@@ -2100,14 +2100,14 @@ EOF
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TC-19  Stability guards.
+# TC-18  Stability guards.
 #
 # The stock tray is not patched; the theme hook never fails a theme switch,
 # even without its installed layout rules, and never rewrites a shell.json it
 # cannot read (a broken file is the user's to fix, not ours to replace).
 # ─────────────────────────────────────────────────────────────────────────────
-if want tc19; then
-  section "TC-19  Stability guards"
+if want tc18; then
+  section "TC-18  Stability guards"
 
   check "install.sh has no system tray patch" \
     "$(grep -q 'patch_system_tray\|Tray\.qml' "$REPO_DIR/install.sh" && echo 1 || echo 0)"
@@ -2141,7 +2141,7 @@ if want tc19; then
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TC-25  Terminal hex spotlight.
+# TC-19  Terminal hex spotlight.
 #
 # The terminal itself stays plain glass: no background image, so no hexes are
 # visible at rest. The cursor spotlight paints the hex grid, and the grid must
@@ -2149,8 +2149,8 @@ fi
 # taken from where the canvas actually sits, so the lit hexes do not slide
 # while the pool animates towards the pointer.
 # ─────────────────────────────────────────────────────────────────────────────
-if want tc25; then
-  section "TC-25  Terminal hex spotlight"
+if want tc19; then
+  section "TC-19  Terminal hex spotlight"
 
   gconf="$REPO_DIR/config/terminal/ghostty.conf"
   kconf="$REPO_DIR/config/terminal/kitty.conf"
@@ -2205,7 +2205,7 @@ if want tc25; then
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TC-26  Cooler Boost state.
+# TC-20  Cooler Boost state.
 #
 # The embedded controller keeps the fan profile across reboots, so a state
 # file alone lies: after a reboot /tmp is gone while the fans may still be at
@@ -2213,8 +2213,8 @@ fi
 # and a bare toggle from a stale "off" file must turn the boost OFF, not
 # re-enable it.
 # ─────────────────────────────────────────────────────────────────────────────
-if want tc26; then
-  section "TC-26  Cooler Boost state"
+if want tc20; then
+  section "TC-20  Cooler Boost state"
 
   script="$REPO_DIR/bin/toggle_cooler_boost.sh"
   widget="$REPO_DIR/plugins/cputemp/BarWidget.qml"
@@ -2258,15 +2258,15 @@ if want tc26; then
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TC-27  Shared cursor server.
+# TC-21  Shared cursor server.
 #
 # The hex spotlight needs the pointer at cursor rate. One server broadcasts on
 # `$XDG_RUNTIME_DIR/vp-cursor.sock` (the retired pointer glow shared it); a
 # second copy must find the socket taken and exit at once instead of doubling
 # the process count.
 # ─────────────────────────────────────────────────────────────────────────────
-if want tc27; then
-  section "TC-27  Shared cursor server"
+if want tc21; then
+  section "TC-21  Shared cursor server"
 
   pub="$REPO_DIR/bin/vp_cursor_track.py"
   spot="$REPO_DIR/plugins/hex-spotlight/HexSpotlight.qml"
@@ -2436,7 +2436,7 @@ PY
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TC-28  Fork drift and the documented tree.
+# TC-22  Fork drift and the documented tree.
 #
 # The Paradise bar is a fork of omarchy.bar, and upstream fixes do not reach a
 # fork on their own. check-upstream-drift.py records the upstream hashes and
@@ -2444,8 +2444,8 @@ fi
 # notice a change. The README tree must also name every top-level directory,
 # or the map of the repo drifts from the repo.
 # ─────────────────────────────────────────────────────────────────────────────
-if want tc28; then
-  section "TC-28  Fork drift and the documented tree"
+if want tc22; then
+  section "TC-22  Fork drift and the documented tree"
 
   drift="$REPO_DIR/tools/check-upstream-drift.py"
   check "the drift tool ships with the repo" \
@@ -2486,15 +2486,15 @@ if want tc28; then
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TC-29  Motion and accessibility.
+# TC-23  Motion and accessibility.
 #
 # Motion has a reason: the island rims turn with the window border, the CPU
 # pill pulses only while hot and its fan turns only while Cooler Boost is on,
 # and Cava sleeps through silence. The theme's own bar widgets carry a
 # screen-reader name and role.
 # ─────────────────────────────────────────────────────────────────────────────
-if want tc29; then
-  section "TC-29  Motion and accessibility"
+if want tc23; then
+  section "TC-23  Motion and accessibility"
 
   cpu="$REPO_DIR/plugins/cputemp/BarWidget.qml"
   check "the CPU pill pulses only while hot, its fan turns only while boosting" \
@@ -2520,13 +2520,13 @@ if want tc29; then
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TC-30  UI sound.
+# TC-24  UI sound.
 #
 # vp-sound.sh plays the theme's blips (login, lock, unlock, error, notify);
 # one flag file mutes all of them, and `toggle` flips it.
 # ─────────────────────────────────────────────────────────────────────────────
-if want tc30; then
-  section "TC-30  UI sound"
+if want tc24; then
+  section "TC-24  UI sound"
 
   root="$(new_sandbox tc30)"
   state="$root/home/.local/state/virtual-paradise"
@@ -2543,14 +2543,14 @@ if want tc30; then
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TC-31  Omarchy 4.6 greetd splash: theme colors, live path, safe fallback.
+# TC-25  Omarchy 4.6 greetd splash: theme colors, live path, safe fallback.
 #
 # 4.6 replaced SDDM/Plymouth with greetd and its own splash. The rice supplies
 # the palette through colors.toml's splash_* keys; Omarchy publishes it with
 # omarchy-theme-set-splash. Omarchy <=4.5 must keep the SDDM/Plymouth path.
 # ─────────────────────────────────────────────────────────────────────────────
-if want tc31; then
-  section "TC-31  Omarchy 4.6 greetd splash"
+if want tc25; then
+  section "TC-25  Omarchy 4.6 greetd splash"
 
   root="$(new_sandbox tc31)"
 
@@ -2734,7 +2734,7 @@ fi
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# TC-32  Claude Code and the agent skills.
+# TC-26  Claude Code and the agent skills.
 #
 # A fresh machine gets Claude Code and a small, token-budgeted skill set from
 # the installer. The step must retire the plugins the rice dropped, install
@@ -2742,8 +2742,8 @@ fi
 # directory the user made), and stay out of --hook runs. A fake `claude`
 # records every call; real jq parses its JSON.
 # ─────────────────────────────────────────────────────────────────────────────
-if want tc32; then
-  section "TC-32  Claude Code and the agent skills"
+if want tc26; then
+  section "TC-26  Claude Code and the agent skills"
 
   root="$(new_sandbox tc32)"
   build_shims "$root/bin"

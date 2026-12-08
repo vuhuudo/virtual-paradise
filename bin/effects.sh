@@ -54,13 +54,6 @@ glow_effect() {
 }
 
 # Particle effect (floating dots in background)
-particle_effect() {
-  # This would require a compositor plugin or external renderer
-  # Placeholder for future implementation
-  echo "Particle effect not yet implemented"
-  echo "Consider using: hyprland-effects or picom with custom shaders"
-}
-
 # Workspace transition effects
 workspace_slide() {
   local direction="${1:-next}"  # next or prev

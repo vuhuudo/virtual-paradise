@@ -92,18 +92,6 @@ run_privileged() {
 mkdir -p "$BACKUP_DIR"
 printf 'Removing Virtual☆Paradise for %s...\n' "$CURRENT_USER"
 
-restore_or_remove() {
-  local current="$1"
-  local backup="$2"
-  if [[ -e "$backup" || -L "$backup" ]]; then
-    rm -rf "$current"
-    mkdir -p "$(dirname "$current")"
-    cp -a "$backup" "$current"
-  else
-    printf 'Preserving %s because no installer backup was found.\n' "$current"
-  fi
-}
-
 # Snapshot the files we are about to delete or overwrite. uninstall.sh prints
 # BACKUP_DIR as a recovery point, so it has to actually contain something;
 # otherwise a mistake here is unrecoverable once the originals are gone.

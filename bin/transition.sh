@@ -2,7 +2,7 @@
 # ==============================================================================
 #  Virtual☆Paradise — Transition, Then Act
 # ==============================================================================
-#  Plays the same glitch curtain the wallpaper switch uses and then runs an
+#  Plays the theme's glitch curtain (glitch_transition.qml) and then runs an
 #  action, so the handover to Omarchy's shutdown cover (reboot, shutdown) or
 #  to the greetd login screen (logout) starts with the transition instead of
 #  a hard cut.
