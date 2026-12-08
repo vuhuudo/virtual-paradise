@@ -5,8 +5,7 @@
 # ~/.config/omarchy/extensions/omarchy-menu.jsonc, and hot-reloads it. The
 # theme's rows live in that file between two marker comments, so the installer
 # can refresh them and the uninstaller can take them out again without
-# touching anything the user wrote. (Releases before 2.0 wrote a separate
-# extensions/paradise.json, which Omarchy never loaded.)
+# touching anything the user wrote.
 #
 # Source this file; it defines functions only. Needs python3.
 

@@ -128,15 +128,6 @@ configure_shell_file() {
     echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$file"
   fi
 
-  # Purge any legacy agy or paradise-agent aliases
-  sed -i '/alias agy=/d; /alias pa=/d; /alias offline-agent=/d' "$file" 2>/dev/null || true
-
-  # The banner is printed by a cached shell wrapper now. Rendering it with
-  # Python cost the interpreter startup - about 30 ms - on every interactive
-  # shell, which is the difference between a terminal that feels instant and
-  # one that does not.
-  sed -i 's|\$HOME/\.local/bin/paradise_banner\.py|$HOME/.local/bin/paradise_banner.sh|g' \
-    "$file" 2>/dev/null || true
 
   # Add Virtual Paradise aliases
   if ! grep -q "paradise_banner" "$file" && ! grep -q "paradise-banner" "$file"; then

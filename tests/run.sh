@@ -473,10 +473,10 @@ if want tc3; then
 
   # The same for helper scripts: a script the repository no longer ships must
   # not keep answering to a name the documentation dropped.
-  printf '#!/bin/sh\n' >"$root/home/.local/bin/widgets.sh"
+  printf '#!/bin/sh\n' >"$root/home/.local/bin/cast_screen.sh"
   run_installer "$root" >/dev/null 2>&1
   check "installer removes helper scripts the theme no longer ships" \
-    "$([[ ! -e "$root/home/.local/bin/widgets.sh" ]] && echo 0 || echo 1)"
+    "$([[ ! -e "$root/home/.local/bin/cast_screen.sh" ]] && echo 0 || echo 1)"
 
 
   python3 - "$root/home/.config/omarchy/shell.json" <<'PY'
@@ -599,8 +599,8 @@ if want tc4; then
   run_installer "$root2" >/dev/null 2>&1
   payload="$root2/home/.local/share/virtual-paradise"
   check "installed uninstaller payload carries the libs it sources" \
-    "$([[ -f "$payload/lib/legacy-boot.sh" && -f "$payload/lib/omarchy-menu.sh" \
-      && -f "$payload/lib/shell-layout.sh" && ! -e "$payload/lib/sddm.sh" ]] && echo 0 || echo 1)"
+    "$([[ -f "$payload/lib/omarchy-menu.sh" && -f "$payload/lib/shell-layout.sh" \
+      && ! -e "$payload/lib/legacy-boot.sh" ]] && echo 0 || echo 1)"
   check "installed uninstaller wrapper execs the payload" \
     "$(grep -q 'exec .*uninstall.sh' "$root2/home/.local/bin/uninstall-virtual-paradise" && echo 0 || echo 1)"
 
@@ -963,10 +963,6 @@ if want tc9; then
         && ! -e "$REPO_DIR/systemd/paradise-wallpaper-rotate.timer" ]] \
       && ! grep -rq 'toggle_live_wallpaper' "$REPO_DIR/hypr" "$REPO_DIR/shell" \
         "$REPO_DIR/plugins" "$REPO_DIR/lib/theme-set-hook.sh" && echo 0 || echo 1)"
-  check "an upgrade removes the old switcher and disables the timer" \
-    "$(grep -q '"$LOCAL_BIN"/toggle_live_wallpaper.sh' "$REPO_DIR/install.sh" \
-      && grep -q 'for timer in paradise-wallpaper-rotate' "$REPO_DIR/install.sh" \
-      && echo 0 || echo 1)"
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1059,101 +1055,9 @@ EOF
   live="$root/home/.config/omarchy/extensions/omarchy-menu.jsonc"
   check "the installer adds the rows to omarchy-menu.jsonc" \
     "$(grep -q '"paradise.shutdown"' "$live" 2>/dev/null && echo 0 || echo 1)"
-  check "the installer removes the unread 1.x paradise.json" \
-    "$([[ ! -e "$root/home/.config/omarchy/extensions/paradise.json" ]] && echo 0 || echo 1)"
   run_uninstaller "$root" >/dev/null 2>&1
   check "the uninstaller removes the rows" \
     "$(grep -q 'paradise' "$live" 2>/dev/null && echo 1 || echo 0)"
-fi
-
-# ─────────────────────────────────────────────────────────────────────────────
-# TC-11  Legacy login/boot cleanup: what 1.x left on Omarchy 4.5, and only that.
-#
-# Virtual☆Paradise 1.x installed an SDDM greeter, a Plymouth theme selected in
-# plymouthd.conf, two shutdown drop-ins and state in /var/lib. Omarchy 4.6 uses
-# none of them, and a Plymouth selection pointing at a deleted theme would
-# outlive every update. lib/legacy-boot.sh removes them against a throwaway
-# root here; everything it did not write must survive.
-# ─────────────────────────────────────────────────────────────────────────────
-if want tc11; then
-  section "TC-11  Legacy login/boot cleanup"
-
-  root="$(new_sandbox tc11)"
-  sys="$root/sys"
-  mkdir -p "$sys/usr/share/sddm/themes/virtual-paradise" \
-           "$sys/usr/share/sddm/themes/someone-else" \
-           "$sys/etc/sddm.conf.d" \
-           "$sys/usr/share/plymouth/themes/virtual-paradise" \
-           "$sys/usr/share/plymouth/themes/omarchy" \
-           "$sys/etc/plymouth" \
-           "$sys/var/lib/virtual-paradise/plymouth" \
-           "$sys/etc/systemd/system/plymouth-poweroff.service.d" \
-           "$sys/etc/systemd/system/plymouth-reboot.service.d"
-  printf '// Virtual☆Paradise SDDM theme\n' >"$sys/usr/share/sddm/themes/virtual-paradise/Main.qml"
-  printf '// not ours\n' >"$sys/usr/share/sddm/themes/someone-else/Main.qml"
-  printf '# Installed by Virtual Paradise\n[Theme]\nCurrent=virtual-paradise\n' \
-    >"$sys/etc/sddm.conf.d/zz-virtual-paradise-theme.conf"
-  printf '[Autologin]\n;#User=me\n' >"$sys/etc/sddm.conf.d/autologin.conf"
-  printf '[Autologin]\nUser=me\n' >"$sys/etc/sddm.conf.d/autologin.conf.paradise.bak"
-  printf 'Virtual☆Paradise Plymouth theme\n' >"$sys/usr/share/plymouth/themes/virtual-paradise/virtual-paradise.marker"
-  printf '[Daemon]\nTheme=virtual-paradise\n' >"$sys/etc/plymouth/plymouthd.conf"
-  printf 'omarchy\n' >"$sys/var/lib/virtual-paradise/plymouth/previous-theme"
-  printf '[Unit]\nAfter=\nAfter=getty@tty1.service plymouth-start.service\n' \
-    >"$sys/etc/systemd/system/plymouth-poweroff.service.d/override.conf"
-  printf '[Unit]\nAfter=my-own.service\n' \
-    >"$sys/etc/systemd/system/plymouth-reboot.service.d/override.conf"
-
-  ( . "$REPO_DIR/lib/legacy-boot.sh" && vp_legacy_boot_present "$sys" )
-  check "1.x leftovers are detected" "$?"
-  ( . "$REPO_DIR/lib/legacy-boot.sh" && vp_legacy_boot_cleanup "$sys" ) >/dev/null 2>&1
-  check "the cleanup exits 0" "$?"
-
-  check "the marked SDDM theme is removed" \
-    "$([[ ! -e "$sys/usr/share/sddm/themes/virtual-paradise" ]] && echo 0 || echo 1)"
-  check "an unmarked SDDM theme is kept" \
-    "$([[ -f "$sys/usr/share/sddm/themes/someone-else/Main.qml" ]] && echo 0 || echo 1)"
-  check "the SDDM selection drop-in is removed" \
-    "$([[ ! -e "$sys/etc/sddm.conf.d/zz-virtual-paradise-theme.conf" ]] && echo 0 || echo 1)"
-  check "the original SDDM autologin is restored" \
-    "$(grep -q '^User=me' "$sys/etc/sddm.conf.d/autologin.conf" \
-      && [[ ! -e "$sys/etc/sddm.conf.d/autologin.conf.paradise.bak" ]] && echo 0 || echo 1)"
-  check "the marked Plymouth theme is removed" \
-    "$([[ ! -e "$sys/usr/share/plymouth/themes/virtual-paradise" ]] && echo 0 || echo 1)"
-  check "Plymouth goes back to the previous theme" \
-    "$(grep -qx 'Theme=omarchy' "$sys/etc/plymouth/plymouthd.conf" && echo 0 || echo 1)"
-  check "our shutdown drop-in is removed" \
-    "$([[ ! -e "$sys/etc/systemd/system/plymouth-poweroff.service.d" ]] && echo 0 || echo 1)"
-  check "a drop-in the user wrote is kept" \
-    "$(grep -q 'my-own.service' "$sys/etc/systemd/system/plymouth-reboot.service.d/override.conf" && echo 0 || echo 1)"
-  check "the 1.x state directory is removed" \
-    "$([[ ! -e "$sys/var/lib/virtual-paradise" ]] && echo 0 || echo 1)"
-
-  # The earliest releases wrote no marker; their greeter played the GIF.
-  mkdir -p "$sys/usr/share/sddm/themes/virtual-paradise"
-  printf 'AnimatedImage { source: "Miku_animated_full.gif" }\n' \
-    >"$sys/usr/share/sddm/themes/virtual-paradise/Main.qml"
-  ( . "$REPO_DIR/lib/legacy-boot.sh" && vp_legacy_boot_cleanup "$sys" ) >/dev/null 2>&1
-  check "an unmarked greeter from the earliest releases is recognised" \
-    "$([[ ! -e "$sys/usr/share/sddm/themes/virtual-paradise" ]] && echo 0 || echo 1)"
-
-  # Without a recorded previous theme, Plymouth falls back to Omarchy's.
-  printf '[Daemon]\nTheme=virtual-paradise\n' >"$sys/etc/plymouth/plymouthd.conf"
-  ( . "$REPO_DIR/lib/legacy-boot.sh" && vp_legacy_boot_cleanup "$sys" ) >/dev/null 2>&1
-  check "Plymouth falls back to the omarchy theme" \
-    "$(grep -qx 'Theme=omarchy' "$sys/etc/plymouth/plymouthd.conf" && echo 0 || echo 1)"
-
-  ( . "$REPO_DIR/lib/legacy-boot.sh" && vp_legacy_boot_present "$sys" )
-  check "a cleaned machine reports nothing left" "$([[ $? -ne 0 ]] && echo 0 || echo 1)"
-
-  # Nothing in 2.x installs the 4.5 stack any more.
-  check "the repository no longer ships the SDDM/Plymouth themes" \
-    "$([[ ! -e "$REPO_DIR/sddm" && ! -e "$REPO_DIR/plymouth" \
-      && ! -e "$REPO_DIR/lib/sddm.sh" && ! -e "$REPO_DIR/lib/plymouth.sh" ]] && echo 0 || echo 1)"
-  check "install.sh never selects an SDDM or Plymouth theme" \
-    "$(grep -vE '^[[:space:]]*#' "$REPO_DIR/install.sh" "$REPO_DIR/lib/step-boot.sh" \
-      | grep -qE 'plymouth-set-default-theme|sddm\.conf\.d|mkinitcpio' && echo 1 || echo 0)"
-  check "the uninstaller cleans up through lib/legacy-boot.sh" \
-    "$(grep -q 'vp_legacy_boot_cleanup' "$REPO_DIR/uninstall.sh" && echo 0 || echo 1)"
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1535,10 +1439,10 @@ EOF
   check "the installer exits 0" $?
 
   installed_monitors="$root/home/.config/hypr/monitors.lua"
-  check "the static eDP-1 preset was removed" \
-    "$(grep -q 'transform = 0' "$installed_monitors" && echo 1 || echo 0)"
-  check "the static HDMI preset was removed" \
-    "$(grep -q 'auto-right' "$installed_monitors" && echo 1 || echo 0)"
+  # Omarchy owns the monitor layout; the theme leaves every rule as it was.
+  check "a user's monitor rules are left alone" \
+    "$(grep -q 'transform = 0' "$installed_monitors" && grep -q 'auto-right' "$installed_monitors" \
+      && echo 0 || echo 1)"
   check "hyprmoncfg's own wake rule was kept" \
     "$(grep -q 'BEGIN hyprmoncfg wake settings' "$installed_monitors" && echo 0 || echo 1)"
   check "the generic output fallback was kept" \
@@ -1909,18 +1813,11 @@ if want tc16; then
     "$([[ -f "$REPO_DIR/plugins/window-death/WindowDeath.qml" ]] \
       && grep -q '"overlay"' "$REPO_DIR/plugins/window-death/manifest.json" \
       && grep -q 'keepLoaded' "$REPO_DIR/plugins/window-death/manifest.json" && echo 0 || echo 1)"
-  check "the installer retires the old death daemon" \
-    "$(! grep -q 'vp_death_daemon.sh' "$REPO_DIR/hypr/autostart.lua" \
-      && grep -q 'vp_death_daemon.qml' "$REPO_DIR/install.sh" \
-      && [[ ! -e "$REPO_DIR/bin/vp_death_daemon.qml" ]] \
-      && ! grep -q 'vp_death_daemon' "$REPO_DIR/bin/window_death.sh" && echo 0 || echo 1)"
   # The first beat's payload names a file that is never written; binding the
   # slices to it logged a failed load per slice on every close.
   check "the corpse ignores the pending placeholder path" \
     "$(grep -q 'frame.indexOf(".pending.") !== -1 ? "" : frame' \
       "$REPO_DIR/plugins/window-death/WindowDeath.qml" && echo 0 || echo 1)"
-  check "the uninstaller removes the death daemon" \
-    "$(grep -q 'vp_death_daemon.qml' "$REPO_DIR/uninstall.sh" && echo 0 || echo 1)"
   check "the curtain fades out when it is done" \
     "$(grep -q 'exitAnim' "$REPO_DIR/bin/glitch_transition.qml" && grep -q 'Qt.quit()' "$REPO_DIR/bin/glitch_transition.qml" && echo 0 || echo 1)"
   check "the uninstaller removes the splash" \

@@ -120,10 +120,6 @@ snapshot() {
 # which exist anywhere in the tree, so they matched nothing while widening the
 # kill across every process of this user.
 pkill -u "$CURRENT_USER" -f 'virtual_matrix|momoisay|paradise_banner' 2>/dev/null || true
-# The death daemon is matched by the path this install owns. A bare
-# vp_death_daemon.qml pattern also killed the developer's live daemon when
-# the test suite ran uninstall.sh in a sandbox with a different HOME.
-pkill -u "$CURRENT_USER" -f "$HOME/.local/bin/vp_death_daemon\.qml" 2>/dev/null || true
 
 # Switch theme if current theme is Virtual Paradise
 if command -v omarchy &>/dev/null; then
@@ -167,7 +163,7 @@ else
   printf 'Preserving %s because the layout helper is unavailable.\n' \
     "$CONFIG_DIR/omarchy/shell.json"
 fi
-rm -f "$CONFIG_DIR/omarchy/shell-paradise.json" "$CONFIG_DIR/omarchy/extensions/paradise.json"
+rm -f "$CONFIG_DIR/omarchy/shell-paradise.json"
 # The theme's rows in the Omarchy menu sit between two marker comments in the
 # user's omarchy-menu.jsonc; everything else in that file is the user's.
 if [[ -f "$REPO_DIR/lib/omarchy-menu.sh" ]]; then
@@ -197,7 +193,7 @@ rm -f "$CONFIG_DIR/omarchy/hooks/post-update.d/virtual-paradise.sh"
 # removing the units, otherwise systemd keeps re-running missing commands.
 if command -v systemctl &>/dev/null; then
   for paradise_timer in paradise-plugin-check.timer paradise-audio-watchdog.timer \
-                        paradise-wallpaper-rotate.timer paradise-variant-by-time.timer; do
+                        paradise-variant-by-time.timer; do
     systemctl --user disable --now "$paradise_timer" >/dev/null 2>&1 || true
   done
   systemctl --user reset-failed >/dev/null 2>&1 || true
@@ -206,8 +202,6 @@ rm -f "$CONFIG_DIR/systemd/user/paradise-plugin-check.service" \
       "$CONFIG_DIR/systemd/user/paradise-plugin-check.timer" \
       "$CONFIG_DIR/systemd/user/paradise-audio-watchdog.service" \
       "$CONFIG_DIR/systemd/user/paradise-audio-watchdog.timer" \
-      "$CONFIG_DIR/systemd/user/paradise-wallpaper-rotate.service" \
-      "$CONFIG_DIR/systemd/user/paradise-wallpaper-rotate.timer" \
       "$CONFIG_DIR/systemd/user/paradise-variant-by-time.service" \
       "$CONFIG_DIR/systemd/user/paradise-variant-by-time.timer"
 systemctl --user daemon-reload >/dev/null 2>&1 || true
@@ -255,15 +249,11 @@ if [[ -d "$REPO_DIR/bin" ]]; then
   done
 fi
 
+# What install.sh puts in ~/.local/bin beside the scripts above: the short
+# names and the artwork the glitch curtains read.
 for file in \
-  paradise_banner.py paradise-banner paradise-agent offline-agent rice_layout.sh rice cast_screen.sh cast-screen \
-  toggle_cooler_boost.sh toggle_live_wallpaper.sh toggle_btop.sh toggle_voxtype_config.sh memory_detail_notify.sh \
-  virtual_matrix virtual_matrix.py momoisay momoisay.real sync_cava_theme.py format-docx format-docx-vn.py vn-docx \
-  hypr_window_error_shake.sh hypr_window_error_restore.sh logout_splash.qml curtain_transition.qml glitch_transition.qml \
-  session_splash.sh session_splash.qml transition.sh session_base.png noise.jpg scanlines.png backdrop.png frame.png still.png \
-  window_death.sh window_death.qml vp_death_daemon.sh vp_death_daemon.qml vp-effects.sh ambient_glitch.qml scanline_overlay.qml \
-  vp-login-art.sh vp-plymouth-art.sh Glitch.jpg Miku_missing.gif Miku_missing.mp4 uninstall-virtual-paradise widgets.sh \
-  paradise-diagnose vp-diagnose.sh; do
+  paradise-banner virtual_matrix paradise-diagnose uninstall-virtual-paradise \
+  session_base.png noise.jpg scanlines.png Glitch.jpg; do
   rm -f "$LOCAL_BIN/$file"
 done
 
@@ -403,51 +393,29 @@ for file in monitors.lua autostart.lua; do
   fi
 done
 
-# The live-wallpaper hook is ours even when the snapshot predates it, so strip
-# it from an autostart.lua that the user owned.
+# The theme's autostart lines are ours even when the snapshot predates them,
+# so strip them from an autostart.lua that the user owned.
 autostart="$CONFIG_DIR/hypr/autostart.lua"
 if [[ -f $autostart ]]; then
   sed -i \
-    -e '/o\.launch_on_start("toggle_live_wallpaper\.sh init")/d' \
     -e '/o\.launch_on_start("session_splash\.sh")/d' \
-    -e '/o\.launch_on_start("vp_death_daemon\.sh")/d' \
     -e '/o\.launch_on_start("vp-sound\.sh login")/d' \
     "$autostart" 2>/dev/null || true
 fi
 
 hyprland="$CONFIG_DIR/hypr/hyprland.lua"
 if [[ -f $hyprland ]]; then
-  # Remove the exact rules install.sh appends (plus the single leftover class
-  # rule older versions failed to strip). Patterns are anchored so a user rule
-  # for the same app, written differently, is preserved.
+  # Remove the exact rules install.sh appends. Patterns are anchored so a
+  # user rule for the same app, written differently, is preserved.
   sed -i \
     -e '/^-- Virtual Paradise Add-on Window Rules$/d' \
-    -e '/^o\.window({ initial_title = "Btop Monitor"/d' \
-    -e '/^o\.window({ title = "Btop Monitor"/d' \
-    -e '/^o\.window({ initial_title = "Voxtype Config"/d' \
-    -e '/^o\.window({ title = "Voxtype Config"/d' \
-    -e '/^o\.window({ initial_title = "GNOME Network Displays"/d' \
-    -e '/^o\.window({ title = "GNOME Network Displays"/d' \
-    -e '/^o\.window({ class = "org\.gnome\.NetworkDisplays"/d' \
-    -e '/^o\.window({ class = "org\.gnome\.Nautilus"/d' \
+    -e '/^o\.window({ class = "org\.gnome\.Nautilus", title = "File Operation Progress" }/d' \
+    -e '/^o\.window({ class = "org\.gnome\.Nautilus", title = "\.\*Properties\.\*" }/d' \
     "$hyprland"
 fi
 
 # The preview-share-picker stylesheet is ours.
 rm -f "$CONFIG_DIR/hypr/hyprland-preview-share-picker.css"
-
-# Before Omarchy moved to Lua, the theme shipped a hyprland.conf of its own.
-# Hyprland ignores it while hyprland.lua exists, but it is dead weight that
-# looks like a live config, so remove it when it is clearly ours.
-legacy_hypr_conf="$CONFIG_DIR/hypr/hyprland.conf"
-if [[ -f $legacy_hypr_conf ]] && grep -qF 'Virtual☆Paradise Hyprland Config' "$legacy_hypr_conf"; then
-  if [[ -f "$CONFIG_DIR/hypr/hyprland.lua" ]]; then
-    rm -f "$legacy_hypr_conf"
-    printf 'Removed the legacy hyprland.conf (Omarchy loads hyprland.lua).\n'
-  else
-    printf 'Keeping %s: it is the only Hyprland config on this machine.\n' "$legacy_hypr_conf"
-  fi
-fi
 
 [[ -n $hypr_bak ]] && rm -rf "$hypr_bak"
 rm -f "$hypr_state" 2>/dev/null || true
@@ -522,22 +490,6 @@ fi
 # The stock system tray is deliberately not touched. The old drawer-reveal
 # patch was disabled before it ever wrote a backup, so there is nothing to
 # restore; install.sh no longer contains that code at all.
-
-# Omarchy 4.6 has no SDDM or rice Plymouth theme, but Virtual☆Paradise 1.x
-# installed both on 4.5. Remove whatever an older release left behind; every
-# removal is guarded by the marker that release wrote.
-if [[ -f "$REPO_DIR/lib/legacy-boot.sh" ]]; then
-  # shellcheck source=lib/legacy-boot.sh
-  . "$REPO_DIR/lib/legacy-boot.sh"
-  if vp_legacy_boot_present /; then
-    if run_privileged bash -c '. "$1" && vp_legacy_boot_cleanup /' _ "$REPO_DIR/lib/legacy-boot.sh"; then
-      printf 'Removed the SDDM/Plymouth themes left by an older release.\n'
-    else
-      printf 'Could not remove the SDDM/Plymouth themes of an older release (needs sudo). Run:\n'
-      printf '  sudo bash -c %q\n' ". '$REPO_DIR/lib/legacy-boot.sh' && vp_legacy_boot_cleanup /"
-    fi
-  fi
-fi
 
 # shell-default.json is the pristine Omarchy layout restored above and the only
 # remaining copy of it. --keep-backups implies keeping that too, since without

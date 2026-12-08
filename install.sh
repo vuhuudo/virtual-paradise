@@ -67,9 +67,7 @@ for arg in "$@"; do
     --no-boot)
       ENABLE_BOOT=0
       ;;
-    --boot-only|--sddm-only)
-      # --sddm-only is the 1.x name; on Omarchy 4.6 both refresh the greetd
-      # splash, which is the only login theme there is.
+    --boot-only)
       BOOT_ONLY=1
       ;;
     --no-sudo|--user-only)
@@ -326,9 +324,7 @@ vp_overlays on >/dev/null || log_warn "Could not enable the theme overlays in sh
 vp_layout_same "$CONFIG_DIR/omarchy/shell.json" "$(vp_layout_applied)" \
   && cp "$CONFIG_DIR/omarchy/shell.json" "$(vp_layout_applied)"
 
-# Omarchy 4.6 reads one user menu file and hot-reloads it. The rows from 1.x's
-# extensions/paradise.json were never loaded, so that file goes.
-rm -f "$CONFIG_DIR/omarchy/extensions/paradise.json"
+# Omarchy 4.6 reads one user menu file and hot-reloads it.
 if vp_menu_install "$CONFIG_DIR/omarchy/extensions/omarchy-menu.jsonc" "$REPO_DIR/shell/omarchy-menu.jsonc"; then
   log_sub "Added the Virtual☆Paradise submenu to the Omarchy menu"
 else
@@ -361,53 +357,9 @@ done
 log_sub "Applied look'n'feel (glass blur, cyberSpring animations, rotating neon borders), input and keybindings"
 
 # 5.4 Display. Omarchy owns the monitor layout (`omarchy hyprland monitor`);
-# the theme only adds the Wayland toolkit variables. Static presets for
-# eDP-1/HDMI-A-1/DP-1/DP-2 at scale 1.0 from 1.x are stripped: a block is ours
-# only when it names one of those outputs *and* carries the old signature
-# fields, so a rule the user wrote is never touched.
+# the theme only adds the Wayland toolkit variables.
 monitors_file="$CONFIG_DIR/hypr/monitors.lua"
 if [[ -f $monitors_file ]]; then
-  legacy_presets="$(awk '
-    function flush() {
-      if (buf != "") {
-        is_preset = (named_edp && scaled && transform0 && pos0) \
-          || (named_ext && scaled && autright)
-        if (!is_preset) printf "%s", buf
-        buf = ""; named_edp = 0; named_ext = 0; scaled = 0
-        autright = 0; transform0 = 0; pos0 = 0
-      }
-    }
-    function inspect(line) {
-      if (line ~ /output[[:space:]]*=[[:space:]]*"eDP-1"/) named_edp = 1
-      if (line ~ /output[[:space:]]*=[[:space:]]*"(HDMI-A-1|DP-1|DP-2)"/) named_ext = 1
-      if (line ~ /scale[[:space:]]*=[[:space:]]*1\.0/) scaled = 1
-      if (line ~ /position[[:space:]]*=[[:space:]]*"auto-right"/) autright = 1
-      if (line ~ /transform[[:space:]]*=[[:space:]]*0/) transform0 = 1
-      if (line ~ /position[[:space:]]*=[[:space:]]*"0x0"/) pos0 = 1
-    }
-    /hl\.monitor\(\{/ {
-      buf = $0 "\n"
-      inspect($0)
-      if ($0 ~ /\}\)/) { flush(); next }
-      inblock = 1
-      next
-    }
-    inblock {
-      buf = buf $0 "\n"
-      inspect($0)
-      if ($0 ~ /^\}\)/) { flush(); inblock = 0 }
-      next
-    }
-    { print }
-  ' "$monitors_file")"
-
-  if [[ "$legacy_presets" != "$(cat "$monitors_file")" ]]; then
-    hypr_backup "$monitors_file"
-    printf '%s\n' "$legacy_presets" >"$monitors_file"
-    log_sub "Removed the static display presets of an older release"
-  fi
-  unset legacy_presets
-
   if ! grep -q "ELECTRON_OZONE_PLATFORM_HINT" "$monitors_file"; then
     hypr_backup "$monitors_file"
     cat << 'EOF' >> "$monitors_file"
@@ -424,16 +376,9 @@ elif [[ -f "$REPO_DIR/hypr/monitors.lua" ]]; then
 fi
 
 # 5.5 Autostart. The file is the user's (Omarchy ships its own), so the
-# theme's lines are added to it instead of replacing it, and lines from older
-# releases are retired: the mpvpaper engine (Omarchy renders video wallpapers
-# itself) and the window-death daemon (now an overlay plugin in the shell).
+# theme's lines are added to it instead of replacing it.
 autostart_file="$CONFIG_DIR/hypr/autostart.lua"
 if [[ -f $autostart_file ]]; then
-  if grep -qE 'o\.launch_on_start\("(toggle_live_wallpaper\.sh|vp_death_daemon\.sh)' "$autostart_file"; then
-    hypr_backup "$autostart_file"
-    sed -i -E '/o\.launch_on_start\("(toggle_live_wallpaper\.sh|vp_death_daemon\.sh)/d' "$autostart_file"
-    log_sub "Retired the mpvpaper / window-death daemon autostart lines"
-  fi
   for autostart_cmd in "session_splash.sh" "vp-sound.sh login"; do
     if ! grep -qF "\"$autostart_cmd\"" "$autostart_file"; then
       hypr_backup "$autostart_file"
@@ -475,19 +420,6 @@ if [[ -f "$REPO_DIR/hypr/hyprland-preview-share-picker.css" ]]; then
   cp "$REPO_DIR/hypr/hyprland-preview-share-picker.css" "$CONFIG_DIR/hypr/hyprland-preview-share-picker.css" 2>/dev/null || true
 fi
 
-# Releases before the Lua config shipped a hyprland.conf. Hyprland ignores it
-# while hyprland.lua exists, but it looks like a live config, so drop it when
-# it is clearly ours.
-legacy_hypr_conf="$CONFIG_DIR/hypr/hyprland.conf"
-if [[ -f $legacy_hypr_conf ]] && grep -qF 'Virtual☆Paradise Hyprland Config' "$legacy_hypr_conf"; then
-  if [[ -f "$CONFIG_DIR/hypr/hyprland.lua" ]]; then
-    rm -f "$legacy_hypr_conf"
-    log_sub "Removed the legacy hyprland.conf (Omarchy loads hyprland.lua)"
-  else
-    log_warn "Keeping $legacy_hypr_conf: it is the only Hyprland config on this machine."
-  fi
-fi
-
 # 5.8 Fcitx5 Vietnamese input method (Unikey)
 CONFIGURE_FCITX_UNIKEY
 
@@ -501,13 +433,6 @@ log_step "6" "$TOTAL_STEPS" "Installing binaries & CLI helper tools to $LOCAL_BI
 # omarchy-* wrappers would even shadow Omarchy's own commands.
 rm -rf "$LOCAL_BIN/__pycache__"
 rm -f \
-  "$LOCAL_BIN"/omarchy-{agent,launch-terminal,system-logout,system-reboot,system-shutdown} \
-  "$LOCAL_BIN"/{agy-offline,agy-local,paradise_agent.py,paradise-agent,offline-agent} \
-  "$LOCAL_BIN"/{widgets.sh,rice,Miku_missing.mp4,Miku_missing.gif,session_splash.qml} \
-  "$LOCAL_BIN"/{format-docx-vn.py,format-docx,vn-docx,logout_splash.qml,memory_detail_notify.sh} \
-  "$LOCAL_BIN"/{toggle_btop.sh,vp-effects.sh,ambient_glitch.qml,scanline_overlay.qml} \
-  "$LOCAL_BIN"/{vp_death_daemon.sh,vp_death_daemon.qml,vp-login-art.sh,vp-plymouth-art.sh} \
-  "$LOCAL_BIN"/toggle_live_wallpaper.sh "$LOCAL_BIN"/curtain_transition.qml \
   "$LOCAL_BIN"/{cast_screen.sh,cast-screen,update-plugins.sh,paradise-plugin-update} \
   "$LOCAL_BIN"/{notify-plugin-updates.sh,audio-backend-watchdog.sh,toggle_voxtype_config.sh} \
   2>/dev/null || true
@@ -531,14 +456,13 @@ if [[ -d "$REPO_DIR/bin" ]]; then
   # Self-contained uninstaller: the file in ~/.local/bin is only a wrapper.
   # The real script runs from the theme's data directory, where the libs and
   # payload it needs are mirrored next to it, so it can restore the shell
-  # config and remove the legacy login themes even when the repository is gone.
+  # config even when the repository is gone.
   for payload in lib hypr fastfetch micro plugins bin shell; do
     sync_tree "$REPO_DIR/$payload" "$VP_DATA_DIR/$payload" mirror
   done
   unset payload
   cp "$REPO_DIR/uninstall.sh" "$VP_DATA_DIR/uninstall.sh"
   chmod +x "$VP_DATA_DIR/uninstall.sh"
-  rm -rf "$VP_DATA_DIR/plymouth"
   cat > "$LOCAL_BIN/uninstall-virtual-paradise" <<EOF
 #!/usr/bin/env bash
 # Wrapper: the self-contained uninstaller lives in the theme data directory.
@@ -624,7 +548,7 @@ if [[ "$REPO_DIR" != "$THEME_DEST" ]]; then
     tests tools docs backgrounds sounds assets
     install.sh uninstall.sh README.md README.vi.md ROADMAP.md CHANGELOG.md
     CONTRIBUTING.md KEYBINDINGS.md SECURITY.md LICENSE VERSION
-    plugins bars bin lib shell systemd sddm plymouth micro cava fastfetch
+    plugins overrides bin lib shell systemd micro cava fastfetch
   )
   strip_args=()
   for item in "${THEME_STRIP[@]}"; do strip_args+=(--exclude="$item"); done
@@ -657,11 +581,6 @@ done
 unset flat_dir
 [[ -f "$THEME_DEST/hypr/hyprland-preview-share-picker.css" ]] \
   && cp "$THEME_DEST/hypr/hyprland-preview-share-picker.css" "$THEME_DEST/" 2>/dev/null || true
-# Files 1.x flattened into the root that Omarchy 4.6 now generates (or never
-# read): left behind, they would override the generated copies forever.
-# (assets/ is in THEME_STRIP above, which only runs outside a checkout.)
-rm -f "$THEME_DEST"/{chromium.theme,keyboard.rgb,icons.theme,colors.css,unlock.png,preview-unlock.png}
-rm -rf "$THEME_DEST/plugins/media"
 log_sub "Flattened theme/, config/terminal and config/editor into the Omarchy theme root"
 
 # A preview image keeps the theme picker off the slow path (it would otherwise
@@ -689,7 +608,7 @@ log_sub "Installed the theme-set hook"
 # older release enabled (plugin check, audio watchdog, wallpaper rotation)
 # are stopped and removed.
 mkdir -p "$CONFIG_DIR/systemd/user"
-for timer in paradise-wallpaper-rotate paradise-plugin-check paradise-audio-watchdog; do
+for timer in paradise-plugin-check paradise-audio-watchdog; do
   command -v systemctl &>/dev/null \
     && { systemctl --user disable --now "$timer.timer" >/dev/null 2>&1 || true; }
   rm -f "$CONFIG_DIR/systemd/user/$timer".{service,timer}

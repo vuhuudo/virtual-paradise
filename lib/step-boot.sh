@@ -9,8 +9,7 @@
 #  itself. A theme cannot replace that artwork; it supplies the palette through
 #  the `splash_*` keys of colors.toml, which `omarchy-theme-set-splash`
 #  publishes to /var/lib/omarchy/login/colors (and the boot credential). This
-#  step publishes and verifies those colors, handles --no-autologin and removes
-#  the SDDM/Plymouth themes that rice 1.x installed on Omarchy 4.5.
+#  step publishes and verifies those colors and handles --no-autologin.
 #
 #  Sourced by install.sh after the helper libraries.
 # ==============================================================================
@@ -93,23 +92,6 @@ REFRESH_NATIVE_SPLASH() {
   return 0
 }
 
-# Remove the SDDM/Plymouth themes an older release installed. Omarchy 4.6 does
-# not use them, and a stale Plymouth selection would outlive every update.
-REMOVE_LEGACY_BOOT_THEMES() {
-  [[ -f "$REPO_DIR/lib/legacy-boot.sh" ]] || return 0
-  # shellcheck source=lib/legacy-boot.sh
-  . "$REPO_DIR/lib/legacy-boot.sh"
-  vp_legacy_boot_present / || return 0
-
-  if run_privileged bash -c '. "$1" && vp_legacy_boot_cleanup /' \
-      _ "$REPO_DIR/lib/legacy-boot.sh" >/dev/null 2>&1; then
-    log_sub "Removed the SDDM/Plymouth themes left by Virtual☆Paradise 1.x (Omarchy 4.6 uses greetd)."
-  else
-    log_warn "Could not remove the SDDM/Plymouth themes left by an older release."
-  fi
-  return 0
-}
-
 disable_autologin() {
   if run_privileged omarchy system login --no-autologin; then
     printf 'Disabled the greetd autologin; the login screen is shown now.\n'
@@ -137,7 +119,6 @@ INSTALL_BOOT_ANIMATIONS() {
     return 1
   fi
 
-  REMOVE_LEGACY_BOOT_THEMES
 
   if [[ $NO_AUTOLOGIN -eq 1 ]]; then
     disable_autologin || true
