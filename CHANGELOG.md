@@ -27,7 +27,23 @@ Conventional Commits.
   from the palette's accent, green, pink and secondary, so Catppuccin bridges
   with its own peach instead of the default's apricot.
 
+- **The fastfetch logo follows the gradient.** It shipped baked 1.x colours
+  in ten stepped bands; `fastfetch/logo.mask` is now only its shape and
+  `bin/vp-fastfetch-logo.py` colours every cell along the diagonal from the
+  active theme's gradient, on install and on every theme or palette switch.
+- **The gradient turns like the window border.** The bar island rims turn one
+  linear turn every three seconds, and so do the Omarchy menu, the app grid,
+  the pickers, polkit, the bar's popups and the lock screen while one is open:
+  `RimSpin.qml` rotates the gradient angle in Omarchy's shared
+  `Color.shellValues`, so no surface is copied. Rewriting shellValues costs
+  about 7% of a core at 30 Hz, so it only runs while such a surface shows; the
+  islands turn on their own for about 3%, with their halo split out and static.
+
 ### Added
+- **Cava on the bar** (`plugins/cava`): twelve bars in the theme gradient from
+  `~/.config/cava/config_bar`, which now sleeps after two silent seconds.
+- **The Cooler Boost fan turns** on the CPU pill while the boost is on, on the
+  render thread (RotationAnimator).
 - Tests: TC-16 checks that every surface carries the ten declared stops; TC-12 that
   the bridges are OKLCH midpoints, a switch recomputes them, the green → pink
   bridge keeps its colour, and Cava runs from cyan to magenta.

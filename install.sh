@@ -502,9 +502,13 @@ install_with_backup() {
 [[ -f "$REPO_DIR/theme/btop.theme" ]] \
   && cp "$REPO_DIR/theme/btop.theme" "$CONFIG_DIR/btop/themes/virtual-paradise.theme"
 
-# fastfetch's logos and virtual-paradise.jsonc, which the theme hook turns into
-# config.jsonc.
+# fastfetch's logo shapes and virtual-paradise.jsonc, which the theme hook
+# turns into config.jsonc. logo.txt is the mask coloured with the theme
+# gradient; the theme hook colours it again on every theme or palette switch.
 [[ -d "$REPO_DIR/fastfetch" ]] && cp -R "$REPO_DIR/fastfetch"/. "$CONFIG_DIR/fastfetch/"
+python3 "$REPO_DIR/bin/vp-fastfetch-logo.py" "$CONFIG_DIR/fastfetch/logo.mask" \
+  "$CONFIG_DIR/fastfetch/logo.txt" 2>/dev/null \
+  || log_warn "Could not colour the fastfetch logo."
 
 install_with_backup "$REPO_DIR/micro/settings.json" "$CONFIG_DIR/micro/settings.json"
 [[ -d "$REPO_DIR/micro/colorschemes" ]] \

@@ -352,10 +352,10 @@ if want tc2; then
               and .entryPoints.bar == "Bar.qml" and .omarchy.clonedFrom == "omarchy.bar"' \
          "$bar/manifest.json" >/dev/null && echo 0 || echo 1)"
   check "islands sit behind the left, right and center groups" \
-    "$(grep -q 'Island { target: leftModules }' "$bar/Bar.qml" \
-      && grep -q 'Island { target: rightModules }' "$bar/Bar.qml" \
-      && grep -q 'Island { target: centerSpan; vertical: root.vertical }' "$bar/Bar.qml" \
-      && grep -q 'Island { target: leftModulesV; vertical: true }' "$bar/Bar.qml" \
+    "$(grep -q 'Island { target: leftModules; angle: rimSpin.islandAngle }' "$bar/Bar.qml" \
+      && grep -q 'Island { target: rightModules; angle: rimSpin.islandAngle }' "$bar/Bar.qml" \
+      && grep -q 'Island { target: centerSpan; vertical: root.vertical; angle: rimSpin.islandAngle }' "$bar/Bar.qml" \
+      && grep -q 'Island { target: leftModulesV; vertical: true; angle: rimSpin.islandAngle }' "$bar/Bar.qml" \
       && echo 0 || echo 1)"
   # Rebasing on a newer Omarchy bar is copying the stock file and re-applying
   # the marked additions, so the copy may only add lines. Compared against the
@@ -374,6 +374,58 @@ if want tc2; then
       && grep -q 'Border.surfaceSpec("popups", "border"' "$bar/Island.qml" && echo 0 || echo 1)"
   check "an island never animates on its own" \
     "$(! grep -qE 'Timer|FrameAnimation|NumberAnimation|running:' "$bar/Island.qml" && echo 0 || echo 1)"
+  # The rim turns; the glass and its halo do not, so the halo's shadow layer
+  # renders once instead of on every turn (it was a third of the spin's cost).
+  check "only the island rim turns, the halo stays static" \
+    "$(grep -q 'angle: ((island.baseSpec.gradient.angle || 0) + island.angle) % 360' "$bar/Island.qml" \
+      && grep -q 'color: "transparent"' "$bar/Island.qml" && echo 0 || echo 1)"
+  # The spin turns shellValues - the menus, the app grid, popups, the lock
+  # screen - only while one shows: rewriting shellValues re-evaluates every
+  # colour binding in the shell, about 7% of a core at 30 Hz.
+  check "shell surfaces only turn while one is open" \
+    "$(grep -q 'readonly property bool shellSpinning: layerOpen || popupOpen || locked' "$bar/RimSpin.qml" \
+      && grep -q 'if (spin.shellSpinning) spin.spinShell()' "$bar/RimSpin.qml" \
+      && grep -q '"omarchy-menu", "omarchy-dock-apps"' "$bar/RimSpin.qml" && echo 0 || echo 1)"
+  # Behaviour, in a throwaway Quickshell with no window: closed, shellValues
+  # keeps its angle; open, it turns at 120°/s; closed again, Omarchy's own
+  # values come back unchanged.
+  if command -v quickshell >/dev/null 2>&1 && [[ -d /usr/share/omarchy/shell/Commons ]]; then
+    sw="$(new_sandbox tc2-spin)"
+    mkdir -p "$sw/config" "$sw/home/.local/state/omarchy/current"
+    ln -s "$REPO_DIR/theme" "$sw/home/.local/state/omarchy/current/theme"
+    for item in /usr/share/omarchy/shell/*; do
+      [[ ${item##*/} == shell.qml ]] || ln -s "$item" "$sw/config/${item##*/}"
+    done
+    cat >"$sw/config/shell.qml" <<EOF
+import QtQuick
+import Quickshell
+import qs.Commons as Commons
+ShellRoot {
+  id: top
+  property var spin: null
+  property string base: ""
+  property int phase: 0
+  Timer {
+    interval: 500; repeat: true; running: true
+    onTriggered: {
+      var v = String(Commons.Color.shellValues["hyprland.active-border"] || "")
+      if (top.phase === 0) top.spin = Qt.createComponent("file://$bar/RimSpin.qml").createObject(top)
+      else if (top.phase === 1) { top.base = v; console.log("SPIN closed " + v); top.spin.popupOpen = true }
+      else if (top.phase === 2) console.log("SPIN open " + v)
+      else if (top.phase === 3) { console.log("SPIN open2 " + v); top.spin.popupOpen = false }
+      else { console.log("SPIN restored " + (v === top.base)); Qt.quit() }
+      top.phase++
+    }
+  }
+}
+EOF
+    spin_out="$(HOME="$sw/home" timeout 30 quickshell -p "$sw/config" 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -o 'SPIN.*')"
+    angle_of() { grep "^SPIN $1 " <<<"$spin_out" | grep -oE '[0-9.]+deg' | head -1; }
+    check "a shell surface turns while open and is restored after" \
+      "$([[ $(angle_of closed) == 45deg && -n $(angle_of open) && $(angle_of open) != "$(angle_of open2)" \
+          && $(angle_of open) != 45deg ]] && grep -q '^SPIN restored true' <<<"$spin_out" && echo 0 || echo 1)" \
+      "$spin_out"
+  fi
 
   root="$(new_sandbox tc2)"
   build_shims "$root/bin"
@@ -390,10 +442,11 @@ if want tc2; then
   live="$H/.config/omarchy/shell.json"
   check "shell.json selects the Paradise bar" \
     "$(jq -e --arg id "$USER.paradise-bar" '.bar.id == $id' "$live" >/dev/null && echo 0 || echo 1)"
-  # Every widget is Omarchy's own except the theme's two.
+  # Every widget is Omarchy's own except the theme's three.
   foreign="$(jq -r --arg u "$USER" '[.bar.layout[][] | .id]
-      | map(select(startswith("omarchy.") or . == ($u + ".cputemp") or . == ($u + ".tools") | not))[]' "$live")"
-  check "the bar holds Omarchy's widgets plus cputemp and Tools" \
+      | map(select(startswith("omarchy.") or . == ($u + ".cputemp") or . == ($u + ".tools")
+          or . == ($u + ".cava") | not))[]' "$live")"
+  check "the bar holds Omarchy's widgets plus Cava, cputemp and Tools" \
     "$([[ -z $foreign ]] && echo 0 || echo 1)" "$foreign"
   check "the three overlays are enabled" \
     "$(jq -e --arg u "$USER" '[.plugins[].id] | index($u + ".edge-glow") and index($u + ".hex-spotlight")
@@ -1345,6 +1398,16 @@ raise SystemExit(0 if mid > 2 * grey else 1)' "$REPO_DIR/bin" && echo 0 || echo 
   mkdir -p "$cava_home/.config/cava"
   printf 'gradient_color_1 = x\ngradient_color_8 = y\n' >"$cava_home/.config/cava/config"
   HOME="$cava_home" VP_SYNC_CAVA_NO_SIGNAL=1 python3 "$REPO_DIR/bin/sync_cava_theme.py" virtual-paradise >/dev/null 2>&1
+  # The fastfetch logo is coloured per cell from the gradient (it shipped
+  # baked 1.x colours in ten stepped bands): cyan in the top-left corner,
+  # magenta in the bottom-right, and dozens of steps between.
+  logo_out="$root/logo.txt"
+  HOME="$cava_home" python3 "$REPO_DIR/bin/vp-fastfetch-logo.py" "$REPO_DIR/fastfetch/logo.mask" "$logo_out" 2>/dev/null
+  check "the fastfetch logo runs the gradient cell by cell" \
+    "$([[ ! -e "$REPO_DIR/fastfetch/logo.txt" ]] \
+      && head -1 "$logo_out" | grep -q '38;2;0;255;238m' \
+      && tail -1 "$logo_out" | grep -q '38;2;255;0;255m' \
+      && [[ $(grep -oE '38;2;[0-9;]+m' "$logo_out" | sort -u | wc -l) -ge 40 ]] && echo 0 || echo 1)"
   check "Cava runs the theme gradient from cyan to magenta" \
     "$(grep -q "gradient_color_1 = '#00ffee'" "$cava_home/.config/cava/config" \
       && grep -q "gradient_color_8 = '#ff00ff'" "$cava_home/.config/cava/config" && echo 0 || echo 1)"
@@ -2572,22 +2635,29 @@ fi
 # ─────────────────────────────────────────────────────────────────────────────
 # TC-29  Motion and accessibility.
 #
-# Nothing on the bar animates while idle: the islands are static and the CPU
-# pill only pulses while the CPU is hot. The theme's own bar widgets carry a
+# Motion has a reason: the island rims turn with the window border, the CPU
+# pill pulses only while hot and its fan turns only while Cooler Boost is on,
+# and Cava sleeps through silence. The theme's own bar widgets carry a
 # screen-reader name and role.
 # ─────────────────────────────────────────────────────────────────────────────
 if want tc29; then
   section "TC-29  Motion and accessibility"
 
   cpu="$REPO_DIR/plugins/cputemp/BarWidget.qml"
-  check "the CPU pill only animates while the CPU is hot" \
+  check "the CPU pill pulses only while hot, its fan turns only while boosting" \
     "$(grep -q 'running: root.hot' "$cpu" \
-      && [[ $(grep -c 'Animation.Infinite' "$cpu") -eq 1 ]] && echo 0 || echo 1)"
+      && grep -q 'running: root.coolerActive && !root.hot' "$cpu" \
+      && grep -q 'RotationAnimator' "$cpu" \
+      && [[ $(grep -c 'Animation.Infinite' "$cpu") -eq 2 ]] && echo 0 || echo 1)"
+  # Cava sleeps after two silent seconds, so a quiet desktop redraws nothing.
+  check "the Cava widget rests while nothing plays" \
+    "$(grep -q '^sleep_timer = ' "$REPO_DIR/cava/config_bar" \
+      && grep -q 'config_bar' "$REPO_DIR/plugins/cava/BarWidget.qml" && echo 0 || echo 1)"
   check "the CPU temperature is read from one resolved sensor" \
     "$(grep -q 'command: \["cat", root.thermalPath\]' "$cpu" && echo 0 || echo 1)"
 
   missingAcc=""
-  for _w in cputemp tools; do
+  for _w in cava cputemp tools; do
     grep -q 'Accessible.name' "$REPO_DIR/plugins/$_w/BarWidget.qml" \
       && grep -q 'Accessible.role' "$REPO_DIR/plugins/$_w/BarWidget.qml" \
       || missingAcc="$missingAcc $_w"

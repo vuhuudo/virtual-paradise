@@ -6,8 +6,8 @@ import qs.Commons as Commons
 import qs.Ui
 
 // CPU temperature, and the Cooler Boost switch on click. Drawn like Omarchy's
-// own widgets (the island around it is the chrome); only the colour speaks:
-// accent while the fan is boosted, warning from 70 °C, urgent and pulsing
+// own widgets (the island around it is the chrome): accent while the fan is
+// boosted, with the fan icon turning, warning from 70 °C, urgent and pulsing
 // from 85 °C.
 BarWidget {
   id: root
@@ -79,15 +79,21 @@ BarWidget {
     onTriggered: if (!coolerProc.running) coolerProc.running = true
   }
 
-  implicitWidth: button.implicitWidth
+  readonly property color tint: root.hot ? Commons.Color.urgent
+    : root.warm ? Commons.Color.warning
+    : root.coolerActive ? Commons.Color.accent
+    : (root.bar ? root.bar.barForeground : Commons.Color.foreground)
+
+  implicitWidth: content.implicitWidth + Style.space(16)
   implicitHeight: button.implicitHeight
 
   WidgetButton {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: (root.hot ? "󰈸" : root.coolerActive ? "󰈐" : "") + " " + (root.temp > 0 ? root.temp + "°C" : "--°C")
-    foreground: root.hot ? Commons.Color.urgent : root.warm ? Commons.Color.warning : root.coolerActive ? Commons.Color.accent : (root.bar ? root.bar.barForeground : Commons.Color.foreground)
+    text: ""
+    labelVisible: false
+    hasVisualContent: true
     opacity: root.hot ? pulse.value : 1
     Accessible.name: "CPU temperature " + root.temp + " degrees"
     Accessible.role: Accessible.Button
@@ -104,6 +110,47 @@ BarWidget {
         refreshSoon.restart()
       }
     }
+
+    Row {
+      id: content
+      anchors.centerIn: parent
+      spacing: Style.space(4)
+
+      // A square box, so the glyph turns about its own centre.
+      Text {
+        id: icon
+        anchors.verticalCenter: parent.verticalCenter
+        width: height
+        height: label.implicitHeight
+        horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
+        text: root.hot ? "󰈸" : root.coolerActive ? "󰈐" : ""
+        color: root.tint
+        font.family: root.bar ? root.bar.fontFamily : Style.font.family
+        font.pixelSize: Style.font.body
+      }
+
+      Text {
+        id: label
+        anchors.verticalCenter: parent.verticalCenter
+        text: root.temp > 0 ? root.temp + "°C" : "--°C"
+        color: root.tint
+        font.family: root.bar ? root.bar.fontFamily : Style.font.family
+        font.pixelSize: Style.font.body
+      }
+    }
+  }
+
+  // The fan turns while Cooler Boost is on. A RotationAnimator runs on the
+  // render thread, so the turning costs no QML work per frame.
+  RotationAnimator {
+    target: icon
+    from: 0
+    to: 360
+    duration: 1200
+    loops: Animation.Infinite
+    running: root.coolerActive && !root.hot
+    onStopped: icon.rotation = 0
   }
 
   // Only runs while the CPU is hot, so an idle bar never ticks for it.

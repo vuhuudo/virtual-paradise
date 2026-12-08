@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "__USER__.cava",
+  "name": "Cava",
+  "version": "3.0.0",
+  "author": "Virtual☆Paradise",
+  "license": "MIT",
+  "description": "Audio visualizer on the bar, drawn in the theme gradient",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Cava",
+    "description": "Audio visualizer",
+    "category": "Media",
+    "allowMultiple": false,
+    "defaultSection": "centerBegin"
+  }
+}

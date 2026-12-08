@@ -58,6 +58,11 @@ if [[ "$THEME_NAME" == "virtual-paradise" ]]; then
     fi
     cp "$CFG/fastfetch/virtual-paradise.jsonc" "$CFG/fastfetch/config.jsonc" 2>/dev/null || true
   fi
+  # The logo takes the gradient of the palette that just became active.
+  if [[ -f "$CFG/fastfetch/logo.mask" && -x "$HOME/.local/bin/vp-fastfetch-logo.py" ]]; then
+    python3 "$HOME/.local/bin/vp-fastfetch-logo.py" "$CFG/fastfetch/logo.mask" \
+      "$CFG/fastfetch/logo.txt" >/dev/null 2>&1 || true
+  fi
 
   # 2e. GTK styling. Keep the pre-theme CSS so leaving the theme can restore
   # it; a machine where .bak_default was lost must not overwrite the user's

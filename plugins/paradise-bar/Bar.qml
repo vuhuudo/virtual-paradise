@@ -36,6 +36,8 @@ Item {
   // Manifest for the active bar option. Present for custom bars and useful for
   // diagnostics; the built-in bar does not otherwise need it.
   property var manifest: null
+  // VP: the theme gradient turns like the window border (islands, popups, menus).
+  RimSpin { id: rimSpin; popupOpen: !!root.activePopout; locked: root.sessionLocked }
   QtObject {
     id: fallbackBarWidgetRegistry
     property var widgets: ({})
@@ -2278,8 +2280,8 @@ Item {
         WidgetPool { id: horizontalPool }
 
         // VP: islands behind the side groups (declared first: drawn beneath).
-        Island { target: leftModules }
-        Island { target: rightModules }
+        Island { target: leftModules; angle: rimSpin.islandAngle }
+        Island { target: rightModules; angle: rimSpin.islandAngle }
 
         CenterModules {
           anchors.fill: parent
@@ -2333,8 +2335,8 @@ Item {
         WidgetPool { id: verticalPool }
 
         // VP: islands behind the side groups.
-        Island { target: leftModulesV; vertical: true }
-        Island { target: rightModulesV; vertical: true }
+        Island { target: leftModulesV; vertical: true; angle: rimSpin.islandAngle }
+        Island { target: rightModulesV; vertical: true; angle: rimSpin.islandAngle }
 
         CenterModules {
           anchors.fill: parent
@@ -2674,7 +2676,7 @@ Item {
       width: root.vertical ? sections.width : endList.x + endList.width - beginList.x
       height: root.vertical ? endList.y + endList.height - beginList.y : sections.height
     }
-    Island { target: centerSpan; vertical: root.vertical }
+    Island { target: centerSpan; vertical: root.vertical; angle: rimSpin.islandAngle }
 
     ModuleList {
       id: beginList

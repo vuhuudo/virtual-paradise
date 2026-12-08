@@ -1,7 +1,12 @@
+## Virtual☆Paradise — Cava for the bar widget (plugins/cava)
+## Raw output: one line per frame, 12 heights from 0 to 16, `;`-separated.
+
 [general]
-bars = 6
+bars = 12
 framerate = 30
 autosens = 1
+# Stop sending frames after two silent seconds; the widget rests until sound.
+sleep_timer = 2
 
 [input]
 method = pipewire
@@ -11,6 +16,6 @@ source = auto
 method = raw
 raw_target = /dev/stdout
 data_format = ascii
-ascii_max_range = 8
+ascii_max_range = 16
 bar_delimiter = 59
 frame_delimiter = 10

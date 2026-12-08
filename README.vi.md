@@ -47,17 +47,21 @@ khi có sudo; với `--user-only`, installer in ra lệnh để bạn tự gỡ.
   nối lấy theo điểm giữa OKLCH (aqua `#14febc`, mơ `#ffa85e`, orchid `#ff43f3`)
   nên chuyển màu mượt, không bị xám đục như khi trộn RGB giữa xanh lá và hồng.
   Khai báo một lần (`gradient` trong `theme/colors.toml`) và dùng chung cho viền
-  cửa sổ, đảo bar, popup, menu, màn khoá, Cava, Matrix và banner; mỗi palette
+  cửa sổ, đảo bar, popup, menu, màn khoá, Cava, logo fastfetch, Matrix và
+  banner; mỗi palette
   trong Paradise Tools có cầu nối tính từ chính màu của nó.
 - **Paradise bar**: bar của chính Omarchy 4.6, vẽ thành ba đảo nổi. Mỗi đảo là
   bề mặt popup của theme (kính tối, viền gradient trong `theme/shell.toml`),
   nên bar, popup, menu, thông báo và màn hình khoá cùng một
-  kiểu. Đảo không tự vẽ lại, nên bar lúc nhàn rỗi không tốn CPU. Bar là plugin
+  kiểu. Viền đảo xoay cùng nhịp với viền cửa sổ (3 giây một vòng); menu
+  `SUPER + SPACE`, lưới ứng dụng `SUPER + ALT + SPACE`, popup và màn khoá cũng
+  xoay khi đang mở. Bar là plugin
   người dùng (`~/.config/omarchy/plugins/<user>.paradise-bar`), không cần sudo.
-- **Widget**: menu, workspace, cửa sổ đang mở, media, thời tiết, đồng hồ, nhiệt
-  độ CPU (bấm để bật/tắt Cooler Boost), indicator, cập nhật, tray, bàn phím,
+- **Widget**: menu, workspace, cửa sổ đang mở, Cava (12 cột theo gradient, ngủ
+  khi im lặng), media, thời tiết, đồng hồ, nhiệt độ CPU (bấm để bật/tắt Cooler
+  Boost, icon quạt quay khi đang bật), indicator, cập nhật, tray, bàn phím,
   micro, Bluetooth, âm thanh, mạng, pin, và **Paradise Tools**. Mọi widget, trừ
-  nhiệt độ CPU và Tools, là của Omarchy nên tự theo các bản cập nhật của Omarchy.
+  Cava, nhiệt độ CPU và Tools, là của Omarchy nên tự theo các bản cập nhật.
 - **Paradise Tools** (nút bảng màu cuối bar): chỉnh 8 vai trò màu, bảng màu, nhập
   hex, Undo/Redo/Reset, cảnh báo và sửa độ tương phản, phối màu từ một màu gốc,
   lấy màu từ wallpaper hoặc ảnh, xem trước cho người mù màu; các palette có sẵn

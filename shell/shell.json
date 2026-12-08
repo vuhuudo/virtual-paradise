@@ -10,6 +10,7 @@
         { "id": "omarchy.active-window", "maxWidth": 180 }
       ],
       "centerBegin": [
+        { "id": "__USER__.cava" },
         { "id": "omarchy.media" },
         { "id": "omarchy.weather" }
       ],

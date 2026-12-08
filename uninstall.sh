@@ -455,10 +455,12 @@ if [[ -d "$REPO_DIR/fastfetch" ]]; then
   for ff in "$REPO_DIR"/fastfetch/*; do
     [[ -f $ff ]] || continue
     case "$(basename "$ff")" in
-      logo*.txt) rm -f "$CONFIG_DIR/fastfetch/$(basename "$ff")" ;;
+      logo*.txt|logo.mask) rm -f "$CONFIG_DIR/fastfetch/$(basename "$ff")" ;;
     esac
   done
 fi
+# The coloured logo is generated, not shipped.
+rm -f "$CONFIG_DIR/fastfetch/logo.txt"
 if [[ -f "$CONFIG_DIR/fastfetch/config.jsonc.paradise.bak" ]]; then
   cp "$CONFIG_DIR/fastfetch/config.jsonc.paradise.bak" "$CONFIG_DIR/fastfetch/config.jsonc"
   rm -f "$CONFIG_DIR/fastfetch/config.jsonc.paradise.bak"

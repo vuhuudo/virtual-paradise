@@ -14,7 +14,7 @@
 [![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat-square&logo=arch-linux&logoColor=white)](https://archlinux.org)
 [![Omarchy 4.6+](https://img.shields.io/badge/Omarchy-4.6%2B-8A2BE2?style=flat-square)](https://omarchy.org)
 [![Hyprland](https://img.shields.io/badge/Hyprland-Wayland-00ffee?style=flat-square)](https://hyprland.org)
-[![Tests](https://img.shields.io/badge/tests-466%20passed-00ff44?style=flat-square)](tests/)
+[![Tests](https://img.shields.io/badge/tests-471%20passed-00ff44?style=flat-square)](tests/)
 [![License](https://img.shields.io/badge/license-MIT-fff033?style=flat-square)](LICENSE)
 [![Version](https://img.shields.io/badge/version-3.0.0-ff00ff?style=flat-square)](VERSION)
 
@@ -37,17 +37,27 @@ and gradient rim on every surface.*
 Omarchy 4.6's own bar, drawn as three floating islands. Each island is the
 theme's popup surface from `theme/shell.toml` - dark glass with the theme
 gradient as its rim - so the bar, its popups, the menus,
-notifications and the lock screen are one look. The islands are static: they
-never repaint on their own.
+notifications and the lock screen are one look.
+
+The rims turn with the window border - one linear turn every three seconds -
+and so does every shell surface while it is open: the Omarchy menu
+(`SUPER + SPACE`), the app grid (`SUPER + ALT + SPACE`), the emoji and
+clipboard pickers, polkit, the bar's popups and the lock screen. Those
+surfaces draw their border from Omarchy's shared `Color.shellValues`, so
+`RimSpin.qml` turns the gradient angle there instead of copying the surfaces;
+it only does so while one is open, because that rewrite re-evaluates every
+colour binding in the shell. The islands' own turn costs about 3% of one core;
+their glass and halo stay static, so the halo renders once.
 
 - **Left**: Omarchy menu, workspaces, the active window
-- **Centre**: media, weather, clock, CPU temperature (click for Cooler Boost),
-  indicators, Omarchy update
+- **Centre**: Cava, media, weather, clock, CPU temperature (click for Cooler
+  Boost; the fan icon turns while it is on), indicators, Omarchy update
 - **Right**: tray, keyboard layout, microphone, Bluetooth, audio, network,
   power, and **Paradise Tools**
 
-Every widget except the CPU temperature and Tools is Omarchy's own, so it
-follows Omarchy's updates. The bar is a user plugin
+Every widget except Cava, the CPU temperature and Tools is Omarchy's own, so it
+follows Omarchy's updates. Cava draws twelve bars in the theme gradient from
+`~/.config/cava/config_bar` and sleeps after two silent seconds. The bar is a user plugin
 (`~/.config/omarchy/plugins/<user>.paradise-bar`): no sudo, and nothing in
 Omarchy's package directories. It is `plugins/bar/Bar.qml` from Omarchy with
 three `Island { ... }` lines marked `VP:`; `tools/check-upstream-drift.py`
@@ -67,7 +77,7 @@ and pink (170° apart in hue) passes through grey. Hyprland and Omarchy's shell
 take ten evenly spaced stops, so the four main colours get ~17-22% each and
 every bridge ~11%. It is declared once (`gradient` in `theme/colors.toml`) and
 drawn by window borders and glow, the bar islands, popups, menus, the lock
-screen, Cava, the Matrix rain and the banner; every palette in Paradise Tools
+screen, Cava, the fastfetch logo, the Matrix rain and the banner; every palette in Paradise Tools
 gets bridges computed from its own colours (`bin/vp_gradient.py`).
 
 - **Hyprland**: spring animations, frosted blur on windows and shell layers, the
@@ -195,7 +205,7 @@ machine should install 2.x first.
 |-----------|----------|
 | Theme | `~/.config/omarchy/themes/virtual-paradise/` |
 | Wallpaper | `~/.config/omarchy/backgrounds/virtual-paradise/` (kept out of the theme so switching stays fast) |
-| Plugins | `~/.config/omarchy/plugins/<user>.{paradise-bar,tools,cputemp,edge-glow,hex-spotlight,window-death}` |
+| Plugins | `~/.config/omarchy/plugins/<user>.{paradise-bar,cava,tools,cputemp,edge-glow,hex-spotlight,window-death}` |
 | Bar layout | `~/.config/omarchy/shell.json` (see [Your shell.json](#your-shelljson)) |
 | Menu rows | `~/.config/omarchy/extensions/omarchy-menu.jsonc`, between marker comments |
 | Hyprland | `~/.config/hypr/` (look'n'feel, input, bindings; lines added to autostart and hyprland.lua) |
@@ -333,7 +343,7 @@ added stay. `--keep-backups` keeps `shell-default.json` and the snapshot;
 ./tests/run.sh tc2 tc18    # some of them
 ```
 
-466 assertions in 26 test cases. Every case runs in a sandbox HOME with shims
+471 assertions in 26 test cases. Every case runs in a sandbox HOME with shims
 for every command that could reach the live session; optional tools
 (`shellcheck`, `qmllint`, `quickshell`, `luac`) add checks when present. On an
 Omarchy machine TC-1 also compiles every plugin against the installed shell in
@@ -380,11 +390,11 @@ virtual-paradise/
 ├── bin/                  # Helper scripts (rice layout, transitions, palette tools)
 ├── cava/                 # Cava config
 ├── config/               # Bat, editors, qt6ct, terminals, tmux, Yazi, GTK
-├── fastfetch/            # Fastfetch config and logo
+├── fastfetch/            # Fastfetch config and logo shapes (coloured from the gradient)
 ├── hypr/                 # Hyprland look'n'feel, input, bindings, autostart
 ├── lib/                  # Installer steps, shell.json rules, the theme hook
 ├── micro/                # Micro editor theme
-├── plugins/              # paradise-bar, tools, cputemp, edge-glow, hex-spotlight, window-death
+├── plugins/              # paradise-bar, cava, tools, cputemp, edge-glow, hex-spotlight, window-death
 ├── shell/                # shell.json template, Omarchy menu rows, zshrc
 ├── sounds/               # UI sounds
 ├── systemd/              # The day/night variant timer
