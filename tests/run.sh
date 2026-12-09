@@ -1634,6 +1634,11 @@ if want tc15; then
       && ! grep -q 'damping =' < <(grep 'type = "spring"' "$REPO_DIR/hypr/looknfeel.lua") \
       && grep -q 'dampening =' < <(grep 'type = "spring"' "$REPO_DIR/hypr/looknfeel.lua") \
       && echo 0 || echo 1)"
+  # Hyprland 0.57 moved layers_hog_keyboard_focus from misc to layers; left in
+  # misc it still works but raises a "deprecated config option" toast at boot.
+  check "layers_hog_keyboard_focus lives in the layers block" \
+    "$(awk '/^  misc = \{/,/^  \},/' "$REPO_DIR/hypr/looknfeel.lua" | grep -q layers_hog_keyboard_focus \
+      && echo 1 || { grep -A2 '^  layers = {' "$REPO_DIR/hypr/looknfeel.lua" | grep -q 'layers_hog_keyboard_focus = true' && echo 0 || echo 1; })"
   # Every window carries the gradient, not just the focused one: the border
   # and the shadow, focused and inactive, all come from the one band() at
   # their own alpha. A flat grey inactive border read as "some windows glow,

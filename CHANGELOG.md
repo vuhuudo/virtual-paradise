@@ -8,6 +8,10 @@ Conventional Commits.
 
 ## [Unreleased]
 
+### Fixed
+- No more "1 deprecated config option" toast at boot: `layers_hog_keyboard_focus`
+  moved from `misc` to the `layers` block, where Hyprland 0.57 expects it.
+
 ## [3.1.0] - 2026-12-08
 
 One gradient on every surface, turning like the window border, and less

@@ -166,9 +166,13 @@ hl.config({
     mouse_move_enables_dpms = true,  -- Wake display on mouse move
     key_press_enables_dpms = true,   -- Wake display on key press
     always_follow_on_dnd = true,     -- Follow windows during drag-and-drop
-    layers_hog_keyboard_focus = true, -- Layers keep keyboard focus
     middle_click_paste = true,       -- Middle click paste (Wayland native)
     render_unfocused_fps = 15,       -- Reduce FPS for unfocused windows
+  },
+
+  -- Hyprland 0.57 moved this out of misc; the old spot shows a warning at boot.
+  layers = {
+    layers_hog_keyboard_focus = true, -- Layers keep keyboard focus
   },
 
   -- 7. ANIMATIONS SWITCH
