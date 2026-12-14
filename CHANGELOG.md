@@ -8,6 +8,15 @@ Conventional Commits.
 
 ## [Unreleased]
 
+### Added
+- **Vitals** on the bar: a heart-pulse button whose card shows CPU and GPU load,
+  memory and disk. It samples every two seconds only while the card is open,
+  and never wakes a runtime-suspended NVIDIA GPU.
+
+### Changed
+- Cava stands alone on the bar: Omarchy's media widget and its track title are
+  gone from the centre island, which kept it long and lopsided.
+
 ### Fixed
 - No more "1 deprecated config option" toast at boot: `layers_hog_keyboard_focus`
   moved from `misc` to the `layers` block, where Hyprland 0.57 expects it.

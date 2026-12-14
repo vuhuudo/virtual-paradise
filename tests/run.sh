@@ -444,8 +444,9 @@ EOF
     "$(jq -e --arg id "$USER.paradise-bar" '.bar.id == $id' "$live" >/dev/null && echo 0 || echo 1)"
   # Every widget is Omarchy's own except the theme's two.
   foreign="$(jq -r --arg u "$USER" '[.bar.layout[][] | .id]
-      | map(select(startswith("omarchy.") or . == ($u + ".cputemp") or . == ($u + ".cava") | not))[]' "$live")"
-  check "the bar holds Omarchy's widgets plus Cava and cputemp" \
+      | map(select(startswith("omarchy.") or . == ($u + ".cputemp") or . == ($u + ".cava")
+                   or . == ($u + ".vitals") | not))[]' "$live")"
+  check "the bar holds Omarchy's widgets plus Cava, cputemp and Vitals" \
     "$([[ -z $foreign ]] && echo 0 || echo 1)" "$foreign"
   check "the three overlays are enabled" \
     "$(jq -e --arg u "$USER" '[.plugins[].id] | index($u + ".edge-glow") and index($u + ".hex-spotlight")
@@ -2537,11 +2538,23 @@ if want tc23; then
   check "the Cava widget rests while nothing plays" \
     "$(grep -q '^sleep_timer = ' "$REPO_DIR/cava/config_bar" \
       && grep -q 'config_bar' "$REPO_DIR/plugins/cava/BarWidget.qml" && echo 0 || echo 1)"
+  # Vitals asks the machine only while its card is open; the probe prints one
+  # line per meter, and the GPU line only when there is an NVIDIA GPU to ask.
+  vitals="$REPO_DIR/plugins/vitals"
+  check "Vitals samples only while its card is open" \
+    "$(grep -q 'running: root.popupOpen' "$vitals/BarWidget.qml" && echo 0 || echo 1)"
+  sample="$(bash "$vitals/vitals.sh")"
+  check "the Vitals probe reports CPU, memory and disk" \
+    "$(grep -qE '^cpu [0-9]+$' <<<"$sample" \
+      && grep -qE '^mem [0-9]+ [0-9]+$' <<<"$sample" \
+      && grep -qE '^disk [0-9]+ [0-9]+$' <<<"$sample" && echo 0 || echo 1)" "$sample"
+  check "the Vitals probe never wakes a suspended NVIDIA GPU" \
+    "$(grep -q 'grep -qs suspended' "$vitals/vitals.sh" && echo 0 || echo 1)"
   check "the CPU temperature is read from one resolved sensor" \
     "$(grep -q 'command: \["cat", root.thermalPath\]' "$cpu" && echo 0 || echo 1)"
 
   missingAcc=""
-  for _w in cava cputemp; do
+  for _w in cava cputemp vitals; do
     grep -q 'Accessible.name' "$REPO_DIR/plugins/$_w/BarWidget.qml" \
       && grep -q 'Accessible.role' "$REPO_DIR/plugins/$_w/BarWidget.qml" \
       || missingAcc="$missingAcc $_w"

@@ -1,0 +1,13 @@
+{
+  "title": "Vitals",
+  "tooltip": "Vitals: CPU, GPU, memory, disk",
+  "cpu": "CPU",
+  "gpu": "GPU",
+  "memory": "Memory",
+  "disk": "Disk",
+  "percent": "%1%",
+  "gib": "%1 / %2 GiB",
+  "gpuValue": "%1% · %2 / %3 GiB · %4 °C",
+  "asleep": "Asleep",
+  "pending": "…"
+}

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "__USER__.vitals",
+  "name": "Vitals",
+  "version": "3.2.0",
+  "author": "Virtual☆Paradise",
+  "license": "MIT",
+  "description": "CPU, GPU, memory and disk in a card under one bar button",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Vitals",
+    "description": "CPU, GPU, memory and disk",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "centerEnd"
+  }
+}

@@ -18,10 +18,12 @@ mọi bề mặt.
   gradient. Viền đảo xoay cùng nhịp viền cửa sổ (3 giây một vòng). Menu
   `SUPER + SPACE`, lưới ứng dụng `SUPER + ALT + SPACE`, picker emoji và
   clipboard, polkit, popup của bar và màn khoá cũng xoay khi đang mở.
-- **Widget**: mọi widget là của Omarchy, trừ hai widget của theme:
-  - **Cava**: 12 cột theo gradient, ngủ sau 2 giây im lặng;
+- **Widget**: mọi widget là của Omarchy, trừ ba widget của theme:
+  - **Cava**: 12 cột theo gradient, không kèm tên bài hát, ngủ sau 2 giây im lặng;
   - **Nhiệt độ CPU**: bấm để bật/tắt Cooler Boost (icon quạt quay khi bật), vàng
-    từ 70 °C, đỏ nhấp nháy từ 85 °C, chuột phải xem cảm biến.
+    từ 70 °C, đỏ nhấp nháy từ 85 °C, chuột phải xem cảm biến;
+  - **Vitals**: nút hình tim, bấm để xem tải CPU, GPU, bộ nhớ và ổ đĩa (vàng từ
+    75 %, đỏ từ 90 %). Chỉ đo khi card đang mở, không đánh thức GPU NVIDIA đang ngủ.
 - **Wallpaper động**: `Miku_hatsune.mp4` bản gốc 2560×1438 60fps, do engine nền
   của Omarchy phát. Wallpaper riêng đặt trong
   `~/.config/omarchy/backgrounds/virtual-paradise/`.

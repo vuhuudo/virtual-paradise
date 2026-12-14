@@ -50,7 +50,7 @@ Omarchy 4.6's own bar, drawn as three floating islands of the theme's popup
 glass, rimmed by the gradient.
 
 - **Left**: Omarchy menu, workspaces, the active window
-- **Centre**: Cava, media, weather, clock, CPU temperature, indicators, Omarchy update
+- **Centre**: Cava, weather, clock, CPU temperature, Vitals, indicators, Omarchy update
 - **Right**: tray, keyboard layout, microphone, Bluetooth, audio, network, power
 
 The rims turn with the window border - one linear turn every three seconds -
@@ -58,12 +58,17 @@ and so does every other shell surface while it is open: the Omarchy menu
 (`SUPER + SPACE`), the app grid (`SUPER + ALT + SPACE`), the emoji and clipboard
 pickers, polkit, the bar's popups and the lock screen.
 
-Every widget is Omarchy's own except two of the theme's:
+Every widget is Omarchy's own except three of the theme's:
 
-- **Cava**: twelve bars in the gradient; it sleeps after two silent seconds.
+- **Cava**: twelve bars in the gradient, no track title; it sleeps after two
+  silent seconds.
 - **CPU temperature**: accent while Cooler Boost is on (click to toggle, the fan
   icon turns), warning from 70 °C, urgent and pulsing from 85 °C. Right-click
   shows the sensors.
+- **Vitals**: a heart-pulse button; click it for CPU and GPU load, memory and
+  disk, each with a meter that turns warning from 75 % and urgent from 90 %.
+  It samples only while the card is open, and leaves a powered-down NVIDIA GPU
+  asleep.
 
 The bar is a user plugin (`~/.config/omarchy/plugins/<user>.paradise-bar`): no
 sudo, nothing in Omarchy's package directories, and nothing cloned from another
@@ -175,7 +180,7 @@ A plugin you added yourself, or a stock plugin you disabled, stays as it is. A
 |-----------|----------|
 | Theme | `~/.config/omarchy/themes/virtual-paradise/` |
 | Wallpaper | `~/.config/omarchy/backgrounds/virtual-paradise/` |
-| Plugins | `~/.config/omarchy/plugins/<user>.{paradise-bar,cava,cputemp,edge-glow,hex-spotlight,window-death}` |
+| Plugins | `~/.config/omarchy/plugins/<user>.{paradise-bar,cava,cputemp,vitals,edge-glow,hex-spotlight,window-death}` |
 | Bar layout | `~/.config/omarchy/shell.json` (see [Your shell.json](#your-shelljson)) |
 | Menu rows | `~/.config/omarchy/extensions/omarchy-menu.jsonc`, between marker comments |
 | Hyprland | `~/.config/hypr/` (look'n'feel, input, bindings; lines added to autostart and hyprland.lua) |
@@ -349,7 +354,7 @@ virtual-paradise/
 ├── hypr/                 # Hyprland look'n'feel, input, bindings, autostart
 ├── lib/                  # install-helpers, step-*.sh (one per install step), shell-layout, the theme hook
 ├── micro/                # Micro editor theme
-├── plugins/              # paradise-bar, cava, cputemp, edge-glow, hex-spotlight, window-death
+├── plugins/              # paradise-bar, cava, cputemp, vitals, edge-glow, hex-spotlight, window-death
 ├── shell/                # shell.json template, Omarchy menu rows, zshrc
 ├── sounds/               # UI sounds
 ├── systemd/              # The day/night palette timer

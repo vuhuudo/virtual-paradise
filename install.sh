@@ -8,7 +8,7 @@
 #  Steps:
 #    1  packages, default apps, GPU and fan drivers
 #    2  target directories
-#    3  the theme's plugins: the Paradise bar, Tools, CPU temp, overlays
+#    3  the theme's plugins: the Paradise bar, Cava, CPU temp, Vitals, overlays
 #    4  bar layout (shell.json) and the Omarchy menu entries
 #    5  Hyprland look'n'feel, input, keybindings, autostart, window rules
 #    6  helper scripts and the self-contained uninstaller

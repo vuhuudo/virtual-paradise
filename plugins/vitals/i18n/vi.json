@@ -1,0 +1,7 @@
+{
+  "title": "Thông số máy",
+  "tooltip": "Thông số máy: CPU, GPU, bộ nhớ, ổ đĩa",
+  "memory": "Bộ nhớ",
+  "disk": "Ổ đĩa",
+  "asleep": "Đang ngủ"
+}

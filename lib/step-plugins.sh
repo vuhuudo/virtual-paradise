@@ -5,8 +5,8 @@
 #  Virtual☆Paradise — the theme's shell plugins
 # ==============================================================================
 #  Every plugin here is the theme's own (plugins/*) and lands in
-#  ~/.config/omarchy/plugins/<user>.<name>: the Paradise bar, the Tools panel,
-#  the CPU temperature pill and three overlays. Every other widget on the bar
+#  ~/.config/omarchy/plugins/<user>.<name>: the Paradise bar, Cava, the CPU
+#  temperature pill, Vitals and three overlays. Every other widget on the bar
 #  is Omarchy's own, so nothing is fetched from another repository. What 1.x
 #  and 2.x installed is retired here; the ids live in lib/shell-layout.sh.
 #
@@ -46,7 +46,7 @@ vp_retire_old_plugins() {
 }
 
 INSTALL_THEME_PLUGINS() {
-  log_step "3" "$TOTAL_STEPS" "Installing the Paradise bar, Tools and overlays..."
+  log_step "3" "$TOTAL_STEPS" "Installing the Paradise bar, its widgets and overlays..."
   vp_retire_old_plugins
 
   local pdir id target count=0
